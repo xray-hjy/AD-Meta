@@ -1,6 +1,5 @@
 import { Fragment, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { JOINT_ANALYSIS_DOMAIN } from '../../../modules/joint/definition';
 import { HOME_CHAPTERS, HOME_COPY } from '../homeContent';
 
 const chapterFor = key => HOME_CHAPTERS.find(chapter => chapter.key === key);
@@ -110,9 +109,6 @@ export default function HomeFoundation() {
       <nav className="foundation-actions" aria-label={cta.navigationLabel}>
         {cta.actions.map(action => <Link key={action.key} className="button-primary" style={{ '--branch-accent': chapterFor(action.key).accent }}
           to={chapterFor(action.key).route}>{action.label}<span aria-hidden="true">{HOME_COPY.symbols.forward}</span></Link>)}
-        <Link className="button-primary" style={{ '--branch-accent': 'var(--analysis-joint-accent)' }} to={JOINT_ANALYSIS_DOMAIN.route}>
-          {JOINT_ANALYSIS_DOMAIN.label}<span aria-hidden="true">{HOME_COPY.symbols.forward}</span>
-        </Link>
       </nav>
     </section>
   </>;

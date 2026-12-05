@@ -37,7 +37,7 @@ test('renders the accepted copy and routes each real analysis entry to its datas
     expect(screen.getByRole('link', { name: chapter.action })).toHaveAttribute('href', chapter.route);
     expect(document.getElementById(chapter.id)).toBeTruthy();
   }
-  expect(document.querySelectorAll('.mobile-gallery')).toHaveLength(4);
+  expect(document.querySelectorAll('.mobile-gallery')).toHaveLength(HOME_CHAPTERS.length);
   expect(document.querySelectorAll('.stage-carousel')).toHaveLength(0);
   expect([...document.querySelectorAll('[data-home-section]')].map(element => element.dataset.homeSection)).toEqual(['hero', 'showcase', 'foundation']);
   const wheel = new WheelEvent('wheel', { deltaY: 120, cancelable: true, bubbles: true });
@@ -69,7 +69,8 @@ test('mobile galleries cycle independently and use a controlled preview dialog',
   expect(within(screen.getByRole('dialog')).getByRole('img', { name: chapter.slides[1].alt })).toHaveAttribute('src', chapter.slides[1].image);
   fireEvent.click(screen.getByRole('button', { name: '关闭 ✕' }));
   expect(document.querySelector('dialog').open).toBe(false);
-  expect(document.getElementById(HOME_CHAPTERS[1].id).querySelector('.mobile-gallery__count')).toHaveTextContent('1 / 4');
+  expect(document.getElementById(HOME_CHAPTERS[1].id).querySelector('.mobile-gallery__count'))
+    .toHaveTextContent(`1 / ${HOME_CHAPTERS[1].slides.length}`);
 });
 
 test('desktop initializes after the parent ref, survives StrictMode, and disposes on mode change', () => {
@@ -87,7 +88,7 @@ test('desktop initializes after the parent ref, survives StrictMode, and dispose
   act(() => { pinned = false; [...listeners].forEach(callback => callback()); });
   expect(swipers.every(swiper => swiper.destroyed)).toBe(true);
   expect(document.querySelectorAll('.stage-carousel')).toHaveLength(0);
-  expect(document.querySelectorAll('.mobile-gallery')).toHaveLength(4);
+  expect(document.querySelectorAll('.mobile-gallery')).toHaveLength(HOME_CHAPTERS.length);
   view.unmount();
   expect(listeners.size).toBe(0);
   const wheel = new WheelEvent('wheel', { deltaY: 120, cancelable: true });

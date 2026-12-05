@@ -226,4 +226,9 @@
     font-size: clamp(28px, 8.5vw, 36px);
   }
 
+.admeta-home .entry-tab {
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+
 }

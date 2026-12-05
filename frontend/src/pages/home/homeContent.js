@@ -1,273 +1,205 @@
-// 首页文案与展示截图的统一维护入口；动画参数仍由 motionConfig.js 管理。
-import speciesAbundance from './assets/species-species-native-bar-2026-10-07.png';
-import phylumComposition from './assets/species-phylum-native-bar-2026-10-07.png';
-import taxonomyHierarchy from './assets/home-analysis-preview.png';
-import speciesTopN from './assets/species-species-topn.png';
-import koAbundance from './assets/function-species-native-bar-2026-10-07.png';
-import koContribution from './assets/function-koContribution-native-bar-2026-10-07.png';
-import koContributionTopN from './assets/function-koContribution-topn.png';
-import koTopN from './assets/function-species-topn.png';
-import magBarLayout from './assets/mag-bar-layout-2026-10-07.png';
-import magHeatmapGrouped from './assets/mag-heatmap-dendrogram-grouped.png';
-import magHeatmapTransposed from './assets/mag-heatmap-dendrogram-transposed.png';
-import magHeatmapExport from './assets/mag-heatmap-export-fitted.png';
-import magBarRange from './assets/mag-bar-layout-range-2026-10-07.png';
-import magExportSettings from './assets/mag-export-panel-2026-10-07.png';
-import customSpeciesNavigation from './assets/custom-species-navigation-2026-10-22.png';
-import customSpeciesStyleSettings from './assets/custom-species-style-settings-2026-10-22.png';
-import customKoLine from './assets/custom-ko-line-2026-10-22.png';
-import customKoExport from './assets/custom-ko-export-2026-10-22.png';
-import customMagLine from './assets/custom-mag-line-2026-10-22.png';
-import customMagHeatmapAbundance from './assets/custom-mag-heatmap-abundance-2026-10-22.png';
-import customMagHeatmapZscore from './assets/custom-mag-heatmap-zscore-2026-10-22.png';
-import customPaletteCollection from './assets/custom-palette-collection-2026-10-22.png';
+// 首页内容和工作区实拍素材由此统一管理。
+import speciesAbundance from './assets/2026-12-06/species-abundance.webp';
+import speciesPhylum from './assets/2026-12-06/species-phylum.webp';
+import speciesTaxonomy from './assets/2026-12-06/species-taxonomy.webp';
+import speciesPcoa from './assets/2026-12-06/species-pcoa.webp';
+import koAbundance from './assets/2026-12-06/ko-abundance.webp';
+import koContribution from './assets/2026-12-06/ko-contribution.webp';
+import koDetection from './assets/2026-12-06/ko-detection.webp';
+import koPathways from './assets/2026-12-06/ko-pathways.webp';
+import magAbundance from './assets/2026-12-06/mag-abundance.webp';
+import magHeatmap from './assets/2026-12-06/mag-heatmap.webp';
+import magTaxonomy from './assets/2026-12-06/mag-taxonomy.webp';
+import magQuality from './assets/2026-12-06/mag-quality.webp';
+import jointPca from './assets/2026-12-06/joint-pca.webp';
+import jointDetection from './assets/2026-12-06/joint-detection.webp';
+import jointBatch from './assets/2026-12-06/joint-batch.webp';
+import jointEvidence from './assets/2026-12-06/joint-evidence.webp';
+import jointQuality from './assets/2026-12-06/joint-quality.webp';
+import gmrepoDirectory from './assets/2026-12-06/gmrepo-directory.webp';
+import gmrepoGenera from './assets/2026-12-06/gmrepo-genera.webp';
+import gmrepoQuality from './assets/2026-12-06/gmrepo-quality.webp';
+import jointRankingStyle from './assets/2026-12-06/joint-ranking-style.webp';
+import koContributionExport from './assets/2026-12-06/ko-contribution-export.webp';
 
-// 统一截图目录：文件、真实宽高和图片说明只在这里定义一次。
-// 同一截图可以被不同章节复用，各章节保留自己的标题和图注。
 export const HOME_SCREENSHOTS = {
-  speciesAbundance: { image: speciesAbundance, width: 1862, height: 893, alt: 'AD 与 NC 组物种丰度柱状图分析界面' },
-  phylumComposition: { image: phylumComposition, width: 1862, height: 936, alt: '门水平菌群组成分析界面' },
-  taxonomyHierarchy: { image: taxonomyHierarchy, width: 2238, height: 1124, alt: '菌群分类层级图分析界面' },
-  speciesTopN: { image: speciesTopN, width: 320, height: 549, alt: '物种显示数量设置界面' },
-  koAbundance: { image: koAbundance, width: 1862, height: 893, alt: 'AD 与 NC 组 KO 丰度柱状图分析界面' },
-  koContribution: { image: koContribution, width: 1862, height: 936, alt: '高丰度 KO 相对贡献分析界面' },
-  koContributionTopN: { image: koContributionTopN, width: 320, height: 511, alt: 'KO 相对贡献显示数量设置界面' },
-  koTopN: { image: koTopN, width: 320, height: 549, alt: 'KO 丰度显示数量设置界面' },
-  magBarLayout: { image: magBarLayout, width: 1862, height: 936, alt: 'MAG 丰度柱状图及样式设置界面' },
-  magHeatmapGrouped: { image: magHeatmapGrouped, width: 2000, height: 1100, alt: 'MAG 样本丰度热图与聚类树分析界面' },
-  magHeatmapTransposed: { image: magHeatmapTransposed, width: 2000, height: 1100, alt: '交换横纵轴后的 MAG 样本丰度热图' },
-  magHeatmapExport: { image: magHeatmapExport, width: 1800, height: 1000, alt: 'MAG 完整热图导出示例' },
-  magBarRange: { image: magBarRange, width: 1862, height: 936, alt: 'MAG 丰度图缩放与浏览区间设置界面' },
-  magExportSettings: { image: magExportSettings, width: 1862, height: 936, alt: 'MAG 图表 SVG 与 PNG 导出设置界面' },
-  customSpeciesNavigation: { image: customSpeciesNavigation, width: 1862, height: 893, alt: '全部 185 个样本、Top 500 物种的柱图缩放与浏览区间设置' },
-  customSpeciesStyleSettings: { image: customSpeciesStyleSettings, width: 1862, height: 893, alt: '物种柱图的柱宽、小数位、标签字号、图例与动画设置' },
-  customKoLine: { image: customKoLine, width: 1862, height: 893, alt: '全部 185 个样本、Top 500 KO 的折线图与区间导航' },
-  customKoExport: { image: customKoExport, width: 1862, height: 893, alt: 'KO 图表的 SVG、PNG、自定义画布尺寸与像素倍率导出设置' },
-  customMagLine: { image: customMagLine, width: 1862, height: 931, alt: '全部 185 个样本、872 个 MAG 的折线图与全局预览导航' },
-  customMagHeatmapAbundance: { image: customMagHeatmapAbundance, width: 1900, height: 1182, alt: '全部 185 个样本与 872 个 MAG 的 Viridis 丰度热图、聚类树和样本注释' },
-  customMagHeatmapZscore: { image: customMagHeatmapZscore, width: 1900, height: 1182, alt: '全部 185 个样本与 872 个 MAG 的 PuOr 标准化热图、聚类树和样本注释' },
-  customPaletteCollection: { image: customPaletteCollection, width: 1600, height: 850, alt: '科研双色、多类别色板、连续热图色带和发散热图色带四种真实配色选择栏' },
+  'species-abundance': { image: speciesAbundance, width: 1084, height: 834, alt: '物种丰度对比。横向比较 AD 与 NC 组的物种丰度。' },
+  'species-phylum': { image: speciesPhylum, width: 1460, height: 1039, alt: '门级组成总览。从六种图形中选择适合当前问题的视图。' },
+  'species-taxonomy': { image: speciesTaxonomy, width: 1460, height: 924, alt: '分类层级旭日图。沿分类分支浏览组成与层级。' },
+  'species-pcoa': { image: speciesPcoa, width: 1460, height: 803, alt: 'β 多样性 PCoA。用 Bray–Curtis 距离对照样本间的群落组成。' },
+  'ko-abundance': { image: koAbundance, width: 1084, height: 834, alt: 'KO 丰度对比。按 KO 编号对照 AD 与 NC 两组丰度。' },
+  'ko-contribution': { image: koContribution, width: 1460, height: 834, alt: '高丰度 KO 相对贡献，横向对比 AD 与 NC 组均值，右侧有全局预览。' },
+  'ko-detection': { image: koDetection, width: 1460, height: 803, alt: 'KO 检出率探索。比较各组检出比例，筛选要继续查看的 KO。' },
+  'ko-pathways': { image: koPathways, width: 1460, height: 924, alt: 'DiTing 通路概览。从通路概览进入组间比较和样本分布。' },
+  'mag-abundance': { image: magAbundance, width: 1046, height: 975, alt: 'MAG 丰度与候选列表。按排名比较组均值，再从候选表定位代表 MAG。' },
+  'mag-heatmap': { image: magHeatmap, width: 1046, height: 746, alt: 'MAG 样本丰度热图。查看样本与 MAG 的丰度矩阵和聚类。' },
+  'mag-taxonomy': { image: magTaxonomy, width: 1422, height: 578, alt: 'MAG 分类分布。按 GTDB 层级查看代表目录的分类数量与占比。' },
+  'mag-quality': { image: magQuality, width: 1422, height: 636, alt: 'CheckM2 质量分布。按完整度、污染度等指标核查代表基因组。' },
+  'joint-pca': { image: jointPca, width: 1460, height: 615, alt: '物种与 KO 的配对样本概览。在两张 PCA 图之间定位同一样本。' },
+  'joint-detection': { image: jointDetection, width: 1460, height: 686, alt: '共同检出分布。按 AD / NC 或测序批次查看四类检出组合。' },
+  'joint-batch': { image: jointBatch, width: 1460, height: 1040, alt: '批次关联对照。对照批次内相关和逐批排除结果。' },
+  'joint-evidence': { image: jointEvidence, width: 1460, height: 1030, alt: 'KO 功能证据总览。在单位点阵、GTDB 门级构成、质量散点和明细之间切换。' },
+  'joint-quality': { image: jointQuality, width: 1460, height: 928, alt: '有注释 MAG 的质量散点。按注释基因数对照完整度与污染度，点选记录可查看基因注释。' },
+  'gmrepo-directory': { image: gmrepoDirectory, width: 1760, height: 594, alt: 'GMrepo 研究目录。按参考快照浏览外部研究和队列来源。' },
+  'gmrepo-genera': { image: gmrepoGenera, width: 1760, height: 1100, alt: '参考菌属目录。选择菌属，继续查看跨队列证据或队列内分布。' },
+  'gmrepo-quality': { image: gmrepoQuality, width: 1760, height: 1100, alt: '参考数据质量。核对纳入状态、资料覆盖及统计口径。' },
+  'joint-ranking-style': { image: jointRankingStyle, width: 1422, height: 1027, alt: 'MAG 基因数图的样式设置。调整标签字号、柱宽和网格，选择显示哪些数值。' },
+  'ko-contribution-export': { image: koContributionExport, width: 1460, height: 934, alt: '高丰度 KO 相对贡献图的 SVG 与 PNG 导出设置。' },
 };
 
-// 首屏滚动背景使用的截图序列；可独立增删、调序，不受图集顺序影响。
+// 首屏图墙复用各章节的实拍，不单独维护另一套素材。
 export const HOME_HERO_BACKDROP = [
-  HOME_SCREENSHOTS.speciesAbundance,
-  HOME_SCREENSHOTS.phylumComposition,
-  HOME_SCREENSHOTS.taxonomyHierarchy,
-  HOME_SCREENSHOTS.koAbundance,
-  HOME_SCREENSHOTS.koContribution,
-  HOME_SCREENSHOTS.magBarLayout,
-  HOME_SCREENSHOTS.magHeatmapGrouped,
-  HOME_SCREENSHOTS.magHeatmapTransposed,
-  HOME_SCREENSHOTS.magHeatmapExport,
+  HOME_SCREENSHOTS['species-abundance'],
+  HOME_SCREENSHOTS['species-phylum'],
+  HOME_SCREENSHOTS['species-taxonomy'],
+  HOME_SCREENSHOTS['ko-contribution'],
+  HOME_SCREENSHOTS['ko-detection'],
+  HOME_SCREENSHOTS['mag-heatmap'],
+  HOME_SCREENSHOTS['mag-quality'],
+  HOME_SCREENSHOTS['joint-pca'],
+  HOME_SCREENSHOTS['joint-detection'],
+  HOME_SCREENSHOTS['joint-evidence'],
+  HOME_SCREENSHOTS['gmrepo-quality'],
 ];
 
-// 四组展示内容；slides 的顺序同时控制桌面图集、移动图集和放大预览。
+const slide = (key, title, description) => ({ ...HOME_SCREENSHOTS[key], title, description });
+
 export const HOME_CHAPTERS = [
   {
-    key: "species",
-    id: "home-species",
-    label: "群落物种",
-    overline: "01 / COMMUNITY TAXONOMY",
-    title: [
-      "从门到种，",
-      "看菌群组成。"
-    ],
-    description: "用柱图比较 AD 与 NC 组的物种丰度，按分类层级浏览菌群组成。可调整显示数量，聚焦想查看的物种。",
-    features: [
-      "AD / NC 丰度",
-      "分类层级",
-      "Top N 设置"
-    ],
-    action: "查看物种图表",
-    route: "/analysis/abundance?dataset=ad-nc-species&chart=species",
-    accent: "#2469db",
+    key: 'species',
+    id: 'home-species',
+    label: '群落物种',
+    overline: '01 / COMMUNITY TAXONOMY',
+    title: ['从门到种，', '看菌群组成。'],
+    description: '比较 AD 与 NC 组的物种丰度，在门级组成、分类层级和样本排序之间切换。从完整目录搜索对象，按排名分批浏览或选择研究物种。',
+    features: ['AD / NC 丰度', '门级组成与分类', '样本排序'],
+    action: '查看物种图表',
+    route: '/analysis/abundance?dataset=ad-nc-species&chart=species',
+    accent: '#2469db',
     entry: {
-      title: "比较菌群组成，定位关注物种",
-      description: "比较 AD 与健康对照（NC）组的物种丰度，按分类层级浏览菌群组成。调整显示数量，从整体组成聚焦到关注的物种。",
-      action: "查看物种图集"
+      title: '比较菌群组成，定位关注物种',
+      description: '从 AD / NC 丰度比较入手，再用门级组成、分类层级和 PCoA 浏览群落结构。',
+      action: '查看物种图集',
     },
     slides: [
-      {
-        title: "物种丰度对比",
-        ...HOME_SCREENSHOTS.speciesAbundance,
-        description: "比较 AD 与 NC 组的物种丰度"
-      },
-      {
-        title: "门级组成",
-        ...HOME_SCREENSHOTS.phylumComposition,
-        description: "在门级查看两组菌群组成"
-      },
-      {
-        title: "分类层级图",
-        ...HOME_SCREENSHOTS.taxonomyHierarchy,
-        description: "按分类层级查看菌群组成"
-      },
-      {
-        title: "物种显示数量",
-        ...HOME_SCREENSHOTS.speciesTopN,
-        description: "选择 Top N，或输入要显示的物种数"
-      }
-    ]
+      slide('species-abundance', '物种丰度对比', '横向比较 AD 与 NC 组的物种丰度。'),
+      slide('species-phylum', '门级组成总览', '从六种图形中选择适合当前问题的视图。'),
+      slide('species-taxonomy', '分类层级旭日图', '沿分类分支浏览组成与层级。'),
+      slide('species-pcoa', 'β 多样性 PCoA', '用 Bray–Curtis 距离对照样本间的群落组成。'),
+    ],
   },
   {
-    key: "function",
-    id: "home-function",
-    label: "KO 功能",
-    overline: "02 / COMMUNITY FUNCTION",
-    title: [
-      "比较 KO 丰度，",
-      "查看相对贡献。"
-    ],
-    description: "按 KO 编号比较 AD 与 NC 组的群落功能丰度，也可以查看样本内的相对贡献。图表显示数量支持选择预设值或自定义。",
-    features: [
-      "KO 丰度",
-      "相对贡献",
-      "显示数量"
-    ],
-    action: "查看 KO 图表",
-    route: "/analysis/abundance?dataset=ad-nc-ko-abundance&chart=species",
-    accent: "#0d8e93",
+    key: 'function',
+    id: 'home-function',
+    label: 'KO 功能',
+    overline: '02 / COMMUNITY FUNCTION',
+    title: ['从 KO 到通路，', '比较群落功能。'],
+    description: '比较 KO 丰度、样本内相对贡献和组内检出率，再从 DiTing 通路查看组间效应或样本分布。',
+    features: ['KO 丰度与检出', '相对贡献', 'DiTing 通路'],
+    action: '查看 KO 图表',
+    route: '/analysis/abundance?dataset=ad-nc-ko-abundance&chart=species',
+    accent: '#0d777b',
     entry: {
-      title: "比较功能丰度，查看 KO 相对贡献",
-      description: "按 KO 编号比较 AD 与 NC 组的群落功能丰度，再查看各 KO 在样本内的相对贡献，从两个角度观察功能组成。",
-      action: "查看 KO 图集"
+      title: '从 KO 检出和贡献，查到通路',
+      description: '按 KO 编号比较组间丰度与检出情况，也可查看整个群落的功能贡献和 DiTing 通路。',
+      action: '查看 KO 图集',
     },
     slides: [
-      {
-        title: "KO 丰度对比",
-        ...HOME_SCREENSHOTS.koAbundance,
-        description: "按 KO 编号比较两组丰度"
-      },
-      {
-        title: "高丰度 KO 相对贡献",
-        ...HOME_SCREENSHOTS.koContribution,
-        description: "查看样本内 KO 的相对贡献"
-      },
-      {
-        title: "KO 显示数量",
-        ...HOME_SCREENSHOTS.koContributionTopN,
-        description: "选择预设数量，也可以自己输入"
-      },
-      {
-        title: "KO 丰度显示设置",
-        ...HOME_SCREENSHOTS.koTopN,
-        description: "调整丰度图显示的 KO 数量"
-      }
-    ]
+      slide('ko-abundance', 'KO 丰度对比', '按 KO 编号对照 AD 与 NC 两组丰度。'),
+      slide('ko-contribution', '高丰度 KO 相对贡献', '查看样本内相对贡献的组均值和排名覆盖。'),
+      slide('ko-detection', 'KO 检出率探索', '比较各组检出比例，筛选要继续查看的 KO。'),
+      slide('ko-pathways', 'DiTing 通路概览', '从通路概览进入组间比较和样本分布。'),
+    ],
   },
   {
-    key: "mag",
-    id: "home-mag",
-    label: "MAG 解析",
-    overline: "03 / GENOME-RESOLVED",
-    title: [
-      "从丰度到功能，",
-      "深入解析 MAG。"
-    ],
-    description: "比较 AD 与 NC 组的 MAG 丰度，查看单个 MAG 的样本分布。结合分类、质量、系统发育与功能注释，了解基因组特征，并追溯代表 MAG 的来源与去冗余关系。",
-    features: [
-      "丰度与组间比较",
-      "分类与功能注释",
-      "质量与来源追溯"
-    ],
-    action: "进入 MAG 工作区",
-    route: "/analysis/mag",
-    accent: "#a65277",
+    key: 'mag',
+    id: 'home-mag',
+    label: 'MAG 解析',
+    overline: '03 / GENOME-RESOLVED',
+    title: ['从丰度到功能，', '查阅代表 MAG。'],
+    description: '查看代表 MAG 的样本丰度、分类、质量、系统发育和功能注释，追溯代表关系与来源。',
+    features: ['丰度与候选表', 'GTDB 分类', 'CheckM2 质量'],
+    action: '进入 MAG 工作区',
+    route: '/analysis/mag',
+    accent: '#a65277',
     entry: {
-      title: "查看 MAG 分布，联查基因组特征",
-      description: "比较代表性 MAG 在 AD 与 NC 组的丰度，通过热图与聚类观察样本分布；结合分类、质量与功能注释，进一步了解关注的 MAG。",
-      action: "查看 MAG 图集"
+      title: '查看代表 MAG 的分布与来源',
+      description: '对照 AD / NC 丰度，从样本热图、分类和完整度等角度检查关注的 MAG。',
+      action: '查看 MAG 图集',
     },
     slides: [
-      {
-        title: "MAG 丰度对比",
-        ...HOME_SCREENSHOTS.magBarLayout,
-        description: "比较 MAG 丰度，拖动查看不同区间"
-      },
-      {
-        title: "MAG 样本丰度热图",
-        ...HOME_SCREENSHOTS.magHeatmapGrouped,
-        description: "查看样本与 MAG 的丰度矩阵及聚类树"
-      },
-      {
-        title: "热图横纵轴交换",
-        ...HOME_SCREENSHOTS.magHeatmapTransposed,
-        description: "切换样本与 MAG 在横纵轴上的位置"
-      },
-      {
-        title: "完整热图导出",
-        ...HOME_SCREENSHOTS.magHeatmapExport,
-        description: "将完整热图导出为指定尺寸的图像"
-      }
-    ]
+      slide('mag-abundance', 'MAG 丰度与候选列表', '按排名比较组均值，再从候选表定位代表 MAG。'),
+      slide('mag-heatmap', 'MAG 样本丰度热图', '查看样本与 MAG 的丰度矩阵和聚类。'),
+      slide('mag-taxonomy', 'MAG 分类分布', '按 GTDB 层级查看代表目录的分类数量与占比。'),
+      slide('mag-quality', 'CheckM2 质量分布', '按完整度、污染度等指标核查代表基因组。'),
+    ],
   },
   {
-    key: "custom",
-    id: "home-customization",
-    label: "自定义图表",
-    overline: "04 / MAKE THE VIEW YOURS",
-    title: [
-      "图表怎么呈现，",
-      "由你调整。"
+    key: 'joint',
+    id: 'home-joint',
+    label: '联合分析',
+    overline: '04 / PAIRED SPECIES AND KO',
+    title: ['配对物种与 KO，', '追溯功能证据。'],
+    description: '在同一批样本中对照物种与 KO 的排序、关联和检出组合，并查看关联在不同测序批次中的表现。选定 KO 可追到代表 MAG 及基因注释。',
+    features: ['双 PCA 与样本联动', '共同检出与批次对照', 'MAG 功能证据'],
+    action: '进入联合分析工作区',
+    route: '/analysis/abundance?domain=joint',
+    accent: '#8a601c',
+    entry: {
+      title: '联查同一样本的物种与 KO',
+      description: '查看配对样本、共同检出与批次对照。也可直接选择 KO，浏览代表 MAG 的注释分布。',
+      action: '查看联合分析图集',
+    },
+    slides: [
+      slide('joint-pca', '物种与 KO 的配对样本概览', '在两张 PCA 图之间定位同一样本。'),
+      slide('joint-detection', '共同检出分布', '按 AD / NC 或测序批次查看四类检出组合。'),
+      slide('joint-batch', '批次关联对照', '对照批次内相关和逐批排除结果。'),
+      slide('joint-evidence', 'KO 功能证据总览', '在单位点阵、GTDB 门级构成、质量散点和明细之间切换。'),
+      slide('joint-quality', '有注释 MAG 的质量散点', '按注释基因数对照完整度与污染度，点选记录可查看基因注释。'),
     ],
-    description: "在物种、KO 和 MAG 图表中，按图表类型调整配色、图形、坐标方向、标签与图例。缩放平移浏览细节，设置热图聚类树和样本注释；导出时可选择 SVG 或 PNG，并设置图像尺寸与像素倍率。",
-    features: [
-      "图形、配色与标注",
-      "缩放、布局与注释",
-      "SVG / PNG 导出"
+  },
+  {
+    key: 'gmrepo',
+    id: 'home-gmrepo',
+    label: '外部参考',
+    overline: '05 / GMREPO REFERENCE',
+    title: ['查对外部研究，', '保留来源与口径。'],
+    description: '通过 GMrepo 参考资源查看公开队列、菌属分布及样本纳入状态。按来源、参考快照和对象映射状态追溯证据。',
+    features: ['公开研究目录', '参考菌属检索', '纳入与核查状态'],
+    action: '进入 GMrepo 参考资源',
+    route: '/reference/gmrepo',
+    accent: '#245c85',
+    entry: {
+      title: '查看 GMrepo 外部队列参考',
+      description: '浏览研究目录、参考菌属与纳入规则，结合来源和快照核对可比较的记录。',
+      action: '查看外部参考图集',
+    },
+    slides: [
+      slide('gmrepo-directory', 'GMrepo 研究目录', '按参考快照浏览外部研究和队列来源。'),
+      slide('gmrepo-genera', '参考菌属目录', '选择菌属，继续查看跨队列证据或队列内分布。'),
+      slide('gmrepo-quality', '参考数据质量', '核对纳入状态、资料覆盖及统计口径。'),
     ],
-    action: "进入工作区调整图表",
-    route: "/analysis/abundance?dataset=ad-nc-species&chart=species",
-    accent: "#2469db",
+  },
+  {
+    key: 'custom',
+    id: 'home-customization',
+    label: '自定义图表',
+    overline: '06 / CHART SETTINGS',
+    title: ['调整视图，', '导出所需图表。'],
+    description: '按图表类型设置配色、横纵轴、标签和图例，用全局预览定位绘图区。需要报告或分析记录时，可选择 SVG 或 PNG 及图像尺寸。',
+    features: ['配色与标注', '缩放与区间', 'SVG / PNG 导出'],
+    action: '进入工作区调整图表',
+    route: '/analysis/abundance?dataset=ad-nc-species&chart=species',
+    accent: '#2469db',
     entry: null,
     slides: [
-      {
-        title: "物种柱图与区间浏览",
-        ...HOME_SCREENSHOTS.customSpeciesNavigation,
-        description: "全部样本 · Top 500 物种，缩放浏览关注区间"
-      },
-      {
-        title: "KO 柱图与折线切换",
-        ...HOME_SCREENSHOTS.customKoLine,
-        description: "全部样本 · Top 500 KO，切换图形并浏览丰度变化"
-      },
-      {
-        title: "为不同图表选择配色",
-        ...HOME_SCREENSHOTS.customPaletteCollection,
-        description: "并排查看科研双色、多类别色板及连续、发散热图色带"
-      },
-      {
-        title: "MAG 折线与全局导航",
-        ...HOME_SCREENSHOTS.customMagLine,
-        description: "全部样本与 872 个 MAG，结合全局预览缩放、平移"
-      },
-      {
-        title: "丰度热图与样本注释",
-        ...HOME_SCREENSHOTS.customMagHeatmapAbundance,
-        description: "全部样本与全部 MAG，展示连续色带、聚类树和注释条"
-      },
-      {
-        title: "标准化热图与发散配色",
-        ...HOME_SCREENSHOTS.customMagHeatmapZscore,
-        description: "按 MAG 标准化，结合发散色带查看样本间变化"
-      },
-      {
-        title: "物种图表的细节设置",
-        ...HOME_SCREENSHOTS.customSpeciesStyleSettings,
-        description: "调整柱宽、小数位、标签字号、图例与动画"
-      },
-      {
-        title: "KO 图表的导出设置",
-        ...HOME_SCREENSHOTS.customKoExport,
-        description: "选择 SVG 或 PNG，自定义画布尺寸和 PNG 像素倍率"
-      }
-    ]
-  }
+      slide('ko-contribution', '区间拖动与全局预览', '缩放或缩小浏览区间，定位关注的 KO。'),
+      slide('joint-ranking-style', 'MAG 基因数图的样式设置', '调整标签字号、柱宽和网格，选择显示哪些数值。'),
+      slide('ko-contribution-export', 'KO 图像的导出设置', '按需选择 SVG 或 PNG、画布尺寸及像素倍率。'),
+    ],
+  },
 ];
 
-// 组件及图集控制器的文案，包括辅助标签；按页面区域集中维护。
-// 动态文案用函数生成，让桌面、移动端及预览保持一致。
 export const HOME_COPY = {
   brand: {
     name: '微脑智库',
@@ -285,10 +217,10 @@ export const HOME_COPY = {
     analysis: '进入工作区',
   },
   hero: {
-    title: ['物种、KO、MAG，', '在一个工作区里查看。'],
+    title: ['从菌群组成，', '追溯到功能证据。'],
     lead: [
       '微脑智库是面向阿尔茨海默病（AD）脑肠轴研究的肠道菌群研发辅助工具。',
-      '在同一工作区查询、比较物种、KO 与 MAG 分析结果，并交互查看图表与数据。',
+      '在同一工作区对照物种、KO 和 MAG，追溯样本检出、关联与功能注释，并查阅 GMrepo 外部参考。',
     ],
     scrollCue: '向下浏览，了解图表与常用设置 ↓',
     entryLabel: '选择分析领域',
@@ -296,8 +228,8 @@ export const HOME_COPY = {
   },
   showcase: {
     eyebrow: 'EXPLORE THE ANALYSIS',
-    title: '物种、功能与 MAG，有哪些图表？',
-    description: '下面展示工作区中的图表和常用设置。',
+    title: '浏览分析工作区',
+    description: '查看群落物种、KO、MAG、联合分析和外部参考的真实界面。',
     stageLabel: '可视化立体画廊',
     chaptersLabel: '切换展示章节',
     chapterLabel: label => label + '展示',
@@ -328,7 +260,7 @@ export const HOME_COPY = {
     cohortLabel: '当前展示队列',
     cohort: 'PRJCA022804 / CRA014435',
     groupSummary: 'AD 122 例 · 健康对照（NC）63 例',
-    snapshot: { checkedAt: '2026-10-22', communityRun: 'ad-nc-community-diting-2026-10-16', magDataset: 'prjca022804-ad-nc' },
+    snapshot: { checkedAt: '2026-12-06', communityRun: 'ad-nc-community-diting-2026-10-20', magDataset: 'prjca022804-ad-nc' },
     snapshotLabel: date => '数据核对：' + date,
     metricsLabel: '当前队列的数据规模',
     metrics: [
@@ -401,12 +333,14 @@ export const HOME_COPY = {
   cta: {
     eyebrow: 'START EXPLORING',
     title: '选择分析领域，开始查看结果。',
-    description: '从菌群组成、群落功能或 MAG 特征入手，查看结果并查阅分析依据。',
+    description: '进入主队列工作区查看图表、明细和分析来源，或查阅 GMrepo 参考资源。',
     navigationLabel: '选择分析工作区',
     actions: [
       { key: 'species', label: '查看物种结果' },
       { key: 'function', label: '查看 KO 结果' },
       { key: 'mag', label: '查看 MAG 结果' },
+      { key: 'joint', label: '物种-功能联合' },
+      { key: 'gmrepo', label: '打开 GMrepo 参考' },
     ],
   },
   symbols: { forward: '→', external: '↗', previous: '‹', next: '›' },
