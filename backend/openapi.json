@@ -3,6 +3,16 @@
     "schemas": {
       "AbundanceProjectionRequest": {
         "properties": {
+          "rankedDisplay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RankedDisplayPage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ranking": {
             "const": "mean_abundance",
             "default": "mean_abundance",
@@ -11,6 +21,16 @@
           },
           "scope": {
             "$ref": "#/components/schemas/AnalysisScope"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FeatureSelection"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "topN": {
             "default": 20,
@@ -186,6 +206,17 @@
             ],
             "title": "Datasetslug"
           },
+          "featureCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Featurecount"
+          },
           "featureKind": {
             "anyOf": [
               {
@@ -214,6 +245,17 @@
             },
             "title": "Groupcounts",
             "type": "object"
+          },
+          "importedFeatureCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importedfeaturecount"
           },
           "key": {
             "title": "Key",
@@ -265,6 +307,16 @@
           "featureLabel": {
             "title": "Featurelabel",
             "type": "string"
+          },
+          "gmrepoMappings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpeciesMappingResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "items": {
             "items": {
@@ -468,6 +520,21 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "versionStatus": {
+            "anyOf": [
+              {
+                "enum": [
+                  "current",
+                  "historical"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Versionstatus"
           }
         },
         "required": [
@@ -769,77 +836,365 @@
         "title": "Association",
         "type": "object"
       },
-      "BatchOmission": {
+      "AssociationTestAnalysis": {
         "properties": {
-          "adCount": {
-            "minimum": 0.0,
-            "title": "Adcount",
+          "ageBandYears": {
+            "title": "Agebandyears",
             "type": "integer"
           },
-          "betaChange": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Betachange"
+          "groupCounts": {
+            "$ref": "#/components/schemas/GroupCounts"
           },
-          "directionReversed": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Directionreversed"
-          },
-          "estimate": {
-            "$ref": "#/components/schemas/Estimate"
-          },
-          "excludedBatch": {
-            "title": "Excludedbatch",
-            "type": "string"
-          },
-          "intervalWidthRatio": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Intervalwidthratio"
-          },
-          "magId": {
-            "title": "Magid",
-            "type": "string"
-          },
-          "ncCount": {
-            "minimum": 0.0,
-            "title": "Nccount",
+          "missingCovariateCount": {
+            "title": "Missingcovariatecount",
             "type": "integer"
+          },
+          "passedCount": {
+            "title": "Passedcount",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/AssociationTestRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "sampleCodes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Samplecodes",
+            "type": "array"
           },
           "sampleCount": {
-            "minimum": 0.0,
             "title": "Samplecount",
+            "type": "integer"
+          },
+          "singletonCount": {
+            "title": "Singletoncount",
+            "type": "integer"
+          },
+          "stratumCount": {
+            "title": "Stratumcount",
+            "type": "integer"
+          },
+          "testedCount": {
+            "title": "Testedcount",
             "type": "integer"
           }
         },
         "required": [
           "sampleCount",
-          "adCount",
-          "ncCount",
-          "magId",
-          "excludedBatch",
-          "estimate"
+          "groupCounts",
+          "sampleCodes",
+          "ageBandYears",
+          "missingCovariateCount",
+          "singletonCount",
+          "stratumCount",
+          "testedCount",
+          "passedCount",
+          "rows"
         ],
-        "title": "BatchOmission",
+        "title": "AssociationTestAnalysis",
+        "type": "object"
+      },
+      "AssociationTestResult": {
+        "properties": {
+          "ageBandYears": {
+            "title": "Agebandyears",
+            "type": "integer"
+          },
+          "cohortKey": {
+            "title": "Cohortkey",
+            "type": "string"
+          },
+          "covariateSource": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Covariatesource",
+            "type": "object"
+          },
+          "familySize": {
+            "title": "Familysize",
+            "type": "integer"
+          },
+          "fdrThreshold": {
+            "title": "Fdrthreshold",
+            "type": "number"
+          },
+          "groupCounts": {
+            "$ref": "#/components/schemas/GroupCounts"
+          },
+          "kos": {
+            "items": {
+              "$ref": "#/components/schemas/Feature"
+            },
+            "title": "Kos",
+            "type": "array"
+          },
+          "methodVersion": {
+            "title": "Methodversion",
+            "type": "string"
+          },
+          "missingCovariateCount": {
+            "title": "Missingcovariatecount",
+            "type": "integer"
+          },
+          "pairedSampleCount": {
+            "title": "Pairedsamplecount",
+            "type": "integer"
+          },
+          "passedCount": {
+            "title": "Passedcount",
+            "type": "integer"
+          },
+          "permutations": {
+            "title": "Permutations",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/AssociationTestRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "runKey": {
+            "title": "Runkey",
+            "type": "string"
+          },
+          "sampleCodes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Samplecodes",
+            "type": "array"
+          },
+          "sampleCount": {
+            "title": "Samplecount",
+            "type": "integer"
+          },
+          "seed": {
+            "title": "Seed",
+            "type": "integer"
+          },
+          "sensitivity": {
+            "$ref": "#/components/schemas/AssociationTestAnalysis"
+          },
+          "singletonCount": {
+            "title": "Singletoncount",
+            "type": "integer"
+          },
+          "sources": {
+            "$ref": "#/components/schemas/Sources"
+          },
+          "species": {
+            "items": {
+              "$ref": "#/components/schemas/Feature"
+            },
+            "title": "Species",
+            "type": "array"
+          },
+          "stratumCount": {
+            "title": "Stratumcount",
+            "type": "integer"
+          },
+          "testedCount": {
+            "title": "Testedcount",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sampleCount",
+          "groupCounts",
+          "sampleCodes",
+          "ageBandYears",
+          "missingCovariateCount",
+          "singletonCount",
+          "stratumCount",
+          "testedCount",
+          "passedCount",
+          "rows",
+          "runKey",
+          "cohortKey",
+          "sources",
+          "covariateSource",
+          "methodVersion",
+          "pairedSampleCount",
+          "species",
+          "kos",
+          "familySize",
+          "permutations",
+          "seed",
+          "fdrThreshold",
+          "sensitivity"
+        ],
+        "title": "AssociationTestResult",
+        "type": "object"
+      },
+      "AssociationTestRow": {
+        "properties": {
+          "coDetected": {
+            "title": "Codetected",
+            "type": "integer"
+          },
+          "coefficient": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coefficient"
+          },
+          "exceedances": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exceedances"
+          },
+          "koId": {
+            "title": "Koid",
+            "type": "string"
+          },
+          "pValue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pvalue"
+          },
+          "qValue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qvalue"
+          },
+          "speciesId": {
+            "title": "Speciesid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "speciesId",
+          "koId",
+          "coefficient",
+          "coDetected",
+          "exceedances",
+          "pValue",
+          "qValue"
+        ],
+        "title": "AssociationTestRow",
+        "type": "object"
+      },
+      "BatchAssociation": {
+        "properties": {
+          "ad": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ad"
+          },
+          "adjusted": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adjusted"
+          },
+          "adjustedSampleCount": {
+            "title": "Adjustedsamplecount",
+            "type": "integer"
+          },
+          "batch": {
+            "title": "Batch",
+            "type": "string"
+          },
+          "coDetected": {
+            "title": "Codetected",
+            "type": "integer"
+          },
+          "groupCounts": {
+            "$ref": "#/components/schemas/GroupCounts"
+          },
+          "groupDifference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupdifference"
+          },
+          "nc": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nc"
+          },
+          "overall": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall"
+          },
+          "sampleCount": {
+            "title": "Samplecount",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "overall",
+          "ad",
+          "nc",
+          "adjusted",
+          "groupDifference",
+          "sampleCount",
+          "groupCounts",
+          "adjustedSampleCount",
+          "coDetected",
+          "batch"
+        ],
+        "title": "BatchAssociation",
         "type": "object"
       },
       "BoxplotReviewDataResponse": {
@@ -935,6 +1290,16 @@
             "title": "Projectionkey",
             "type": "string"
           },
+          "rankedDisplay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RankedDisplayPage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "scope": {
             "$ref": "#/components/schemas/AnalysisScope"
           },
@@ -998,6 +1363,89 @@
           "status"
         ],
         "title": "CapabilityState",
+        "type": "object"
+      },
+      "Cell": {
+        "properties": {
+          "ad": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ad"
+          },
+          "adjusted": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adjusted"
+          },
+          "coDetected": {
+            "title": "Codetected",
+            "type": "integer"
+          },
+          "groupDifference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupdifference"
+          },
+          "koId": {
+            "title": "Koid",
+            "type": "string"
+          },
+          "nc": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nc"
+          },
+          "overall": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall"
+          },
+          "speciesId": {
+            "title": "Speciesid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "overall",
+          "ad",
+          "nc",
+          "adjusted",
+          "groupDifference",
+          "speciesId",
+          "koId",
+          "coDetected"
+        ],
+        "title": "Cell",
         "type": "object"
       },
       "ChartArtifactResponse": {
@@ -1077,6 +1525,16 @@
             "additionalProperties": true,
             "title": "Parameters",
             "type": "object"
+          },
+          "rankedDisplay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RankedDisplayPage"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "scope": {
             "$ref": "#/components/schemas/AnalysisScope"
@@ -1258,6 +1716,106 @@
           "offset"
         ],
         "title": "CompleteResultPageResponse",
+        "type": "object"
+      },
+      "Context": {
+        "properties": {
+          "cohortKey": {
+            "title": "Cohortkey",
+            "type": "string"
+          },
+          "cohortName": {
+            "title": "Cohortname",
+            "type": "string"
+          },
+          "covariateSource": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Covariatesource",
+            "type": "object"
+          },
+          "coverage": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Coverage",
+            "type": "object"
+          },
+          "groupCounts": {
+            "$ref": "#/components/schemas/GroupCounts"
+          },
+          "kos": {
+            "items": {
+              "$ref": "#/components/schemas/Feature"
+            },
+            "title": "Kos",
+            "type": "array"
+          },
+          "methods": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Methods",
+            "type": "object"
+          },
+          "runKey": {
+            "title": "Runkey",
+            "type": "string"
+          },
+          "runName": {
+            "title": "Runname",
+            "type": "string"
+          },
+          "samples": {
+            "items": {
+              "$ref": "#/components/schemas/Sample"
+            },
+            "title": "Samples",
+            "type": "array"
+          },
+          "sources": {
+            "$ref": "#/components/schemas/Sources"
+          },
+          "species": {
+            "items": {
+              "$ref": "#/components/schemas/Feature"
+            },
+            "title": "Species",
+            "type": "array"
+          },
+          "suggestedKoIds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggestedkoids",
+            "type": "array"
+          },
+          "suggestedSpeciesIds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggestedspeciesids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "runKey",
+          "runName",
+          "cohortKey",
+          "cohortName",
+          "sources",
+          "samples",
+          "species",
+          "kos",
+          "suggestedSpeciesIds",
+          "suggestedKoIds",
+          "groupCounts",
+          "coverage",
+          "covariateSource",
+          "methods"
+        ],
+        "title": "Context",
         "type": "object"
       },
       "DatasetDescriptionResponse": {
@@ -1547,6 +2105,58 @@
         "title": "DatasetResponse",
         "type": "object"
       },
+      "DetectedFeature": {
+        "properties": {
+          "abundance": {
+            "exclusiveMinimum": 0.0,
+            "title": "Abundance",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "abundance"
+        ],
+        "title": "DetectedFeature",
+        "type": "object"
+      },
+      "Detection": {
+        "properties": {
+          "both": {
+            "title": "Both",
+            "type": "integer"
+          },
+          "koOnly": {
+            "title": "Koonly",
+            "type": "integer"
+          },
+          "neither": {
+            "title": "Neither",
+            "type": "integer"
+          },
+          "speciesOnly": {
+            "title": "Speciesonly",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "both",
+          "speciesOnly",
+          "koOnly",
+          "neither"
+        ],
+        "title": "Detection",
+        "type": "object"
+      },
       "ErrorResponse": {
         "properties": {
           "code": {
@@ -1751,6 +2361,24 @@
         "title": "EvidenceBlocker",
         "type": "object"
       },
+      "Feature": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "Feature",
+        "type": "object"
+      },
       "FeatureSelection": {
         "description": "A chart-independent feature selection that survives scope changes.",
         "properties": {
@@ -1758,13 +2386,13 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 500,
+            "maxItems": 10000,
             "title": "Featureids",
             "type": "array"
           },
           "limit": {
             "default": 30,
-            "maximum": 500.0,
+            "maximum": 10000.0,
             "minimum": 1.0,
             "title": "Limit",
             "type": "integer"
@@ -1823,6 +2451,53 @@
           }
         },
         "title": "FunctionExplorationRequest",
+        "type": "object"
+      },
+      "FunctionalAnnotationCoverage": {
+        "properties": {
+          "analysisVersion": {
+            "title": "Analysisversion",
+            "type": "string"
+          },
+          "annotationRevision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annotationrevision"
+          },
+          "carrierCounts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Carriercounts",
+            "type": "object"
+          },
+          "namespace": {
+            "title": "Namespace",
+            "type": "string"
+          },
+          "projectionFingerprint": {
+            "title": "Projectionfingerprint",
+            "type": "string"
+          },
+          "release": {
+            "title": "Release",
+            "type": "string"
+          }
+        },
+        "required": [
+          "release",
+          "projectionFingerprint",
+          "analysisVersion",
+          "namespace",
+          "carrierCounts"
+        ],
+        "title": "FunctionalAnnotationCoverage",
         "type": "object"
       },
       "FunctionalCommunity": {
@@ -3339,6 +4014,24 @@
         "title": "GmrepoSubjectResponse",
         "type": "object"
       },
+      "GroupCounts": {
+        "properties": {
+          "AD": {
+            "title": "Ad",
+            "type": "integer"
+          },
+          "NC": {
+            "title": "Nc",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "AD",
+          "NC"
+        ],
+        "title": "GroupCounts",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -3350,6 +4043,23 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "JointScope": {
+        "additionalProperties": false,
+        "properties": {
+          "sampleCodes": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Samplecodes",
+            "type": "array"
+          }
+        },
+        "title": "JointScope",
         "type": "object"
       },
       "MagBox": {
@@ -4269,6 +4979,20 @@
             "title": "Query",
             "type": "string"
           },
+          "rankedIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rankedids"
+          },
           "sortBy": {
             "title": "Sortby",
             "type": "string"
@@ -4322,6 +5046,20 @@
           }
         },
         "title": "MagHeatmapDendrograms",
+        "type": "object"
+      },
+      "MagHeatmapIds": {
+        "properties": {
+          "heatmapIds": {
+            "maxLength": 200000,
+            "title": "Heatmapids",
+            "type": "string"
+          }
+        },
+        "required": [
+          "heatmapIds"
+        ],
+        "title": "MagHeatmapIds",
         "type": "object"
       },
       "MagHeatmapResponse": {
@@ -5607,6 +6345,26 @@
         "title": "MagScopeResponse",
         "type": "object"
       },
+      "MagSelectedIds": {
+        "properties": {
+          "magIds": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10000,
+            "minItems": 1,
+            "title": "Magids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "magIds"
+        ],
+        "title": "MagSelectedIds",
+        "type": "object"
+      },
       "MagSource": {
         "properties": {
           "bytes": {
@@ -5712,6 +6470,10 @@
       },
       "MagTaxonomyResponse": {
         "properties": {
+          "chartItemCount": {
+            "title": "Chartitemcount",
+            "type": "integer"
+          },
           "distinctTaxonCount": {
             "title": "Distincttaxoncount",
             "type": "integer"
@@ -5726,6 +6488,10 @@
           "method": {
             "title": "Method",
             "type": "string"
+          },
+          "otherMagCount": {
+            "title": "Othermagcount",
+            "type": "integer"
           },
           "provenance": {
             "$ref": "#/components/schemas/MagProvenance"
@@ -5787,6 +6553,8 @@
           "rank",
           "topN",
           "items",
+          "chartItemCount",
+          "otherMagCount",
           "totalMagCount",
           "distinctTaxonCount",
           "resolvedMagCount",
@@ -5945,6 +6713,1005 @@
           "basis"
         ],
         "title": "MagUpstreamGeneration",
+        "type": "object"
+      },
+      "Matrix": {
+        "properties": {
+          "abundanceScale": {
+            "title": "Abundancescale",
+            "type": "string"
+          },
+          "artifactKey": {
+            "title": "Artifactkey",
+            "type": "string"
+          },
+          "datasetSlug": {
+            "title": "Datasetslug",
+            "type": "string"
+          },
+          "normalization": {
+            "title": "Normalization",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "artifactKey",
+          "datasetSlug",
+          "revision",
+          "abundanceScale",
+          "normalization"
+        ],
+        "title": "Matrix",
+        "type": "object"
+      },
+      "MatrixCorrelationBin": {
+        "additionalProperties": false,
+        "properties": {
+          "adBin": {
+            "exclusiveMaximum": 48.0,
+            "minimum": 0.0,
+            "title": "Adbin",
+            "type": "integer"
+          },
+          "ncBin": {
+            "exclusiveMaximum": 48.0,
+            "minimum": 0.0,
+            "title": "Ncbin",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "adBin",
+          "ncBin"
+        ],
+        "title": "MatrixCorrelationBin",
+        "type": "object"
+      },
+      "MatrixCorrelationCell": {
+        "properties": {
+          "adBin": {
+            "title": "Adbin",
+            "type": "integer"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "firstRank": {
+            "title": "Firstrank",
+            "type": "integer"
+          },
+          "ncBin": {
+            "title": "Ncbin",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "adBin",
+          "ncBin",
+          "count",
+          "firstRank"
+        ],
+        "title": "MatrixCorrelationCell",
+        "type": "object"
+      },
+      "MatrixCorrelationOverviewResult": {
+        "properties": {
+          "bins": {
+            "title": "Bins",
+            "type": "integer"
+          },
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/MatrixCorrelationCell"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "estimableCount": {
+            "title": "Estimablecount",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "estimableCount",
+          "bins",
+          "cells"
+        ],
+        "title": "MatrixCorrelationOverviewResult",
+        "type": "object"
+      },
+      "MatrixRankDensity": {
+        "properties": {
+          "bands": {
+            "title": "Bands",
+            "type": "integer"
+          },
+          "bins": {
+            "title": "Bins",
+            "type": "integer"
+          },
+          "counts": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "bands",
+          "bins",
+          "counts"
+        ],
+        "title": "MatrixRankDensity",
+        "type": "object"
+      },
+      "MatrixRankedRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "correlationBin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatrixCorrelationBin"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "AD/NC overview bin. When set, offsets are ranks within that bin."
+          },
+          "koIds": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20000,
+            "minItems": 1,
+            "title": "Koids",
+            "type": "array"
+          },
+          "limit": {
+            "default": 12,
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "metric": {
+            "default": "overall",
+            "enum": [
+              "overall",
+              "ad",
+              "nc",
+              "adjusted",
+              "groupDifference"
+            ],
+            "title": "Metric",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "sampleCodes": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Samplecodes",
+            "type": "array"
+          },
+          "span": {
+            "anyOf": [
+              {
+                "maximum": 25000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Visible rank span. Zero selects the entire ranking.",
+            "title": "Span"
+          },
+          "speciesIds": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20000,
+            "minItems": 1,
+            "title": "Speciesids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "speciesIds",
+          "koIds"
+        ],
+        "title": "MatrixRankedRequest",
+        "type": "object"
+      },
+      "MatrixRankedResult": {
+        "properties": {
+          "adjustedSampleCount": {
+            "title": "Adjustedsamplecount",
+            "type": "integer"
+          },
+          "candidateCount": {
+            "title": "Candidatecount",
+            "type": "integer"
+          },
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/Cell"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "density": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatrixRankDensity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "estimableCount": {
+            "title": "Estimablecount",
+            "type": "integer"
+          },
+          "groupCounts": {
+            "$ref": "#/components/schemas/GroupCounts"
+          },
+          "kos": {
+            "items": {
+              "$ref": "#/components/schemas/Feature"
+            },
+            "title": "Kos",
+            "type": "array"
+          },
+          "metric": {
+            "enum": [
+              "overall",
+              "ad",
+              "nc",
+              "adjusted",
+              "groupDifference"
+            ],
+            "title": "Metric",
+            "type": "string"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "runKey": {
+            "title": "Runkey",
+            "type": "string"
+          },
+          "sampleCount": {
+            "title": "Samplecount",
+            "type": "integer"
+          },
+          "span": {
+            "title": "Span",
+            "type": "integer"
+          },
+          "species": {
+            "items": {
+              "$ref": "#/components/schemas/Feature"
+            },
+            "title": "Species",
+            "type": "array"
+          }
+        },
+        "required": [
+          "runKey",
+          "sampleCount",
+          "groupCounts",
+          "species",
+          "kos",
+          "cells",
+          "adjustedSampleCount",
+          "metric",
+          "candidateCount",
+          "estimableCount",
+          "offset",
+          "span",
+          "density"
+        ],
+        "title": "MatrixRankedResult",
+        "type": "object"
+      },
+      "MatrixRasterRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "koIds": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20000,
+            "minItems": 1,
+            "title": "Koids",
+            "type": "array"
+          },
+          "metric": {
+            "default": "overall",
+            "enum": [
+              "overall",
+              "ad",
+              "nc",
+              "adjusted",
+              "groupDifference"
+            ],
+            "title": "Metric",
+            "type": "string"
+          },
+          "sampleCodes": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Samplecodes",
+            "type": "array"
+          },
+          "speciesIds": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20000,
+            "minItems": 1,
+            "title": "Speciesids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "speciesIds",
+          "koIds"
+        ],
+        "title": "MatrixRasterRequest",
+        "type": "object"
+      },
+      "MatrixRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "koIds": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Koids",
+            "type": "array"
+          },
+          "sampleCodes": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Samplecodes",
+            "type": "array"
+          },
+          "speciesIds": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Speciesids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "speciesIds",
+          "koIds"
+        ],
+        "title": "MatrixRequest",
+        "type": "object"
+      },
+      "MatrixResult": {
+        "properties": {
+          "adjustedSampleCount": {
+            "title": "Adjustedsamplecount",
+            "type": "integer"
+          },
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/Cell"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "groupCounts": {
+            "$ref": "#/components/schemas/GroupCounts"
+          },
+          "kos": {
+            "items": {
+              "$ref": "#/components/schemas/Feature"
+            },
+            "title": "Kos",
+            "type": "array"
+          },
+          "runKey": {
+            "title": "Runkey",
+            "type": "string"
+          },
+          "sampleCount": {
+            "title": "Samplecount",
+            "type": "integer"
+          },
+          "species": {
+            "items": {
+              "$ref": "#/components/schemas/Feature"
+            },
+            "title": "Species",
+            "type": "array"
+          }
+        },
+        "required": [
+          "runKey",
+          "sampleCount",
+          "groupCounts",
+          "species",
+          "kos",
+          "cells",
+          "adjustedSampleCount"
+        ],
+        "title": "MatrixResult",
+        "type": "object"
+      },
+      "MatrixSlopePreviewPair": {
+        "properties": {
+          "ad": {
+            "title": "Ad",
+            "type": "number"
+          },
+          "koId": {
+            "title": "Koid",
+            "type": "string"
+          },
+          "nc": {
+            "title": "Nc",
+            "type": "number"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "speciesId": {
+            "title": "Speciesid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rank",
+          "speciesId",
+          "koId",
+          "ad",
+          "nc"
+        ],
+        "title": "MatrixSlopePreviewPair",
+        "type": "object"
+      },
+      "MatrixSlopePreviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "koIds": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20000,
+            "minItems": 1,
+            "title": "Koids",
+            "type": "array"
+          },
+          "metric": {
+            "const": "groupDifference",
+            "default": "groupDifference",
+            "title": "Metric",
+            "type": "string"
+          },
+          "sampleCodes": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Samplecodes",
+            "type": "array"
+          },
+          "speciesIds": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20000,
+            "minItems": 1,
+            "title": "Speciesids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "speciesIds",
+          "koIds"
+        ],
+        "title": "MatrixSlopePreviewRequest",
+        "type": "object"
+      },
+      "MatrixSlopePreviewResult": {
+        "properties": {
+          "estimableCount": {
+            "title": "Estimablecount",
+            "type": "integer"
+          },
+          "pairs": {
+            "items": {
+              "$ref": "#/components/schemas/MatrixSlopePreviewPair"
+            },
+            "title": "Pairs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "estimableCount",
+          "pairs"
+        ],
+        "title": "MatrixSlopePreviewResult",
+        "type": "object"
+      },
+      "OrdinationResult": {
+        "properties": {
+          "alignedKo": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ProjectionPoint"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alignedko"
+          },
+          "alignment": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alignment"
+          },
+          "groupCounts": {
+            "$ref": "#/components/schemas/GroupCounts"
+          },
+          "ko": {
+            "$ref": "#/components/schemas/Projection"
+          },
+          "runKey": {
+            "title": "Runkey",
+            "type": "string"
+          },
+          "sampleCount": {
+            "title": "Samplecount",
+            "type": "integer"
+          },
+          "species": {
+            "$ref": "#/components/schemas/Projection"
+          }
+        },
+        "required": [
+          "runKey",
+          "sampleCount",
+          "groupCounts",
+          "species",
+          "ko",
+          "alignedKo",
+          "alignment"
+        ],
+        "title": "OrdinationResult",
+        "type": "object"
+      },
+      "PairDiagnostics": {
+        "properties": {
+          "bothDetectedOnly": {
+            "$ref": "#/components/schemas/PairSensitivity"
+          },
+          "leaveOneBatchOut": {
+            "items": {
+              "$ref": "#/components/schemas/app__domain__joint__BatchOmission"
+            },
+            "title": "Leaveonebatchout",
+            "type": "array"
+          },
+          "removeDoubleZeros": {
+            "$ref": "#/components/schemas/PairSensitivity"
+          },
+          "unknownBatchCount": {
+            "title": "Unknownbatchcount",
+            "type": "integer"
+          },
+          "withinBatch": {
+            "items": {
+              "$ref": "#/components/schemas/BatchAssociation"
+            },
+            "title": "Withinbatch",
+            "type": "array"
+          }
+        },
+        "required": [
+          "removeDoubleZeros",
+          "bothDetectedOnly",
+          "leaveOneBatchOut",
+          "withinBatch",
+          "unknownBatchCount"
+        ],
+        "title": "PairDiagnostics",
+        "type": "object"
+      },
+      "PairPoint": {
+        "properties": {
+          "age": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          },
+          "batch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch"
+          },
+          "group": {
+            "enum": [
+              "AD",
+              "NC"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "koValue": {
+            "title": "Kovalue",
+            "type": "number"
+          },
+          "sampleCode": {
+            "title": "Samplecode",
+            "type": "string"
+          },
+          "sex": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sex"
+          },
+          "speciesValue": {
+            "title": "Speciesvalue",
+            "type": "number"
+          }
+        },
+        "required": [
+          "sampleCode",
+          "group",
+          "batch",
+          "age",
+          "sex",
+          "speciesValue",
+          "koValue"
+        ],
+        "title": "PairPoint",
+        "type": "object"
+      },
+      "PairRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "koId": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Koid",
+            "type": "string"
+          },
+          "sampleCodes": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Samplecodes",
+            "type": "array"
+          },
+          "speciesId": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Speciesid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "speciesId",
+          "koId"
+        ],
+        "title": "PairRequest",
+        "type": "object"
+      },
+      "PairResult": {
+        "properties": {
+          "ad": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ad"
+          },
+          "adjusted": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adjusted"
+          },
+          "adjustedSampleCount": {
+            "title": "Adjustedsamplecount",
+            "type": "integer"
+          },
+          "detection": {
+            "$ref": "#/components/schemas/Detection"
+          },
+          "diagnostics": {
+            "$ref": "#/components/schemas/PairDiagnostics"
+          },
+          "groupCounts": {
+            "$ref": "#/components/schemas/GroupCounts"
+          },
+          "groupDifference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupdifference"
+          },
+          "ko": {
+            "$ref": "#/components/schemas/Feature"
+          },
+          "nc": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nc"
+          },
+          "overall": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/PairPoint"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "runKey": {
+            "title": "Runkey",
+            "type": "string"
+          },
+          "sampleCount": {
+            "title": "Samplecount",
+            "type": "integer"
+          },
+          "species": {
+            "$ref": "#/components/schemas/Feature"
+          }
+        },
+        "required": [
+          "overall",
+          "ad",
+          "nc",
+          "adjusted",
+          "groupDifference",
+          "runKey",
+          "sampleCount",
+          "groupCounts",
+          "species",
+          "ko",
+          "points",
+          "detection",
+          "adjustedSampleCount",
+          "diagnostics"
+        ],
+        "title": "PairResult",
+        "type": "object"
+      },
+      "PairSensitivity": {
+        "properties": {
+          "ad": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ad"
+          },
+          "adjusted": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adjusted"
+          },
+          "adjustedSampleCount": {
+            "title": "Adjustedsamplecount",
+            "type": "integer"
+          },
+          "coDetected": {
+            "title": "Codetected",
+            "type": "integer"
+          },
+          "groupCounts": {
+            "$ref": "#/components/schemas/GroupCounts"
+          },
+          "groupDifference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupdifference"
+          },
+          "nc": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nc"
+          },
+          "overall": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall"
+          },
+          "sampleCount": {
+            "title": "Samplecount",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "overall",
+          "ad",
+          "nc",
+          "adjusted",
+          "groupDifference",
+          "sampleCount",
+          "groupCounts",
+          "adjustedSampleCount",
+          "coDetected"
+        ],
+        "title": "PairSensitivity",
+        "type": "object"
+      },
+      "Projection": {
+        "properties": {
+          "explainedVariance": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Explainedvariance",
+            "type": "array"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectionPoint"
+            },
+            "title": "Points",
+            "type": "array"
+          }
+        },
+        "required": [
+          "points",
+          "explainedVariance"
+        ],
+        "title": "Projection",
         "type": "object"
       },
       "ProjectionAuditMetadataResponse": {
@@ -6116,6 +7883,16 @@
             "default": "",
             "title": "Query",
             "type": "string"
+          },
+          "rankedDisplay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RankedDisplayPage"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "ranking": {
             "const": "mean_abundance",
@@ -6307,6 +8084,74 @@
         "title": "ProjectionAuditRowsResponse",
         "type": "object"
       },
+      "ProjectionPoint": {
+        "properties": {
+          "age": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          },
+          "batch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch"
+          },
+          "group": {
+            "enum": [
+              "AD",
+              "NC"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "sampleCode": {
+            "title": "Samplecode",
+            "type": "string"
+          },
+          "sex": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sex"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "sampleCode",
+          "group",
+          "batch",
+          "age",
+          "sex",
+          "x",
+          "y"
+        ],
+        "title": "ProjectionPoint",
+        "type": "object"
+      },
       "ProvenanceResponse": {
         "additionalProperties": true,
         "properties": {
@@ -6405,6 +8250,292 @@
           }
         },
         "title": "ProvenanceResponse",
+        "type": "object"
+      },
+      "RankedDisplayPage": {
+        "properties": {
+          "limit": {
+            "default": 20,
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "mode": {
+            "default": "top",
+            "enum": [
+              "top",
+              "all"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "page": {
+            "default": 1,
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "pageSize": {
+            "default": 50,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Pagesize",
+            "type": "integer"
+          },
+          "unpaged": {
+            "default": false,
+            "description": "Draw the complete selected ranking in one heatmap.",
+            "title": "Unpaged",
+            "type": "boolean"
+          }
+        },
+        "title": "RankedDisplayPage",
+        "type": "object"
+      },
+      "RankedFeature": {
+        "properties": {
+          "ad": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ad"
+          },
+          "adjusted": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adjusted"
+          },
+          "coDetected": {
+            "title": "Codetected",
+            "type": "integer"
+          },
+          "groupDifference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupdifference"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "koId": {
+            "title": "Koid",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "nc": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nc"
+          },
+          "overall": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall"
+          },
+          "speciesId": {
+            "title": "Speciesid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "overall",
+          "ad",
+          "nc",
+          "adjusted",
+          "groupDifference",
+          "speciesId",
+          "koId",
+          "coDetected"
+        ],
+        "title": "RankedFeature",
+        "type": "object"
+      },
+      "RankingRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "axis": {
+            "enum": [
+              "species",
+              "ko"
+            ],
+            "title": "Axis",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "metric": {
+            "default": "adjusted",
+            "enum": [
+              "overall",
+              "ad",
+              "nc",
+              "adjusted",
+              "groupDifference"
+            ],
+            "title": "Metric",
+            "type": "string"
+          },
+          "minCoDetected": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Mincodetected",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "query": {
+            "default": "",
+            "maxLength": 150,
+            "title": "Query",
+            "type": "string"
+          },
+          "sampleCodes": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Samplecodes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "axis",
+          "id"
+        ],
+        "title": "RankingRequest",
+        "type": "object"
+      },
+      "RankingResult": {
+        "properties": {
+          "adjustedSampleCount": {
+            "title": "Adjustedsamplecount",
+            "type": "integer"
+          },
+          "anchor": {
+            "$ref": "#/components/schemas/Feature"
+          },
+          "axis": {
+            "enum": [
+              "species",
+              "ko"
+            ],
+            "title": "Axis",
+            "type": "string"
+          },
+          "groupCounts": {
+            "$ref": "#/components/schemas/GroupCounts"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RankedFeature"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "metric": {
+            "enum": [
+              "overall",
+              "ad",
+              "nc",
+              "adjusted",
+              "groupDifference"
+            ],
+            "title": "Metric",
+            "type": "string"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "runKey": {
+            "title": "Runkey",
+            "type": "string"
+          },
+          "sampleCount": {
+            "title": "Samplecount",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "runKey",
+          "sampleCount",
+          "groupCounts",
+          "anchor",
+          "axis",
+          "id",
+          "metric",
+          "offset",
+          "limit",
+          "total",
+          "items",
+          "adjustedSampleCount"
+        ],
+        "title": "RankingResult",
         "type": "object"
       },
       "ReferenceAdjustedStatistic": {
@@ -8342,7 +10473,7 @@
           },
           "sensitivity": {
             "items": {
-              "$ref": "#/components/schemas/BatchOmission"
+              "$ref": "#/components/schemas/app__domain__mag_robustness__BatchOmission"
             },
             "title": "Sensitivity",
             "type": "array"
@@ -8517,9 +10648,107 @@
         "title": "RobustnessSummary",
         "type": "object"
       },
+      "Sample": {
+        "properties": {
+          "age": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          },
+          "batch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch"
+          },
+          "group": {
+            "enum": [
+              "AD",
+              "NC"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "sampleCode": {
+            "title": "Samplecode",
+            "type": "string"
+          },
+          "sex": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sex"
+          }
+        },
+        "required": [
+          "sampleCode",
+          "group",
+          "batch",
+          "age",
+          "sex"
+        ],
+        "title": "Sample",
+        "type": "object"
+      },
+      "SampleFeaturesResult": {
+        "properties": {
+          "kos": {
+            "items": {
+              "$ref": "#/components/schemas/DetectedFeature"
+            },
+            "title": "Kos",
+            "type": "array"
+          },
+          "runKey": {
+            "title": "Runkey",
+            "type": "string"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/Sample"
+          },
+          "species": {
+            "items": {
+              "$ref": "#/components/schemas/DetectedFeature"
+            },
+            "title": "Species",
+            "type": "array"
+          }
+        },
+        "required": [
+          "runKey",
+          "sample",
+          "species",
+          "kos"
+        ],
+        "title": "SampleFeaturesResult",
+        "type": "object"
+      },
       "ScopedFeatureRequest": {
         "description": "Search and rank the complete feature catalog within one sample scope.",
         "properties": {
+          "excludeFeatureIds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Excludefeatureids",
+            "type": "array"
+          },
           "featureIds": {
             "items": {
               "type": "string"
@@ -8527,6 +10756,36 @@
             "maxItems": 500,
             "title": "Featureids",
             "type": "array"
+          },
+          "gmrepoReferenceStatus": {
+            "anyOf": [
+              {
+                "enum": [
+                  "mapped",
+                  "no_reference_match",
+                  "needs_review"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gmreporeferencestatus"
+          },
+          "includeFeatureIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Includefeatureids"
           },
           "limit": {
             "default": 50,
@@ -8544,6 +10803,15 @@
           "query": {
             "default": "",
             "title": "Query",
+            "type": "string"
+          },
+          "rankBasis": {
+            "default": "scoped_mean",
+            "enum": [
+              "abundance_comparison",
+              "scoped_mean"
+            ],
+            "title": "Rankbasis",
             "type": "string"
           },
           "scope": {
@@ -8594,6 +10862,132 @@
           }
         },
         "title": "ScopedSampleRequest",
+        "type": "object"
+      },
+      "Sources": {
+        "properties": {
+          "ko": {
+            "$ref": "#/components/schemas/Matrix"
+          },
+          "species": {
+            "$ref": "#/components/schemas/Matrix"
+          }
+        },
+        "required": [
+          "species",
+          "ko"
+        ],
+        "title": "Sources",
+        "type": "object"
+      },
+      "SpeciesMapping": {
+        "properties": {
+          "genusId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Genusid"
+          },
+          "genusName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Genusname"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "mapped",
+              "no_reference_match",
+              "needs_review",
+              "pending",
+              "source_unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "genusId",
+          "genusName",
+          "reason"
+        ],
+        "title": "SpeciesMapping",
+        "type": "object"
+      },
+      "SpeciesMappingRequest": {
+        "properties": {
+          "artifactKey": {
+            "maxLength": 150,
+            "minLength": 1,
+            "title": "Artifactkey",
+            "type": "string"
+          },
+          "runKey": {
+            "maxLength": 150,
+            "minLength": 1,
+            "title": "Runkey",
+            "type": "string"
+          },
+          "sourceRevision": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Sourcerevision",
+            "type": "string"
+          },
+          "subjectIds": {
+            "items": {
+              "pattern": "^(0|[1-9][0-9]{0,17})$",
+              "type": "string"
+            },
+            "maxItems": 300,
+            "minItems": 1,
+            "title": "Subjectids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "runKey",
+          "artifactKey",
+          "sourceRevision",
+          "subjectIds"
+        ],
+        "title": "SpeciesMappingRequest",
+        "type": "object"
+      },
+      "SpeciesMappingResponse": {
+        "properties": {
+          "items": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SpeciesMapping"
+            },
+            "title": "Items",
+            "type": "object"
+          },
+          "referenceRevision": {
+            "title": "Referencerevision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "referenceRevision",
+          "items"
+        ],
+        "title": "SpeciesMappingResponse",
         "type": "object"
       },
       "SummaryResponse": {
@@ -8765,6 +11159,176 @@
         ],
         "title": "VerifiedCohortSourceResponse",
         "type": "object"
+      },
+      "app__domain__joint__BatchOmission": {
+        "properties": {
+          "ad": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ad"
+          },
+          "adjusted": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adjusted"
+          },
+          "adjustedSampleCount": {
+            "title": "Adjustedsamplecount",
+            "type": "integer"
+          },
+          "batch": {
+            "title": "Batch",
+            "type": "string"
+          },
+          "coDetected": {
+            "title": "Codetected",
+            "type": "integer"
+          },
+          "groupCounts": {
+            "$ref": "#/components/schemas/GroupCounts"
+          },
+          "groupDifference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupdifference"
+          },
+          "nc": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nc"
+          },
+          "omittedSampleCount": {
+            "title": "Omittedsamplecount",
+            "type": "integer"
+          },
+          "overall": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall"
+          },
+          "sampleCount": {
+            "title": "Samplecount",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "overall",
+          "ad",
+          "nc",
+          "adjusted",
+          "groupDifference",
+          "sampleCount",
+          "groupCounts",
+          "adjustedSampleCount",
+          "coDetected",
+          "batch",
+          "omittedSampleCount"
+        ],
+        "title": "BatchOmission",
+        "type": "object"
+      },
+      "app__domain__mag_robustness__BatchOmission": {
+        "properties": {
+          "adCount": {
+            "minimum": 0.0,
+            "title": "Adcount",
+            "type": "integer"
+          },
+          "betaChange": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Betachange"
+          },
+          "directionReversed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Directionreversed"
+          },
+          "estimate": {
+            "$ref": "#/components/schemas/Estimate"
+          },
+          "excludedBatch": {
+            "title": "Excludedbatch",
+            "type": "string"
+          },
+          "intervalWidthRatio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intervalwidthratio"
+          },
+          "magId": {
+            "title": "Magid",
+            "type": "string"
+          },
+          "ncCount": {
+            "minimum": 0.0,
+            "title": "Nccount",
+            "type": "integer"
+          },
+          "sampleCount": {
+            "minimum": 0.0,
+            "title": "Samplecount",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sampleCount",
+          "adCount",
+          "ncCount",
+          "magId",
+          "excludedBatch",
+          "estimate"
+        ],
+        "title": "BatchOmission",
+        "type": "object"
       }
     }
   },
@@ -8904,6 +11468,16 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GmrepoErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Scoped Analysis Features",
@@ -10633,6 +13207,564 @@
         "summary": "Ready"
       }
     },
+    "/api/joint": {
+      "get": {
+        "operationId": "joint_context_api_joint_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "runKey",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 160,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Runkey"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Context"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Joint Context",
+        "tags": [
+          "joint"
+        ]
+      }
+    },
+    "/api/joint/{run_key}/association-tests": {
+      "get": {
+        "operationId": "joint_association_tests_api_joint__run_key__association_tests_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_key",
+            "required": true,
+            "schema": {
+              "title": "Run Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssociationTestResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Joint Association Tests",
+        "tags": [
+          "joint"
+        ]
+      }
+    },
+    "/api/joint/{run_key}/matrix": {
+      "post": {
+        "operationId": "joint_matrix_api_joint__run_key__matrix_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_key",
+            "required": true,
+            "schema": {
+              "title": "Run Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatrixRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatrixResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Joint Matrix",
+        "tags": [
+          "joint"
+        ]
+      }
+    },
+    "/api/joint/{run_key}/matrix-correlation-overview": {
+      "post": {
+        "operationId": "joint_matrix_correlation_overview_api_joint__run_key__matrix_correlation_overview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_key",
+            "required": true,
+            "schema": {
+              "title": "Run Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatrixSlopePreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatrixCorrelationOverviewResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Joint Matrix Correlation Overview",
+        "tags": [
+          "joint"
+        ]
+      }
+    },
+    "/api/joint/{run_key}/matrix-ranked": {
+      "post": {
+        "operationId": "joint_matrix_ranked_api_joint__run_key__matrix_ranked_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_key",
+            "required": true,
+            "schema": {
+              "title": "Run Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatrixRankedRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatrixRankedResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Joint Matrix Ranked",
+        "tags": [
+          "joint"
+        ]
+      }
+    },
+    "/api/joint/{run_key}/matrix-raster": {
+      "post": {
+        "operationId": "joint_matrix_raster_api_joint__run_key__matrix_raster_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_key",
+            "required": true,
+            "schema": {
+              "title": "Run Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatrixRasterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Joint Matrix Raster",
+        "tags": [
+          "joint"
+        ]
+      }
+    },
+    "/api/joint/{run_key}/matrix-slope-preview": {
+      "post": {
+        "operationId": "joint_matrix_slope_preview_api_joint__run_key__matrix_slope_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_key",
+            "required": true,
+            "schema": {
+              "title": "Run Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatrixSlopePreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatrixSlopePreviewResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Joint Matrix Slope Preview",
+        "tags": [
+          "joint"
+        ]
+      }
+    },
+    "/api/joint/{run_key}/ordination": {
+      "post": {
+        "operationId": "joint_ordination_api_joint__run_key__ordination_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_key",
+            "required": true,
+            "schema": {
+              "title": "Run Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JointScope"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrdinationResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Joint Ordination",
+        "tags": [
+          "joint"
+        ]
+      }
+    },
+    "/api/joint/{run_key}/pair": {
+      "post": {
+        "operationId": "joint_pair_api_joint__run_key__pair_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_key",
+            "required": true,
+            "schema": {
+              "title": "Run Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Joint Pair",
+        "tags": [
+          "joint"
+        ]
+      }
+    },
+    "/api/joint/{run_key}/ranking": {
+      "post": {
+        "operationId": "joint_ranking_api_joint__run_key__ranking_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_key",
+            "required": true,
+            "schema": {
+              "title": "Run Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RankingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Joint Ranking",
+        "tags": [
+          "joint"
+        ]
+      }
+    },
+    "/api/joint/{run_key}/sample-features": {
+      "get": {
+        "operationId": "joint_sample_features_api_joint__run_key__sample_features_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_key",
+            "required": true,
+            "schema": {
+              "title": "Run Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sampleCode",
+            "required": true,
+            "schema": {
+              "maxLength": 300,
+              "minLength": 1,
+              "title": "Samplecode",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SampleFeaturesResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Joint Sample Features",
+        "tags": [
+          "joint"
+        ]
+      }
+    },
     "/api/mag/catalog": {
       "get": {
         "operationId": "catalog_api_mag_catalog_get",
@@ -11003,6 +14135,552 @@
         ]
       }
     },
+    "/api/mag/downloads/heatmap": {
+      "post": {
+        "operationId": "heatmap_csv_by_ids_api_mag_downloads_heatmap_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "topN",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 1000,
+              "minimum": 0,
+              "title": "Topn",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 64,
+              "title": "Revision",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dataset",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 128,
+              "title": "Dataset",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "release",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 64,
+              "title": "Release",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "disease",
+            "required": false,
+            "schema": {
+              "default": "",
+              "enum": [
+                "",
+                "AD",
+                "NC"
+              ],
+              "title": "Disease",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "gender",
+            "required": false,
+            "schema": {
+              "default": "",
+              "enum": [
+                "",
+                "F",
+                "M"
+              ],
+              "title": "Gender",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "batch",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 128,
+              "title": "Batch",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ageMin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 120,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agemin"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ageMax",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 120,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agemax"
+            }
+          },
+          {
+            "in": "query",
+            "name": "abundanceThresholdPercent",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100,
+              "minimum": 0,
+              "title": "Abundancethresholdpercent",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "heatmapMode",
+            "required": false,
+            "schema": {
+              "default": "abundance",
+              "enum": [
+                "abundance",
+                "variance",
+                "candidate"
+              ],
+              "title": "Heatmapmode",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "heatmapQuery",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Heatmapquery",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "heatmapIds",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200000,
+              "title": "Heatmapids",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "candidateKind",
+            "required": false,
+            "schema": {
+              "default": "statistics",
+              "enum": [
+                "statistics",
+                "manual"
+              ],
+              "title": "Candidatekind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "minMean",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100,
+              "minimum": 0,
+              "title": "Minmean",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sampleThreshold",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100,
+              "minimum": 0,
+              "title": "Samplethreshold",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "minSamplePercent",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100,
+              "minimum": 0,
+              "title": "Minsamplepercent",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "minCompleteness",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Mincompleteness"
+            }
+          },
+          {
+            "in": "query",
+            "name": "maxContamination",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Maxcontamination"
+            }
+          },
+          {
+            "in": "query",
+            "name": "maxQ",
+            "required": false,
+            "schema": {
+              "default": 0.05,
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Maxq",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "minEffect",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Mineffect",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sampleOrder",
+            "required": false,
+            "schema": {
+              "default": "group",
+              "enum": [
+                "group",
+                "withinGroup",
+                "cluster"
+              ],
+              "title": "Sampleorder",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rowOrder",
+            "required": false,
+            "schema": {
+              "default": "rank",
+              "enum": [
+                "rank",
+                "cluster"
+              ],
+              "title": "Roworder",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "colorMode",
+            "required": false,
+            "schema": {
+              "default": "abundance",
+              "enum": [
+                "abundance",
+                "rowZ"
+              ],
+              "title": "Colormode",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MagHeatmapIds"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MagErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Heatmap Csv By Ids",
+        "tags": [
+          "mag"
+        ]
+      }
+    },
+    "/api/mag/downloads/provenance": {
+      "post": {
+        "operationId": "selected_provenance_api_mag_downloads_provenance_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "revision",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 64,
+              "title": "Revision",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dataset",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 128,
+              "title": "Dataset",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "release",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 64,
+              "title": "Release",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "disease",
+            "required": false,
+            "schema": {
+              "default": "",
+              "enum": [
+                "",
+                "AD",
+                "NC"
+              ],
+              "title": "Disease",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "gender",
+            "required": false,
+            "schema": {
+              "default": "",
+              "enum": [
+                "",
+                "F",
+                "M"
+              ],
+              "title": "Gender",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "batch",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 128,
+              "title": "Batch",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ageMin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 120,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agemin"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ageMax",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 120,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agemax"
+            }
+          },
+          {
+            "in": "query",
+            "name": "abundanceThresholdPercent",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100,
+              "minimum": 0,
+              "title": "Abundancethresholdpercent",
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MagSelectedIds"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MagErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Selected Provenance",
+        "tags": [
+          "mag"
+        ]
+      }
+    },
     "/api/mag/downloads/{kind}": {
       "get": {
         "operationId": "download_api_mag_downloads__kind__get",
@@ -11167,6 +14845,35 @@
               "minimum": 0,
               "title": "Offset",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "chartOffset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Chartoffset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "chartLimit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Chartlimit"
             }
           },
           {
@@ -11591,6 +15298,24 @@
           },
           {
             "in": "query",
+            "name": "rankLimit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 10000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ranklimit"
+            }
+          },
+          {
+            "in": "query",
             "name": "revision",
             "required": false,
             "schema": {
@@ -11745,6 +15470,179 @@
           }
         },
         "summary": "Features",
+        "tags": [
+          "mag"
+        ]
+      },
+      "post": {
+        "operationId": "select_features_api_mag_features_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "revision",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 64,
+              "title": "Revision",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dataset",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 128,
+              "title": "Dataset",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "release",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 64,
+              "title": "Release",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "disease",
+            "required": false,
+            "schema": {
+              "default": "",
+              "enum": [
+                "",
+                "AD",
+                "NC"
+              ],
+              "title": "Disease",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "gender",
+            "required": false,
+            "schema": {
+              "default": "",
+              "enum": [
+                "",
+                "F",
+                "M"
+              ],
+              "title": "Gender",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "batch",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 128,
+              "title": "Batch",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ageMin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 120,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agemin"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ageMax",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 120,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agemax"
+            }
+          },
+          {
+            "in": "query",
+            "name": "abundanceThresholdPercent",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100,
+              "minimum": 0,
+              "title": "Abundancethresholdpercent",
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MagSelectedIds"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MagFeaturePageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MagErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Select Features",
         "tags": [
           "mag"
         ]
@@ -11919,6 +15817,92 @@
           }
         },
         "summary": "Distribution",
+        "tags": [
+          "mag"
+        ]
+      }
+    },
+    "/api/mag/functions/annotation-coverage": {
+      "get": {
+        "operationId": "functional_annotation_coverage_api_mag_functions_annotation_coverage_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "namespace",
+            "required": false,
+            "schema": {
+              "default": "kofam_ko",
+              "title": "Namespace",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 64,
+              "title": "Revision",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dataset",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 128,
+              "title": "Dataset",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "release",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 64,
+              "title": "Release",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FunctionalAnnotationCoverage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MagErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Functional Annotation Coverage",
         "tags": [
           "mag"
         ]
@@ -15484,6 +19468,381 @@
         "tags": [
           "mag"
         ]
+      },
+      "post": {
+        "operationId": "heatmap_by_ids_api_mag_heatmap_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "topN",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 1000,
+              "minimum": 0,
+              "title": "Topn",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 64,
+              "title": "Revision",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dataset",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 128,
+              "title": "Dataset",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "release",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 64,
+              "title": "Release",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "disease",
+            "required": false,
+            "schema": {
+              "default": "",
+              "enum": [
+                "",
+                "AD",
+                "NC"
+              ],
+              "title": "Disease",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "gender",
+            "required": false,
+            "schema": {
+              "default": "",
+              "enum": [
+                "",
+                "F",
+                "M"
+              ],
+              "title": "Gender",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "batch",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 128,
+              "title": "Batch",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ageMin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 120,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agemin"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ageMax",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 120,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agemax"
+            }
+          },
+          {
+            "in": "query",
+            "name": "abundanceThresholdPercent",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100,
+              "minimum": 0,
+              "title": "Abundancethresholdpercent",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "heatmapMode",
+            "required": false,
+            "schema": {
+              "default": "abundance",
+              "enum": [
+                "abundance",
+                "variance",
+                "candidate"
+              ],
+              "title": "Heatmapmode",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "heatmapQuery",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Heatmapquery",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "heatmapIds",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200000,
+              "title": "Heatmapids",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "candidateKind",
+            "required": false,
+            "schema": {
+              "default": "statistics",
+              "enum": [
+                "statistics",
+                "manual"
+              ],
+              "title": "Candidatekind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "minMean",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100,
+              "minimum": 0,
+              "title": "Minmean",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sampleThreshold",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100,
+              "minimum": 0,
+              "title": "Samplethreshold",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "minSamplePercent",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100,
+              "minimum": 0,
+              "title": "Minsamplepercent",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "minCompleteness",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Mincompleteness"
+            }
+          },
+          {
+            "in": "query",
+            "name": "maxContamination",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Maxcontamination"
+            }
+          },
+          {
+            "in": "query",
+            "name": "maxQ",
+            "required": false,
+            "schema": {
+              "default": 0.05,
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Maxq",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "minEffect",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Mineffect",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sampleOrder",
+            "required": false,
+            "schema": {
+              "default": "group",
+              "enum": [
+                "group",
+                "withinGroup",
+                "cluster"
+              ],
+              "title": "Sampleorder",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rowOrder",
+            "required": false,
+            "schema": {
+              "default": "rank",
+              "enum": [
+                "rank",
+                "cluster"
+              ],
+              "title": "Roworder",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "colorMode",
+            "required": false,
+            "schema": {
+              "default": "abundance",
+              "enum": [
+                "abundance",
+                "rowZ"
+              ],
+              "title": "Colormode",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MagHeatmapIds"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MagHeatmapResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MagErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Heatmap By Ids",
+        "tags": [
+          "mag"
+        ]
       }
     },
     "/api/mag/lineage/clusters": {
@@ -17347,10 +21706,39 @@
             "required": false,
             "schema": {
               "default": 20,
-              "maximum": 50,
-              "minimum": 5,
+              "maximum": 1000,
+              "minimum": 0,
               "title": "Topn",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "chartOffset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Chartoffset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "chartLimit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Chartlimit"
             }
           },
           {
@@ -18324,6 +22712,72 @@
         ]
       }
     },
+    "/api/references/gmrepo/mag-mapping": {
+      "get": {
+        "operationId": "mag_mapping_api_references_gmrepo_mag_mapping_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "subjectId",
+            "required": true,
+            "schema": {
+              "maxLength": 160,
+              "minLength": 1,
+              "title": "Subjectid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sourceRevision",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Sourcerevision",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 64,
+              "title": "Revision",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GmrepoSubjectResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mag Mapping",
+        "tags": [
+          "gmrepo"
+        ]
+      }
+    },
     "/api/references/gmrepo/overview": {
       "get": {
         "operationId": "overview_api_references_gmrepo_overview_get",
@@ -19061,6 +23515,60 @@
         ]
       }
     },
+    "/api/references/gmrepo/species-mappings": {
+      "post": {
+        "operationId": "species_mappings_api_references_gmrepo_species_mappings_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "revision",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 64,
+              "title": "Revision",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeciesMappingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeciesMappingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Species Mappings",
+        "tags": [
+          "gmrepo"
+        ]
+      }
+    },
     "/api/references/gmrepo/statistics": {
       "get": {
         "operationId": "statistics_api_references_gmrepo_statistics_get",
@@ -19243,9 +23751,32 @@
             "required": false,
             "schema": {
               "default": "genus",
-              "pattern": "^(genus|species)$",
+              "pattern": "^(genus|species|all)$",
               "title": "Level",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
             }
           }
         ],

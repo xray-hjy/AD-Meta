@@ -21,7 +21,7 @@ from app.services import gmrepo_service as reference
 SNAPSHOT_ROOT = SETTINGS.storage_root / "gmrepo-evaluations"
 _LOCK = RLock()
 CANONICALIZATION = "gmrepo-tagged-json-number-v1"
-CODE_FILES = tuple(f"app/services/{name}" for name in ("gmrepo_analysis_service.py", "gmrepo_evaluation_service.py", "gmrepo_claims.py",
+CODE_FILES = tuple(f"app/services/{name}" for name in ("gmrepo_analysis_service.py", "gmrepo_evaluation_service.py", "gmrepo_mapping_rules.py", "gmrepo_claims.py",
                    "gmrepo_ledger_models.py", "gmrepo_ledger_service.py", "gmrepo_primary_evidence.py", "gmrepo_service.py", "gmrepo_snapshot_service.py",
                    "gmrepo_replay_runner.py", "gmrepo_replay_service.py", "gmrepo_relationship_service.py", "external_wgs_service.py", "gmrepo_primary_genus.py", "gmrepo_candidate_service.py")) + (
                        "app/api/gmrepo.py", "app/api/gmrepo_models.py", "app/compute/statistics.py", "app/compute/charts/boxplot.py")
@@ -119,7 +119,7 @@ def load(key: str) -> dict:
         raise ValueError("固定评估不存在；不会重新生成当前结果替代。") from exc
 
 
-def current_status(package: dict, data: reference.ReferenceDataset) -> dict:
+def current_status(package: dict, data: reference.ReferenceDataset, *, resolved_subject: dict | None = None) -> dict:
     record = package["payload"]["evaluation"]
     issues = []
     blocked = False
@@ -153,9 +153,11 @@ def current_status(package: dict, data: reference.ReferenceDataset) -> dict:
             blocked = any(expected.get(s["sourceId"]) == "verified" and s["availability"] != "verified" for s in changed) or blocked
     subject = package["payload"].get("subject")
     if subject and subject["subjectType"] in {"species", "mag"}:
-        from app.services.gmrepo_evaluation_service import resolve_subject
+        latest = resolved_subject
+        if latest is None:
+            from app.services.gmrepo_evaluation_service import resolve_subject
 
-        latest = resolve_subject(data, subject["subjectType"], subject["subjectId"], subject["sourceRevision"], subject["datasetSlug"], subject["runKey"], subject["artifactKey"])
+            latest = resolve_subject(data, subject["subjectType"], subject["subjectId"], subject["sourceRevision"], subject["datasetSlug"], subject["runKey"], subject["artifactKey"])
         if any(latest.get(k) != subject.get(k) for k in ("status", "genus", "sourceSha256", "representativeMag")):
             issues.append("主对象的固定版本或分类对应当前不可验证。")
             blocked = True

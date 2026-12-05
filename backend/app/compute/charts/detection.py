@@ -18,6 +18,8 @@ def compute_detection_heatmap(
     top_n: int = 50,
     abundance_threshold: float = 0.0,
     include_audit: bool = False,
+    *,
+    ranked_display=None,
 ) -> dict:
     """计算 AD/NC 两组 KO 检出率矩阵。
 
@@ -79,19 +81,33 @@ def compute_detection_heatmap(
         )
     )
     eligible_count = len(items)
-    selected_ids = {item["koId"] for item in items[:max_features]}
-    items = items[:max_features]
+    display = None
+    ranks = {}
+    if ranked_display is not None:
+        display, visible = ranked_display.window(items)
+        ranks = {item["koId"]: rank for rank, item in enumerate(items, 1)}
+    else:
+        visible = items[:max_features]
+    selected_ids = {item["koId"] for item in visible}
+    items = visible
 
-    all_items = [dict(item) for item in audit_items]
+    all_items = [
+        {**item, "chartRank": ranks.get(item["koId"])} if display is not None else dict(item)
+        for item in audit_items
+    ]
     if include_audit:
         eligible_ids = {item["koId"] for item in audit_items if item["overallDetectedSamples"] > 0}
         for item in audit_items:
+            if display is not None:
+                item["rank"] = ranks.get(item["koId"])
             if item["koId"] in selected_ids:
                 item["status"] = "displayed"
-                item["reason"] = "largest_detection_rate_gap"
+                item["reason"] = "ranked_current_page" if display is not None else "largest_detection_rate_gap"
             elif item["koId"] in eligible_ids:
-                item["status"] = "display_cap"
-                item["reason"] = "outside_top_n"
+                if display is not None and item["rank"] <= display["selectedCount"]:
+                    item.update(status="excluded", reason="ranked_other_page")
+                else:
+                    item.update(status="display_cap", reason="outside_top_n")
             else:
                 item["status"] = "filtered"
                 item["reason"] = "not_detected_above_threshold"
@@ -101,7 +117,7 @@ def compute_detection_heatmap(
         "detectionRule": f"abundance > {abundance_threshold:g}",
         "filter": {
             "abundanceThreshold": abundance_threshold,
-            "topN": max_features,
+            "topN": display["limit"] if display is not None else max_features,
             "selectionMode": "largest_detection_rate_gap",
         },
         "summary": {
@@ -121,6 +137,7 @@ def compute_detection_heatmap(
         ],
         "items": items,
         "allItems": all_items,
+        **({"rankedDisplay": display} if display is not None else {}),
         "colorDomain": [0, 1],
         "samples": df[["Sample", "Group"]].to_dict(orient="records"),
         "interpretation": "descriptive detection rates; not an abundance test or statistical significance",

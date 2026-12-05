@@ -1,3 +1,4 @@
+import { downloadImage, openImageExport } from './chartExports';
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
@@ -26,7 +27,7 @@ test('real-source zero, exploratory, single candidate and prespecified sensitivi
   expect(zero.summary).toMatchObject({ sourceFeatureCount: 1828, testedFeatureCount: 1828, rawPLt005Count: 94, qPassCount: 0, bothPassCount: 0 });
   expect(zero.summary.minQ).toBeCloseTo(.0742236997, 8);
   await expect(page.getByText('本次统计筛选为零候选，丰度数据仍可查看')).toBeVisible();
-  await expect(page.locator('.heatmap-panel canvas')).toHaveCount(0);
+  await expect(page.locator('.heatmap-svg')).toHaveCount(0);
   const key = zero.analysisRecord.analysisKey, storage = zero.analysisRecord.storageId;
   await page.locator('.heatmap-analysis').screenshot({ path: test.info().outputPath('opt007-zero-result.png') });
 
@@ -34,6 +35,7 @@ test('real-source zero, exploratory, single candidate and prespecified sensitivi
   await expect(page.locator('details.projection-audit')).toHaveAttribute('open', '');
   await expect(page.locator('.projection-audit table tbody tr').first()).toBeVisible();
 
+  await page.getByRole('button', { name: '下载统计与记录', exact: true }).click();
   const jsonEvent = page.waitForEvent('download');
   await page.getByRole('button', { name: '下载分析记录 JSON' }).click();
   const record = JSON.parse(await readFile(await (await jsonEvent).path(), 'utf8'));
@@ -41,6 +43,7 @@ test('real-source zero, exploratory, single candidate and prespecified sensitivi
   expect(record.analysisRecord.datasetRevision).toBe(initial.datasetRevision);
   expect(record.analysisRecord.foldChangePseudocount).toBe(1e-9);
 
+  await page.getByRole('button', { name: '下载统计与记录', exact: true }).click();
   const csvEvent = page.waitForEvent('download');
   await page.getByRole('button', { name: '下载完整统计 CSV', exact: true }).click();
   const csv = await readFile(await (await csvEvent).path(), 'utf8');
@@ -58,29 +61,94 @@ test('real-source zero, exploratory, single candidate and prespecified sensitivi
   expect(exploratory.summary.bothPassCount).toBe(0);
   expect(exploratory.stats).toHaveLength(50);
   await expect(page.getByText('探索性丰度热图 · 不代表显著差异')).toBeVisible();
-  await expect(page.locator('.heatmap-panel canvas')).toHaveCount(4);
+  const settings = page.locator('.chart-frame__settings');
+  const checkSettingsLayout = async () => {
+    const fields = settings.locator('.projection-controls__parameters [role="combobox"]');
+    await expect(fields).toHaveCount(10);
+    expect(await fields.evaluateAll(triggers => triggers.every(trigger => {
+      const value = trigger.querySelector('.styled-select-value');
+      const bounds = trigger.getBoundingClientRect();
+      const panel = trigger.closest('.chart-frame__settings').getBoundingClientRect();
+      return value.scrollWidth <= value.clientWidth + 1 && bounds.left >= panel.left && bounds.right <= panel.right;
+    }))).toBe(true);
+  };
+  await checkSettingsLayout();
+  const views = page.getByRole('group', { name: '热图视图' });
+  const svg = page.locator('.heatmap-svg');
+  await expect(views.getByRole('button')).toHaveCount(4);
+  await expect(svg).toHaveCount(1);
+  await views.getByRole('button', { name: 'NC 组丰度热图' }).click();
+  await expect(svg).toHaveAccessibleName('NC 组丰度热图');
+  await views.getByRole('button', { name: '合并丰度热图' }).click();
+  await expect(svg).toHaveAttribute('data-row-dendrogram', 'true');
+  await views.getByRole('button', { name: '组均值差热图' }).click();
+  await expect(svg).toHaveAccessibleName(/组均值差热图/);
+  const palettePicker = page.getByRole('button', { name: '配色方案' });
+  const svgRamp = svg.locator('linearGradient stop').first();
+  const originalDiverging = await svgRamp.getAttribute('stop-color');
+  await palettePicker.click();
+  await expect(page.getByRole('listbox', { name: '配色方案系列' }).getByRole('option')).toHaveCount(4);
+  await page.getByRole('option', { name: /BrBG/ }).click();
+  await expect(svgRamp).not.toHaveAttribute('stop-color', originalDiverging);
+  await views.getByRole('button', { name: 'AD 组丰度热图' }).click();
+  await expect(views.locator('.sliding-highlight')).toHaveCSS('background-color', 'rgb(29, 99, 197)');
+  await expect(views.locator('.sliding-highlight')).toHaveCSS('border-radius', '8px');
+  const activeLabel = views.getByRole('button', { pressed: true }).locator('span');
+  await expect(activeLabel).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(activeLabel).toHaveCSS('font-weight', '700');
+  const originalFill = await svg.locator('[data-heatmap-cells] path').first().getAttribute('fill');
+  await palettePicker.click();
+  await expect(page.getByRole('listbox', { name: '配色方案系列' }).getByRole('option')).toHaveCount(7);
+  await page.getByRole('option', { name: /YlOrRd/ }).click();
+  await expect(svg.locator('[data-heatmap-cells] path').first()).not.toHaveAttribute('fill', originalFill);
+  const analysisCard = page.getByRole('region', { name: '热图分析记录与结果解释' });
+  const viewport = page.locator('[data-heatmap-kind="numeric"] .zoomable-chart__viewport');
+  const viewportBounds = await viewport.boundingBox();
+  expect((await analysisCard.boundingBox()).y).toBeGreaterThan(viewportBounds.y + viewportBounds.height);
+  const fitsViewport = () => svg.evaluate(element => {
+    const viewportBounds = element.closest('.zoomable-chart__viewport').getBoundingClientRect();
+    const bounds = element.getBoundingClientRect();
+    return bounds.width <= viewportBounds.width + 1 && bounds.height <= viewportBounds.height + 1;
+  });
+  await page.getByRole('button', { name: '适应视口' }).click();
+  await expect.poll(fitsViewport).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkSettingsLayout();
+  await expect.poll(fitsViewport).toBe(true);
+  await page.getByRole('button', { name: '原始大小' }).click();
+  await expect(viewport).toHaveAttribute('data-scale', '1');
+  await expect.poll(fitsViewport).toBe(false);
+  await page.getByRole('button', { name: '适应视口' }).click();
+  await expect.poll(fitsViewport).toBe(true);
+  await page.setViewportSize({ width: 1600, height: 1100 });
   let changed = await change('热图颜色值', 'log');
   expect(changed.analysisRecord.analysisKey).toBe(key);
   expect(changed.filter.colorMin).toBeLessThan(0);
   // Negative log values are valid visual values, not missing/zero cells.
-  await expect.poll(() => page.locator('.heatmap-panel canvas').first().evaluate(canvas => {
-    const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
-    const colors = new Set();
-    for (let y = 100; y < canvas.height - 70; y += 9) for (let x = 140; x < canvas.width - 100; x += 11) {
-      const index = (y * canvas.width + x) * 4; colors.add(`${data[index]},${data[index + 1]},${data[index + 2]}`);
-    }
-    return colors.size;
-  })).toBeGreaterThan(20);
+  await expect.poll(() => svg.locator('[data-heatmap-cells] path').count()).toBeGreaterThan(20);
   changed = await change('样本与物种排序', 'grouped');
   expect(changed.dendrograms.rows.merges).toHaveLength(0);
   expect(changed.analysisRecord.storageId).toBe(storage);
   await page.getByRole('button', { name: /AD 组丰度热图，按回车放大/ }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: test.info().outputPath('opt007-exploratory-real.png') });
-  const imageEvent = page.waitForEvent('download');
-  await page.getByRole('button', { name: '导出AD 组丰度热图', exact: true }).click();
+  const imageEvent = downloadImage(page, '导出AD 组丰度热图', 'SVG', page);
   const image = await imageEvent;
   expect(image.suggestedFilename()).toContain('exploratory-log');
-  expect((await readFile(await image.path())).subarray(1, 4).toString()).toBe('PNG');
+  expect(image.suggestedFilename()).toMatch(/\.svg$/);
+  const exportedSvg = await readFile(await image.path(), 'utf8');
+  expect(exportedSvg).toContain('data-heatmap-cells');
+  expect(exportedSvg).toContain(`stop-color="${await svgRamp.getAttribute('stop-color')}"`);
+  const exportPanel = await openImageExport(page, '导出AD 组丰度热图');
+  await exportPanel.getByRole('button', { name: /^PNG / }).click();
+  await exportPanel.getByRole('combobox', { name: '导出尺寸' }).click();
+  await page.getByRole('option', { name: '自定义尺寸', exact: true }).click();
+  await exportPanel.getByRole('spinbutton', { name: '宽度（px）' }).fill('820');
+  await exportPanel.getByRole('spinbutton', { name: '高度（px）' }).fill('540');
+  const pngEvent = page.waitForEvent('download');
+  await exportPanel.getByRole('button', { name: '下载 PNG 图像' }).click();
+  const png = await readFile(await (await pngEvent).path());
+  expect(png.subarray(1, 4).toString()).toBe('PNG');
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1640, 1080]);
   changed = await change('热图颜色值', 'zscore');
   expect(changed.analysisRecord.storageId).toBe(storage);
   expect(changed.valueTransformNote).toContain('不能跨物种');
@@ -104,12 +172,14 @@ test('real-source zero, exploratory, single candidate and prespecified sensitivi
   const thresholded = await change('检验前预筛', 'abundance_prevalence');
   expect(thresholded.summary.testedFeatureCount).toBe(349);
   expect(thresholded.summary.excludedFeatureCount).toBe(1479);
+  await page.getByRole('button', { name: '下载统计与记录', exact: true }).click();
   const excludedDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: '下载完整统计 CSV', exact: true }).click();
   const excludedCSV = await readFile(await (await excludedDownload).path(), 'utf8');
   expect(excludedCSV.trim().split('\r\n')).toHaveLength(1829);
   expect(excludedCSV).toContain('below_pooled_prevalence');
   await page.setViewportSize({ width: 390, height: 844 });
+  await checkSettingsLayout();
   await page.getByRole('region', { name: '热图分析记录与结果解释' }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: test.info().outputPath('opt007-mobile.png') });
   await expect(page.locator('vite-error-overlay')).toHaveCount(0);

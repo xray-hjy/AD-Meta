@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import BrandMark from '../../../components/brand/BrandMark';
+import BrandMark from '../../../shared/brand/BrandMark';
 import { HOME_COPY } from '../homeContent';
 
 export default function HomeHeader({ onChapter, onSection }) {

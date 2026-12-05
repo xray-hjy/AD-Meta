@@ -77,9 +77,8 @@ def test_species_mapping_requires_fixed_revision_and_domain(evidence_cohort, sou
     assert evaluation.resolve_subject(data, "species", "1", "obsolete")["status"] == "source_unavailable"
     from app.services import full_result_service
 
-    monkeypatch.setattr(full_result_service, "query_complete_results", lambda *_args, **_kwargs: {
-        "featureKind": "species", "datasetRevision": "current-version", "datasetSlug": "ad-nc-species", "items": [{"featureId": "1"}],
-    })
+    monkeypatch.setattr(full_result_service, "species_result_dataset",
+                        lambda _run, _artifact, revision, _feature: "ad-nc-species" if revision == "current-version" else None)
     contextual = evaluation.resolve_subject(data, "species", "1", "current-version", run_key="run", artifact_key="artifact")
     assert contextual["status"] == "mapped"
     mismatch = evaluation.resolve_subject(data, "species", "1", "obsolete", run_key="run", artifact_key="artifact")

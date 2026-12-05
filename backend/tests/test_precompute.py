@@ -10,10 +10,7 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 
-from app.compute.charts.taxonomy.projections import (
-    SANKEY_COLUMN_BUDGETS,
-    compute_taxonomy_sankey_projection,
-)
+from app.compute.charts.taxonomy.projections import compute_taxonomy_sankey_projection
 from app.compute.precompute import (
     _box_values,
     _hierarchical_cluster,
@@ -277,7 +274,7 @@ class TaxonomySankeyProjectionTests(unittest.TestCase):
             )
         return phyla
 
-    def test_bounds_dense_projection_and_preserves_flow_totals(self) -> None:
+    def test_flattens_dense_projection_and_preserves_flow_totals(self) -> None:
         tree = self._dense_tree()
         original = copy.deepcopy(tree)
 
@@ -286,14 +283,12 @@ class TaxonomySankeyProjectionTests(unittest.TestCase):
 
         self.assertEqual(tree, original)
         self.assertEqual(payload, repeated)
-        self.assertLessEqual(len(payload["nodes"]), sum(SANKEY_COLUMN_BUDGETS.values()))
 
-        depth_counts = {
-            depth: sum(1 for node in payload["nodes"] if node["depth"] == depth)
-            for depth in SANKEY_COLUMN_BUDGETS
-        }
-        for depth, budget in SANKEY_COLUMN_BUDGETS.items():
-            self.assertLessEqual(depth_counts[depth], budget)
+        def count_nodes(nodes):
+            return sum(1 + count_nodes(node.get("children", [])) for node in nodes)
+
+        self.assertEqual(len(payload["nodes"]), count_nodes(tree))
+        self.assertEqual(len(payload["links"]), len(payload["nodes"]) - len(tree))
 
         node_values = {node["name"]: float(node["value"]) for node in payload["nodes"]}
         outgoing: dict[str, float] = {}
@@ -312,7 +307,7 @@ class TaxonomySankeyProjectionTests(unittest.TestCase):
         self.assertAlmostEqual(root_total, sum(item["value"] for item in tree))
         aggregates = [node for node in payload["nodes"] if node["label"].startswith("Other ")]
         self.assertTrue(aggregates)
-        self.assertTrue(all(node["mergedCount"] > 0 for node in aggregates))
+        self.assertTrue(all(node["mergedCount"] == 3 for node in aggregates))
 
 
 class HeatmapPrecomputeTests(unittest.TestCase):
@@ -398,6 +393,11 @@ class HeatmapPrecomputeTests(unittest.TestCase):
         self.assertEqual(heatmap["dendrograms"]["linkage"], "average")
         self.assertEqual(len(heatmap["dendrograms"]["rows"]["merges"]), sample_count - 1)
         self.assertEqual(len(heatmap["dendrograms"]["columns"]["merges"]), feature_count - 1)
+        for group, key in [("AD", "ad"), ("NC", "nc")]:
+            tree = heatmap["dendrograms"][f"{key}Rows"]
+            labels = df.loc[df.Group == group, "Sample"].tolist()
+            self.assertEqual(len(tree["merges"]), len(labels) - 1)
+            self.assertEqual(heatmap[f"{key}Labels"], [labels[index] for index in tree["order"]])
         self.assertEqual(sorted(heatmap["colOrder"]), list(range(feature_count)))
 
     def test_hierarchical_cluster_degrades_for_small_or_identical_matrices(self) -> None:

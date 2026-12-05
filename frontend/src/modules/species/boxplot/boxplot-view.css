@@ -1,0 +1,42 @@
+.boxplot-settings,
+.community-chart-section > .result-section__body > .chart-frame__disclosure:has(+ .chart-frame__content > .boxplot-chart > .boxplot-settings) {
+  background: color-mix(in srgb, var(--workspace-accent-soft) 42%, var(--color-surface, #fff));
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 12px;
+}
+.boxplot-settings {
+  margin-bottom: 16px;
+}
+.community-chart-section > .result-section__body > .chart-frame__disclosure:has(+ .chart-frame__content > .boxplot-chart > .boxplot-settings) {
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  margin-bottom: 0;
+  padding-bottom: 8px;
+}
+.chart-frame__disclosure + .chart-frame__content > .boxplot-chart > .boxplot-settings {
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+  padding-top: 8px;
+}
+.boxplot-view-controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 12px 0 8px; font-size: 12px; color: var(--color-text-muted); }
+.boxplot-view-controls label, .boxplot-view-controls__field { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.boxplot-settings .boxplot-view-controls { margin: 0; }
+.boxplot-display-status { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; color: var(--color-text-muted); font-size: 11px; }
+.boxplot-view-note { margin: 8px 0 0; color: var(--color-text-muted); font-size: 12px; line-height: 1.7; }
+.boxplot-pagination { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--color-text-muted); }
+.boxplot-export-status { margin: 8px; font-size: 12px; color: var(--color-text-muted); }
+.boxplot-research-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0; font-size: 12px; color: var(--color-text-muted); }
+.boxplot-research-provenance { margin: 10px 0; font-size: 12px; line-height: 1.7; }
+.boxplot-research-provenance summary { cursor: pointer; }
+.boxplot-research-provenance dl { display: grid; grid-template-columns: minmax(70px, 100px) minmax(0, 1fr); gap: 4px 12px; }
+.boxplot-research-provenance dd { margin: 0; overflow-wrap: anywhere; }
+.boxplot-research .data-table-viewport :is(th, td) { font-size: 11px; padding-inline: 8px; }
+.boxplot-research .data-table-viewport th { white-space: normal; }
+.boxplot-research .data-table-viewport :is(th, td):first-child { width: 190px; min-width: 170px; max-width: 230px; white-space: normal; overflow-wrap: anywhere; }
+.boxplot-research .data-table-viewport summary { cursor: pointer; }
+.boxplot-research-identity { margin-top: 6px; color: var(--color-text-muted); font-size: 10px; line-height: 1.6; }
+@media (max-width: 600px) {
+  .boxplot-view-controls { gap: 10px; }
+  .boxplot-view-controls label { min-width: 0; }
+}

@@ -159,6 +159,14 @@ TABLES = (
         ),
         required=False,
     ),
+    TableSpec(
+        "gmrepo_subject_mappings",
+        (
+            "source_kind", "source_release_key", "reference_fingerprint", "mapping_rule_version",
+            "subject_id", "mapping_status", "reference_genus_id", "reason_code",
+        ),
+        required=False,
+    ),
 )
 
 IGNORED_SOURCE_TABLES = {"sqlite_sequence", "alembic_version"}

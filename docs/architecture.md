@@ -36,19 +36,21 @@ GMrepo 是并列的外部参考领域：`api/gmrepo.py` 提供只读接口，参
 
 ```text
 frontend/src/
-├── api/          后端接口封装
-├── app/          路由、图表注册表和应用组合
-├── components/
-│   ├── Charts/   图表及共享视口组件
-│   ├── dataset/  数据集选择、摘要和图表导航
-│   ├── layout/   顶栏、侧栏和工作区
-│   └── ui/       通用状态与基础 UI
-├── hooks/        数据请求、活动图表和视口测量
-├── pages/        首页与分析工作区页面
-└── styles/       token、基础样式、布局和组件样式
+├── app/          路由、启动与应用外壳
+├── pages/home/   正式首页、图集与动效
+├── modules/      物种、群落功能、物种–KO 联合、MAG、GMrepo
+├── analysis/     队列与版本、样本范围、结果、工作区和证据关联
+├── shared/       API 基础、图表框架与视口、基础 UI 和设计变量
+└── test/         前端测试初始化与共用辅助
 ```
 
 `ChartFrame` 负责页面级标题、说明、加载、错误和空状态。图表组件只负责图表内部控件与渲染，禁止再次包裹同类卡片或重复标题。
+
+各模块维护自己的输入语义、图表配置与专用渲染。自绘数值热图使用 `NumericHeatmapViewport`，ECharts 热图使用共享图层与相应缩放适配。
+
+群落数据集的发布元数据在 `analysis/datasets`，运行键、关联产物与其修订由 `analysis/session/runs` 解析。样本范围、投影和审计查询分别位于 `session/scope`、`session/projections` 和 `session/results`。MAG 模块维护自己的发布记录与样本筛选，GMrepo 模块维护参考快照和固定外部评估。通用跨队列入口预留在 `analysis/cross-cohort`。目录与调用关系见 [前端开发导航](../frontend/README.md)。
+
+`modules/joint` 通过 `/api/joint` 读取同一已发布运行中的 MetaPhlAn 4 和 DiTing KO 矩阵，按队列登记的样本编号和分组配对。配对范围、搜索、图表和导出使用已有的分析会话及共享组件。关联结果基于样本丰度，MAG 证据按同队列发布的 KO 修订和注释编号查询。目前队列覆盖页列出已登记的 PRJCA022804 配对结果。
 
 首页独立位于 `frontend/src/pages/home/`：`HomePage.jsx` 只组合页面，文案和图集元数据集中在 `homeContent.js`，组件、首页局部样式及动画控制器分别维护。Swiper 只管理独立图集容器；首页不请求分析数据或参与科学计算，离开页面时清理全部交互实例。具体修改入口、生命周期和回归检查见 [首页维护说明](../frontend/src/pages/home/README.md)。
 
@@ -60,7 +62,7 @@ frontend/src/
 4. 新结果写入 staging，校验哈希后原子移动到 revision cache，并在单个事务内切换 `current_revision_id`。
 5. FastAPI 只读取当前已发布 revision；固定 revision URL 可用于复现和回滚。
 6. TanStack Query hooks 获取数据，`availableArtifacts` 与 `chartRegistry` 决定实际可用导航。
-7. 图表组件把 payload 映射为 ECharts option，不重复执行重型统计计算。
+7. 图表组件把 payload 映射为 ECharts option 或自绘画布的输入。统计结果以分析产物为准。
 
 ## 扩展约定
 
@@ -69,7 +71,7 @@ frontend/src/
 1. 先判断是否可由现有领域数据派生；同一科学数据不得复制成多套来源。
 2. 重型统计、聚类、降维和大规模层级转换放在后端预计算。
 3. 为专用图表 payload 使用明确的数据键，并在 API 文档中定义契约。
-4. 在 `chartRegistry` 注册页面元数据和可用数据集类型。
+4. 在所属模块登记图表元数据和数据集类型，由工作区的 `chartRegistry` 组装相应入口。
 5. 图表复用 `ChartFrame`、共享视口策略和设计 token。
 6. 同步增加后端回归测试、前端组件测试和跨尺寸视觉验证。
 

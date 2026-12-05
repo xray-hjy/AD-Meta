@@ -103,7 +103,8 @@ def catalog(data: MagDataset) -> dict[str, Any]:
                 for mag_id in data.mag_ids]}
 
 
-def taxonomy_summary(data: MagDataset, scope: MagScope, rank: str = "phylum", top_n: int = 20) -> dict[str, Any]:
+def taxonomy_summary(data: MagDataset, scope: MagScope, rank: str = "phylum", top_n: int = 20,
+                     chart_offset: int = 0, chart_limit: int | None = None) -> dict[str, Any]:
     if not data.taxonomy:
         raise MagDataError(TAXONOMY, "当前版本包含已核验的 MAG 分类输入", "未提供", data.version)
     if rank not in TAXONOMY_RANKS:
@@ -112,10 +113,10 @@ def taxonomy_summary(data: MagDataset, scope: MagScope, rank: str = "phylum", to
     unresolved = sum(not label for label in labels)
     counts = Counter(label or f"未解析至 {rank}" for label in labels)
     ordered = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
-    shown = ordered[:top_n]
-    other_count = sum(count for _, count in ordered[top_n:])
+    selected = ordered[:top_n or None]
+    other_count = sum(count for _, count in ordered[len(selected):])
     total = len(data.taxonomy)
-    items = [{"label": label, "count": count, "percent": count / total * 100} for label, count in shown]
+    items = [{"label": label, "count": count, "percent": count / total * 100} for label, count in selected]
     if other_count:
         items.append({"label": "其他分类", "count": other_count, "percent": other_count / total * 100})
     manifest = data.annotation_manifest or {}
@@ -124,7 +125,9 @@ def taxonomy_summary(data: MagDataset, scope: MagScope, rank: str = "phylum", to
         "provenance": provenance(data, scope),
         "rank": rank,
         "topN": top_n,
-        "items": items,
+        "items": items[chart_offset:chart_offset + chart_limit] if chart_limit is not None else items,
+        "chartItemCount": len(items),
+        "otherMagCount": other_count,
         "totalMagCount": total,
         "distinctTaxonCount": len(counts),
         "resolvedMagCount": total - unresolved,
@@ -444,10 +447,11 @@ def ordered_features(data: MagDataset, scope: MagScope, query: str = "", sort_by
     return present + sorted((r for r in rows if r[sort_by] is None), key=lambda r: r["magId"])
 
 
-def feature_page(data, scope, *, query="", sort_by="meanPercent", direction="desc", limit=25, offset=0):
+def feature_page(data, scope, *, query="", sort_by="meanPercent", direction="desc", limit=25, offset=0, rank_limit=None):
     rows = ordered_features(data, scope, query, sort_by, direction)
     return {"provenance": provenance(data, scope), "items": rows[offset:offset + limit], "total": len(rows),
-            "limit": limit, "offset": offset, "query": query, "sortBy": sort_by, "direction": direction}
+            "limit": limit, "offset": offset, "query": query, "sortBy": sort_by, "direction": direction,
+            **({"rankedIds": [row["magId"] for row in rows[:rank_limit or None]]} if rank_limit is not None else {})}
 
 
 def sample_rows(data: MagDataset, scope: MagScope) -> list[dict[str, Any]]:

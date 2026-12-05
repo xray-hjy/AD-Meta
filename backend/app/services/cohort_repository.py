@@ -117,6 +117,7 @@ def list_releases(cohort):
             continue
         seen_sources.add(source_key)
         unique.append({'key': row['release_key'], 'createdAt': str(row['created_at']), 'modules': bindings,
+                       'isCurrent': row['release_key'] == row['current_release'],
                        'communityResults': decode(row['community_json'])})
     return unique
 

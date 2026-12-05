@@ -48,6 +48,7 @@ def test_import_is_idempotent_and_runtime_survives_unmounted_raw(source_cohort):
     again = importer.import_cohort('cohort-a', manifest)
     assert first['release'] == again['release']
     assert len(repository.list_releases('cohort-a')) == 1
+    assert repository.list_releases('cohort-a')[0]['isCurrent'] is True
     data = load_mag_dataset('cohort-a')
     assert data.matrix.tolist() == [[4], [7]]
     assert data.samples[0]['disease'] == 'AD'
@@ -72,6 +73,27 @@ def test_failed_required_import_preserves_published_release(source_cohort):
     assert repository.release_record('cohort-a')['release_key'] == published
     with database.connect() as conn:
         assert conn.execute("SELECT COUNT(*) AS n FROM cohort_import_jobs WHERE status='failed'").fetchone()['n'] == 1
+
+
+def test_mapping_refresh_runs_after_publish_without_failing_the_import(source_cohort, monkeypatch, caplog):
+    from app.services import gmrepo_mapping_service
+
+    _, manifest, _ = source_cohort
+    seen = []
+
+    def refresh(*, source_kind, source_revision):
+        with database.connect() as conn:
+            job = conn.execute('SELECT status FROM cohort_import_jobs WHERE release_key = ?', (source_revision,)).fetchone()
+        seen.append((source_kind, source_revision, job['status']))
+        raise OSError('simulated mapping store failure')
+
+    monkeypatch.setattr(gmrepo_mapping_service, 'refresh_published_mappings', refresh)
+    validated = importer.import_cohort('cohort-a', manifest, publish=False)
+    assert validated['release'] is None and not seen
+    published = importer.import_cohort('cohort-a', manifest)['release']
+    assert seen == [('mag', published, 'published')]
+    assert repository.release_record('cohort-a')['release_key'] == published
+    assert 'GMrepo mapping refresh failed' in caplog.text
 
 
 def test_release_pins_metadata_and_rejects_wrong_cohort(source_cohort):

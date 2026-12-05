@@ -1,0 +1,78 @@
+.entity-lookup-trigger { display: inline-flex; gap: 6px; align-items: center; }
+.entity-lookup-trigger svg, .entity-lookup__search svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: var(--workspace-accent);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+.entity-lookup {
+  box-sizing: border-box;
+  width: min(820px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-bg-panel, white);
+  color: var(--color-text-main);
+  box-shadow: 0 24px 70px #101d3548;
+  overflow: hidden;
+}
+.entity-lookup::backdrop { background: #101d35a6; }
+.entity-lookup__content { display: flex; flex-direction: column; height: min(780px, calc(100dvh - 26px)); font-size: 12px; }
+.entity-lookup__header, .entity-lookup__filters, .entity-lookup__status, .entity-lookup__footer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 16px;
+}
+.entity-lookup__header { background: color-mix(in srgb, var(--workspace-accent-soft) 48%, var(--color-bg-panel)); border-bottom: 1px solid var(--color-border); }
+.entity-lookup__header h2 { margin: 0; font-size: 15px; }
+.entity-lookup__close.analysis-button { font-size: 20px; line-height: 1; min-width: 32px; padding: 0; }
+.entity-lookup__search {
+  flex: 1 1 210px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 0 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+.entity-lookup__search:focus-within { border-color: var(--workspace-accent); }
+.entity-lookup__search input { width: 100%; min-width: 0; height: 34px; font: inherit; outline: none; border: 0; color: inherit; background: transparent; }
+.entity-lookup__status-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; max-inline-size: 100%; }
+.entity-lookup__status-filters label { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-muted); white-space: nowrap; }
+.entity-lookup__status-filters .styled-select-trigger { inline-size: 112px; }
+.entity-lookup__status, .entity-lookup__footer { color: var(--color-text-muted); }
+.entity-lookup__status { padding-block: 0 8px; }
+.entity-lookup__results { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; border-block: 1px solid var(--color-border); padding: 0 16px; }
+.entity-lookup__rows[inert] { opacity: .55; }
+.entity-lookup__row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; padding: 11px 0; }
+.entity-lookup__row + .entity-lookup__row { border-top: 1px solid var(--color-border); }
+.entity-lookup__row:focus-visible { outline-offset: -2px; }
+.entity-lookup__identity { flex: 1 1 230px; min-width: 0; display: grid; gap: 5px; overflow-wrap: anywhere; }
+.entity-lookup__identity small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text-muted); }
+.entity-lookup__row-end { display: grid; justify-items: end; gap: 5px; margin-inline-start: auto; }
+.entity-lookup__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.entity-lookup__actions .analysis-button { min-height: 28px; font-size: 11px; }
+.entity-lookup__empty { display: flex; align-items: center; gap: 8px; padding: 10px 0; }
+.entity-lookup__footer > span { flex: 1 1 265px; }
+.entity-lookup__footer .data-pagination.data-pagination { margin-inline-start: auto; }
+@media (max-width: 620px) {
+  .entity-lookup__search { flex-basis: 100%; }
+  .entity-lookup__status-filters { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); }
+  .entity-lookup__status-filters label { flex-direction: column; align-items: stretch; gap: 4px; }
+  .entity-lookup__status-filters .styled-select-trigger { inline-size: 100%; }
+}
+@media (max-width: 520px) {
+  .entity-lookup__header, .entity-lookup__filters, .entity-lookup__status, .entity-lookup__results, .entity-lookup__footer { padding-inline: 12px; }
+  .entity-lookup__footer .data-pagination { flex-basis: 100%; }
+  .entity-lookup__footer .data-pagination__picker { max-width: 100%; }
+  .entity-lookup__footer .data-pagination.data-pagination button { min-width: 26px; padding-inline: 4px; }
+}

@@ -1,0 +1,48 @@
+.heatmap-analysis { margin-block: 12px; padding: 12px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-bg-panel); color: var(--color-text-main); font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
+.heatmap-analysis__header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.heatmap-analysis h3 { font-size: 13px; margin: 0; }
+.heatmap-analysis__summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(116px, 1fr)); gap: 8px; margin: 10px 0; }
+.heatmap-analysis__summary div { border: 1px solid var(--color-border); padding: 6px 8px; border-radius: 6px; background: var(--workspace-header-background); }
+.heatmap-analysis dt { color: var(--color-text-muted); font-size: 11px; }
+.heatmap-analysis__summary dd { margin: 0; font-size: 15px; font-weight: 650; }
+.heatmap-analysis__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.heatmap-analysis__context { gap: 4px 12px; margin-bottom: 10px; }
+.heatmap-analysis__record { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0 0 12px; }
+.heatmap-analysis__record dd { margin: 0; overflow-wrap: anywhere; }
+.heatmap-analysis__caution { padding: 8px 12px; background: #fff7ed; color: #9a3412; border-radius: 6px; }
+.heatmap-single-feature { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--color-border); }
+.heatmap-single-feature .chart-info-strip { margin-block: 8px 0; }
+
+.heatmap-view-switch {
+  --selection-soft: var(--workspace-accent);
+  --selection-accent: var(--workspace-accent);
+  --selection-radius: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.heatmap-view-switch button {
+  padding: 7px 10px;
+  min-height: 34px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg-panel, #fff);
+  color: var(--color-text-main);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.heatmap-view-switch button[aria-pressed="true"] > span {
+  color: #fff;
+  font-weight: 700;
+}
+
+.heatmap-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: zoom-in;
+}

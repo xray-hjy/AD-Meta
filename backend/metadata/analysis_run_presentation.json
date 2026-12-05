@@ -3,18 +3,23 @@
     "ad-nc-community-diting-2026-10-20": {
       "name": "AD/NC 群落分析",
       "selectorVisible": true,
-      "isDefault": true
+      "isDefault": true,
+      "versionStatus": "current"
     },
     "ad-nc-community-diting-2026-10-16": {
-      "name": "AD/NC 群落分析（历史登记）",
-      "selectorVisible": false
+      "name": "AD/NC 群落分析",
+      "selectorVisible": false,
+      "versionStatus": "historical"
     },
     "ad-nc-community-crr-only-2026-09": {
-      "name": "AD/NC 群落分析（旧版）",
-      "selectorVisible": true
+      "name": "AD/NC 群落分析",
+      "selectorVisible": true,
+      "versionStatus": "historical"
     },
     "ad-nc-community-metaphlan4-2026-10-16": {
-      "selectorVisible": false
+      "name": "AD/NC 群落物种 MetaPhlAn 4",
+      "selectorVisible": false,
+      "versionStatus": "historical"
     }
   }
 }

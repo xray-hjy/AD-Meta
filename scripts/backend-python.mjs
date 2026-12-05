@@ -9,7 +9,15 @@ if (!existsSync(python)) {
   console.error('Backend virtual environment is missing. See docs/guides/runbook.md.');
   process.exit(1);
 }
-const child = spawn(python, process.argv.slice(2), { cwd: backend, stdio: 'inherit' });
+const args = process.argv.slice(2);
+const env = { ...process.env };
+if (process.platform === 'win32' && args[0] === '-m' && args[1] === 'uvicorn') {
+  // Requests already run in a worker pool. Avoid a second large native pool per fit.
+  env.OPENBLAS_NUM_THREADS ??= '1';
+  env.OMP_NUM_THREADS ??= '1';
+  env.MKL_NUM_THREADS ??= '1';
+}
+const child = spawn(python, args, { cwd: backend, stdio: 'inherit', env });
 child.on('error', (error) => {
   console.error(error.message);
   process.exit(1);

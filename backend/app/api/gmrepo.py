@@ -51,8 +51,10 @@ def catalog(data: Data):
 @router.get("/resources", response_model=GmrepoResourcesResponse)
 def resources(data: Data):
     from app.services.gmrepo_evaluation_service import resources as load_resources
+    from app.services.gmrepo_ledger_service import reuse_source_checks
 
-    return load_resources(data)
+    with reuse_source_checks():
+        return load_resources(data)
 
 
 @router.get("/comparison-catalog")
@@ -97,11 +99,12 @@ def candidate_report(data: Data, evaluationId: str = Query(pattern=r"^[0-9a-f]{6
 
 
 @router.get("/wgs-reference")
-def wgs_reference(query: str = Query(default="", max_length=160), level: str = Query(default="genus", pattern=r"^(genus|species)$")):
+def wgs_reference(query: str = Query(default="", max_length=160), level: str = Query(default="genus", pattern=r"^(genus|species|all)$"),
+                  limit: int = Query(default=100, ge=1, le=1000), offset: int = Query(default=0, ge=0)):
     from app.services.external_wgs_service import catalog
 
     try:
-        return catalog(query, level)
+        return catalog(query, level, limit=limit, offset=offset)
     except (OSError, ValueError, KeyError) as exc:
         raise HTTPException(503, "WGS 扩展参考不可校验，未替换 GMrepo 数据。") from exc
 
@@ -171,7 +174,8 @@ def evidence_summary(data: Data, genus: str = Query(pattern=r"^NCBI:\d+$"),
             raise ValueError("来源范围应为结构化对象。")
         record = summarize(data, genus, source_revision if subject_type in {"", "species"} else "", dataset_slug)
         package = freeze(record, subject, {"runKey": run_key, "artifactKey": artifact_key, "sourceChart": source_chart, "scope": context})
-        return {**package["payload"]["evaluation"], "evaluationId": package["evaluationId"], "snapshotStatus": current_status(package, data)}
+        return {**package["payload"]["evaluation"], "evaluationId": package["evaluationId"],
+                "snapshotStatus": current_status(package, data, resolved_subject=subject)}
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     except OSError as exc:
@@ -228,8 +232,8 @@ def report(data: Data, genus: str = Query(pattern=r"^NCBI:\d+$"),
             if source_revision and (not subject or subject["sourceRevision"] != source_revision):
                 raise ValueError("报告主版本与固定评估不符。")
             status = current_status(package, data)
-            preface = f"评估 ID：{evaluation_id}\n\n当前用途状态：{status['currentUse']}\n\n" + "\n\n".join(status["reasons"]) + "\n\n"
-            return PlainTextResponse(preface + markdown_report(payload["evaluation"], subject, payload["sourceContext"]), media_type="text/markdown",
+            return PlainTextResponse(markdown_report(payload["evaluation"], subject, payload["sourceContext"],
+                                                     evaluation_id=evaluation_id, snapshot_status=status), media_type="text/markdown",
                                      headers={"Content-Disposition": f'attachment; filename="gmrepo-{evaluation_id}-evidence.md"'})
         except (OSError, ValueError, KeyError) as exc:
             raise HTTPException(422, "固定评估不存在、对象不匹配或校验失败；不会回退重算报告。") from exc
@@ -276,8 +280,10 @@ def samples(data: Data, selected: Selection,
 @router.get("/audit", response_model=GmrepoAuditResponse)
 def audit(data: Data):
     from app.services import gmrepo_analysis_service as analysis
+    from app.services.gmrepo_ledger_service import reuse_source_checks
 
-    return analysis.audit_catalog(data)
+    with reuse_source_checks():
+        return analysis.audit_catalog(data)
 
 
 @router.get("/distribution", response_model=GmrepoDistributionResponse)

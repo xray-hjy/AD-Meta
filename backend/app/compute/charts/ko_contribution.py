@@ -64,6 +64,7 @@ def compute_ko_contribution(
     *,
     sample_mode: bool,
     top_n: int,
+    ranked_display=None,
 ) -> dict[str, Any]:
     """Build a Top-N KO contribution payload without collapsing the long tail."""
 
@@ -74,11 +75,15 @@ def compute_ko_contribution(
         sample_mode=sample_mode,
     )
     ordered = rank_relative_contributions(features, series_values)
-    kept = [str(feature) for feature in ordered.head(top_n).index]
+    display = ranked_display.bounds(len(ordered)) if ranked_display is not None else None
+    selected_count = display["selectedCount"] if display is not None else min(top_n, len(ordered))
+    offset = display["offset"] if display is not None else 0
+    end = min(offset + display["pageSize"], selected_count) if display is not None else selected_count
+    kept = list(ordered.index[:selected_count])
 
-    cumulative = {item["key"]: 0.0 for item in series}
+    cumulative = {key: float(values.loc[kept[:offset]].sum()) for key, values in series_values.items()}
     items = []
-    for rank, feature in enumerate(kept, start=1):
+    for rank, feature in enumerate(kept[offset:end], start=offset + 1):
         values = {
             item["key"]: float(series_values[item["key"]].get(feature, 0.0))
             for item in series
@@ -87,7 +92,7 @@ def compute_ko_contribution(
             cumulative[key] += value
         items.append({
             "rank": rank,
-            "feature": feature,
+            "feature": str(feature),
             "values": values,
             "cumulativeCoverage": dict(cumulative),
         })
@@ -97,12 +102,13 @@ def compute_ko_contribution(
         "items": items,
         "sourceFeatureCount": len(features),
         "displayedFeatureCount": len(items),
-        "omittedFeatureCount": max(0, len(features) - len(items)),
-        "coverageBySeries": dict(cumulative),
+        "omittedFeatureCount": len(features) - selected_count,
+        "coverageBySeries": {key: float(values.loc[kept].sum()) for key, values in series_values.items()},
         "zeroTotalSampleCount": zero_total_count,
         "normalizationMethod": "total_sum_scaling_per_sample",
         "aggregationMethod": "arithmetic_mean_of_sample_relative_contributions",
         "rankingMethod": "shared_sum_of_visible_series_relative_contributions",
+        **({"rankedDisplay": display} if display is not None else {}),
     }
 
 

@@ -1,4 +1,4 @@
-import core from '../../../assets/brand/logo-parts/core.svg?raw';
+import core from '../../../shared/brand/assets/logo-parts/core.svg?raw';
 import { createIntroController } from './createIntroController';
 import { chooseLogoMotion, LOGO_MOTIONS } from './logoAnimations';
 

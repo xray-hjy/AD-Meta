@@ -122,6 +122,12 @@ def feature_page(data, namespace, query='', mag_id='', ids='', limit=25, offset=
             'namespace': namespace, 'items': items[offset:offset + limit], 'total': len(items), 'limit': limit, 'offset': offset}
 
 
+def annotation_coverage(data, namespace):
+    counts = {row['featureId']: row['carrierCount']
+              for row in feature_rows(data, namespace) if row['carrierCount'] > 0}
+    return {**identity(data, namespace=namespace), 'namespace': namespace, 'carrierCounts': counts}
+
+
 def _order(values, binary):
     if len(values) < 2 or values.shape[1] == 0:
         return list(range(len(values))), []

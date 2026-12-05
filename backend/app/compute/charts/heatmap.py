@@ -223,7 +223,8 @@ def analyze_heatmap(
 
 
 def heatmap_audit_rows(
-    rows: list[dict], displayed: set[str], q_max: float, fc_min: float, view_mode: str
+    rows: list[dict], displayed: set[str], q_max: float, fc_min: float, view_mode: str, explicit_selection: bool = False,
+    *, ranks: dict | None = None, feature_id_by_name: dict | None = None,
 ) -> list[dict]:
     result = []
     for source in rows:
@@ -238,14 +239,24 @@ def heatmap_audit_rows(
         elif row["col"] in displayed:
             row.update(
                 status="displayed",
-                reason="exploratory_display_not_significance"
-                if view_mode == "exploratory"
-                else "significance_effect_rank",
+                reason="explicit_selection" if explicit_selection else (
+                    "exploratory_display_not_significance" if view_mode == "exploratory" else "significance_effect_rank"
+                ),
             )
         elif view_mode == "exploratory" or (passes_q and passes_effect):
-            row.update(status="display_cap", reason="outside_top_n")
+            if explicit_selection:
+                row.update(status="excluded", reason="not_selected")
+            else:
+                row.update(status="display_cap", reason="outside_top_n")
         else:
             row.update(status="filtered", reason="q_value_threshold" if not passes_q else "effect_size_threshold")
+        if ranks is not None:
+            rank = ranks.get(str((feature_id_by_name or {}).get(row["col"], row["col"])))
+            row["rank"] = rank
+            if row["status"] == "displayed":
+                row["reason"] = "ranked_current_page"
+            elif rank is not None and row["reason"] == "outside_top_n":
+                row.update(status="excluded", reason="ranked_other_page")
         result.append(row)
     return result
 
@@ -267,6 +278,8 @@ def compute_heatmap(
     visual_pseudocount: float = 0.00001,
     clustering: str = "hierarchical",
     analysis: tuple[dict, list[dict]] | None = None,
+    explicit_features: set[str] | None = None,
+    ranked_display=None,
 ) -> dict:
     """Statistical selection and visual transforms share one complete analysis."""
     record, rows = analysis or analyze_heatmap(
@@ -295,7 +308,19 @@ def compute_heatmap(
         selection_note = f"探索性丰度查看：按 {exploration_ranking} 排序取 Top N，不代表通过显著性筛选"
     else:
         raise ValueError("Unknown heatmap view mode")
-    stats = [dict(row) for row in ordered[:max_features]]
+    display_window = None
+    if explicit_features is None and ranked_display is not None:
+        display_window, displayed = ranked_display.window(ordered, allow_unpaged=True)
+    elif explicit_features is None:
+        displayed = ordered[:max_features]
+    else:
+        displayed = [row for row in ordered if row["col"] in explicit_features]
+        selection_note = (
+            f"对象池手选：显示满足 q < {q_value_max:g} 且 |log2FC| > {log2_fc_min_abs:g} 的已选物种。"
+            if view_mode == "differential" else "对象池手选：探索性丰度展示，按当前预筛保留物种。"
+        )
+    feature_id_by_name = df.attrs.get("feature_id_by_name") or {}
+    stats = [dict(row, featureId=str(feature_id_by_name.get(row["col"], row["col"]))) for row in displayed]
     summary = {
         "sourceFeatureCount": len(rows),
         "testedFeatureCount": len(tested),
@@ -316,6 +341,11 @@ def compute_heatmap(
         clustering=clustering,
         analysisKey=record["analysisKey"],
     )
+    if explicit_features is not None:
+        filter_payload.pop("topN")
+        filter_payload.pop("maxFeatures")
+        filter_payload["selectionMode"] = "explicit"
+    displayed_ids = [row["featureId"] for row in stats]
     payload = {
         "method": "Mann-Whitney U with Benjamini-Hochberg FDR",
         "inferenceLevel": "exploratory_fdr",
@@ -332,18 +362,47 @@ def compute_heatmap(
             "clustering": clustering,
         },
         "stats": stats,
+        "featureIds": displayed_ids,
     }
+    if display_window is not None:
+        payload["rankedDisplay"] = display_window
+        filter_payload.update(topN=display_window["limit"], maxFeatures=display_window["limit"])
+        payload["featureRanks"] = {
+            str(feature_id_by_name.get(row["col"], row["col"])): rank
+            for rank, row in enumerate(ordered[:display_window["selectedCount"]], 1)
+        }
+    if explicit_features is not None:
+        displayed_names = {row["col"] for row in stats}
+        not_displayed = []
+        for row in rows:
+            name = row["col"]
+            if name not in explicit_features or name in displayed_names:
+                continue
+            if not row["tested"]:
+                reason = "below_pooled_prevalence"
+            elif row["qValue"] >= q_value_max:
+                reason = "q_value_threshold"
+            else:
+                reason = "effect_size_threshold"
+            not_displayed.append({"featureId": str(feature_id_by_name.get(name, name)), "reason": reason})
+        payload["featureSelection"] = {
+            "mode": "explicit", "requestedCount": len(explicit_features), "selectedCount": len(stats),
+            "unavailableCount": len(explicit_features) - len(stats), "featureIds": displayed_ids,
+            "notDisplayed": not_displayed,
+        }
     if include_audit:
         payload["_analysisRows"] = rows
         payload["_auditRows"] = heatmap_audit_rows(
-            rows, {row["col"] for row in stats}, q_value_max, log2_fc_min_abs, view_mode
+            rows, {row["col"] for row in stats}, q_value_max, log2_fc_min_abs, view_mode, explicit_features is not None,
+            ranks=payload.get("featureRanks"), feature_id_by_name=feature_id_by_name,
         )
     if not stats:
-        payload["error"] = (
-            f"未筛选到满足 q < {q_value_max:g} 且 |log2FC| > {log2_fc_min_abs:g} 的差异{payload['featureLabel']}。"
-            if view_mode == "differential"
-            else "预筛后没有可供探索的物种；请核对预先选定的分析范围和规则。"
-        )
+        if explicit_features is not None:
+            payload["error"] = "对象池中暂无符合该视图筛选条件的物种。"
+        elif view_mode == "differential":
+            payload["error"] = f"未筛选到满足 q < {q_value_max:g} 且 |log2FC| > {log2_fc_min_abs:g} 的差异{payload['featureLabel']}。"
+        else:
+            payload["error"] = "预筛后没有可供探索的物种；请核对预先选定的分析范围和规则。"
         return payload
     ad, nc = group_frames(df, species_cols)
     av, nv = ad.to_numpy(dtype=float), nc.to_numpy(dtype=float)
@@ -373,8 +432,9 @@ def compute_heatmap(
     else:
         raise ValueError("Unknown heatmap visual transform")
     ad_mat, nc_mat = visual[: len(av)], visual[len(av) :]
-    ad_order = _cluster_order(ad_mat) if clustering == "hierarchical" else list(range(len(av)))
-    nc_order = _cluster_order(nc_mat) if clustering == "hierarchical" else list(range(len(nv)))
+    ad_tree = _hierarchical_cluster(ad_mat) if clustering == "hierarchical" else {"order": list(range(len(av))), "merges": []}
+    nc_tree = _hierarchical_cluster(nc_mat) if clustering == "hierarchical" else {"order": list(range(len(nv))), "merges": []}
+    ad_order, nc_order = ad_tree["order"], nc_tree["order"]
     base = np.concatenate([ad_mat[ad_order], nc_mat[nc_order]], axis=0)
     combined = (
         _hierarchical_cluster(base) if clustering == "hierarchical" else {"order": list(range(len(base))), "merges": []}
@@ -410,6 +470,8 @@ def compute_heatmap(
                 "linkage": "average",
                 "rows": {"merges": combined["merges"]},
                 "columns": {"merges": columns["merges"]},
+                "adRows": ad_tree,
+                "ncRows": nc_tree,
             },
         }
     )

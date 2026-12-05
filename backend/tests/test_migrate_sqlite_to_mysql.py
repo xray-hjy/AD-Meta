@@ -7,13 +7,21 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from sqlalchemy import URL, create_engine
+
 from app.cli import migrate_sqlite_to_mysql as migration
 from app.core.analysis_schema import SQLITE_ANALYSIS_SCHEMA
 from app.core.database import SQLITE_SCHEMA, _ensure_sqlite_columns
+from app.core.gmrepo_mapping_schema import subject_mappings
 from app.core.projection_audit_schema import SQLITE_PROJECTION_AUDIT_SCHEMA
 
 
 def create_current_schema(path: Path) -> sqlite3.Connection:
+    engine = create_engine(URL.create("sqlite+pysqlite", database=str(path)))
+    try:
+        subject_mappings.create(engine)
+    finally:
+        engine.dispose()
     connection = sqlite3.connect(path)
     connection.row_factory = sqlite3.Row
     connection.executescript(
@@ -94,6 +102,14 @@ class SqliteToMysqlMigrationTests(unittest.TestCase):
                 ) VALUES (50, 40, 0, 'K00001', '{"feature":"K00001"}')
                 """
             )
+            source.execute(
+                """
+                INSERT INTO gmrepo_subject_mappings (
+                  source_kind, source_release_key, reference_fingerprint, mapping_rule_version,
+                  subject_id, mapping_status, reference_genus_id
+                ) VALUES ('species', 'revision-1', 'reference-1', 'genus-v1', '1', 'mapped', 'NCBI:7')
+                """
+            )
             source.commit()
             source.close()
 
@@ -118,6 +134,11 @@ class SqliteToMysqlMigrationTests(unittest.TestCase):
             self.assertEqual(copied["dataset_revisions"], 1)
             self.assertEqual(copied["analysis_runs"], 1)
             self.assertEqual(copied["projection_audit_rows"], 1)
+            self.assertEqual(copied["gmrepo_subject_mappings"], 1)
+            self.assertEqual(
+                target.execute("SELECT reference_genus_id FROM gmrepo_subject_mappings").fetchone()[0],
+                "NCBI:7",
+            )
             dataset = target.execute(
                 "SELECT current_revision_id, analysis_status, provenance_json FROM datasets"
             ).fetchone()

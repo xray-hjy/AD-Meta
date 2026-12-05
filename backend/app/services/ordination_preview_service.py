@@ -1,5 +1,5 @@
 """Preview the exact ordination filter without running SVD or permutations."""
-from app.compute.charts.ordination import prepare_pcoa_input
+from app.compute.charts.ordination import prepare_pca_input, prepare_pcoa_input
 from app.core.database import connect
 from app.domain.analysis_scope import ChartProjectionRequest
 from app.services.analysis_projection_service import (
@@ -29,8 +29,19 @@ def preview_ordination(run_key: str, artifact_key: str, kind: str, request: Char
         selected = _select_scope_samples(available, request.scope)
         _validate_projection(kind, str(artifact["feature_kind"]), selected, request.scope)
         frame, features = _load_scoped_dataframe(conn, artifact, selected, request.scope)
-    prepared = prepare_pcoa_input(frame, features, parameters["filterPreset"],
-        parameters["minimumRelativeAbundance"], parameters["minimumPrevalence"], request.topN)
+    options = {
+        "filter_preset": parameters["filterPreset"],
+        "minimum_relative_abundance": parameters["minimumRelativeAbundance"],
+        "minimum_prevalence": parameters["minimumPrevalence"],
+        "top_n": request.topN,
+    }
+    try:
+        prepared = (
+            prepare_pca_input(frame, features, include_audit=True, **options)
+            if kind == "pca" else prepare_pcoa_input(frame, features, **options)
+        )
+    except ValueError as exc:
+        raise AnalysisScopeError(str(exc)) from exc
     return {"filter": prepared["filter"], "sampleFiltering": prepared["sampleFiltering"],
         "rows": [{key: value for key, value in row.items() if not key.startswith("_")} for row in prepared["auditRows"]],
         "parameters": parameters, "topN": request.topN, "scope": request.scope.model_dump()}

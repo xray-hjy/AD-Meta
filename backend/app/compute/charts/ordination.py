@@ -28,8 +28,9 @@ PCOA_DISTANCE = "bray_curtis"
 PCOA_PERMUTATIONS = 999
 PCOA_PERMANOVA_SEED = 20240514
 PCOA_PERMDISP_SEED = 20240515
-ORDINATION_METHOD_VERSION = "2026-11-14-ordination-filter-v2"
+ORDINATION_METHOD_VERSION = "2026-11-28-ordination-filter-v3"
 PCA_MAX_COMPONENTS = 20
+ORDINATION_MIN_SAMPLES = 3
 PCOA_NEGATIVE_EIGEN_WARNING_RATIO = 0.01
 PCA_FEATURE_SELECTION_METHOD = "top_n_by_mean_relative_abundance_after_sample_closure"
 
@@ -76,7 +77,9 @@ def _distribution_ellipses(points: list[dict]) -> list[dict]:
             continue
         values, vectors = np.linalg.eigh(cov)
         order = values.argsort()[::-1]
-        values = np.maximum(values[order], 0)
+        values = values[order]
+        if values[0] <= 0 or values[1] <= values[0] * 1e-12:
+            continue
         vectors = vectors[:, order]
         angle = math.atan2(vectors[1, 0], vectors[0, 0])
         chi2 = 5.991
@@ -103,16 +106,22 @@ def _distribution_ellipses(points: list[dict]) -> list[dict]:
     return ellipses
 
 
-def _axis_views(points: list[dict], coordinates: np.ndarray, variance: list[float]) -> list[dict]:
+def _axis_views(
+    points: list[dict], coordinates: np.ndarray, variance: list[float], primary_ellipses: list[dict],
+) -> list[dict]:
     """First three computed axes; switching views never refits the model."""
     views = []
     available = [index for index in range(min(3, coordinates.shape[1])) if variance[index] > 1e-12]
     for x_axis in available:
         for y_axis in [index for index in available if index > x_axis]:
-            projected = [{**point, "x": float(coordinates[index, x_axis]), "y": float(coordinates[index, y_axis])}
-                         for index, point in enumerate(points)]
+            primary = (x_axis, y_axis) == (0, 1)
+            projected = points if primary else [
+                {**point, "x": float(coordinates[index, x_axis]), "y": float(coordinates[index, y_axis])}
+                for index, point in enumerate(points)
+            ]
             views.append({"axes": [x_axis + 1, y_axis + 1], "points": projected,
-                          "variance": [variance[x_axis], variance[y_axis]], "ellipses": _distribution_ellipses(projected)})
+                          "variance": [variance[x_axis], variance[y_axis]],
+                          "ellipses": primary_ellipses if primary else _distribution_ellipses(projected)})
     return views
 
 
@@ -120,7 +129,10 @@ def _validate_and_close(df: pd.DataFrame, feature_cols: list[str], context: str)
     """Return non-empty sample compositions and the matching source row indices."""
 
     raw = _numeric_abundance_matrix(df, feature_cols, context)
-    totals = raw.sum(axis=1)
+    with np.errstate(over="ignore"):
+        totals = raw.sum(axis=1)
+    if not np.isfinite(totals).all():
+        raise ValueError(f"{context} abundance totals exceed numeric range")
     valid = totals > 0
     return raw[valid] / totals[valid, None], np.flatnonzero(valid)
 
@@ -171,66 +183,33 @@ def prepare_pca_input(
 ) -> dict:
     """Close, rank and select a PCA subcomposition without running the SVD."""
 
-    relative, source_rows = _validate_and_close(df, species_cols, "PCA")
-    mean_relative = relative.mean(axis=0) if len(relative) else np.zeros(len(species_cols))
-    order = np.lexsort((np.asarray(species_cols, dtype=str), -mean_relative))
-    filtered = prepare_pcoa_input(
+    prepared = _prepare_ordination_input(
         df, species_cols, filter_preset, minimum_relative_abundance, minimum_prevalence, top_n,
+        context="PCA", rank_selected=True,
     )
-    retained = set(filtered["retainedFeatures"])
-    selected_indices = np.array([index for index in order if species_cols[index] in retained], dtype=int)
-    selected_set = set(selected_indices.tolist())
-    rank_by_index = {int(feature_index): rank + 1 for rank, feature_index in enumerate(order)}
-    filter_rows = {row["feature"]: row for row in filtered["auditRows"]}
-    audit_rows = []
-    if include_audit:
-        audit_rows = [
-            {
-                **filter_rows[str(feature)],
-                "feature": str(feature),
-                "fullName": str(feature),
-                "_featureKeys": [str(feature)],
-                "rank": rank_by_index[index],
-                "meanRelativeAbundance": float(mean_relative[index]),
-                "rankValue": float(mean_relative[index]),
-                "status": "displayed" if index in selected_set else "excluded",
-                "reason": (
-                    ("within_top_n_by_mean_relative_abundance" if filter_preset == "top_n" else filter_rows[str(feature)]["reason"])
-                    if index in selected_set
-                    else ("outside_top_n_by_mean_relative_abundance" if filter_preset == "top_n" else filter_rows[str(feature)]["reason"])
-                ),
-            }
-            for index, feature in enumerate(species_cols)
-        ]
-        audit_rows.sort(key=lambda row: row["rank"])
     return {
-        "filter": {**filtered["filter"], "method": PCA_FEATURE_SELECTION_METHOD if filter_preset == "top_n" else filtered["filter"]["method"], "requestedTopN": top_n if filter_preset == "top_n" else None},
-        "sampleFiltering": filtered["sampleFiltering"],
-        "relative": relative,
-        "sourceRows": source_rows,
-        "meanRelativeAbundance": mean_relative,
-        "selectedIndices": selected_indices,
-        "selectedFeatures": [species_cols[index] for index in selected_indices],
-        "auditRows": audit_rows,
+        **prepared,
+        "selectedFeatures": prepared["retainedFeatures"],
+        "auditRows": [
+            {**row, "rankValue": row["meanRelativeAbundance"],
+             "status": "displayed" if row["status"] == "displayed" else "excluded"}
+            for row in prepared["auditRows"]
+        ] if include_audit else [],
     }
 
 
 def _empty_pca_payload(
     df: pd.DataFrame,
     prepared: dict,
-    top_n: int,
     status: str,
-    zero_total_samples: list[str],
-    zero_after_selection: int,
     include_audit: bool,
-    selected_sample_count: int | None = None,
 ) -> dict:
     ranked = prepared["selectedFeatures"]
-    source_rows = prepared["sourceRows"]
     return {
         "method": "PCA",
         "methodVersion": ORDINATION_METHOD_VERSION,
         "projectionStatus": status,
+        "ordinationDimensions": 0,
         "featureLabel": df.attrs.get("feature_label", FEATURE_META["taxonomy"]["label"]),
         "featureCount": len(ranked),
         "speciesCount": len(ranked),
@@ -238,15 +217,7 @@ def _empty_pca_payload(
         "points": [],
         "ellipses": [],
         "featureSelection": prepared["filter"],
-        "sampleFiltering": {
-            **prepared["sampleFiltering"],
-            "sourceSampleCount": len(df),
-            "selectedSampleCount": prepared["sampleFiltering"]["selectedSampleCount"] if selected_sample_count is None else selected_sample_count,
-            "validTotalSampleCount": int(len(source_rows)),
-            "zeroTotalSampleCount": len(zero_total_samples),
-            "excludedZeroTotalSamples": zero_total_samples,
-            "zeroAfterFeatureSelectionSampleCount": zero_after_selection,
-        },
+        "sampleFiltering": _pca_sample_filtering(prepared),
         "preprocessing": {
             "fullMatrixClosure": "total_sum_scaling_per_sample",
             "postSelectionClosure": "total_sum_scaling_per_sample",
@@ -261,6 +232,12 @@ def _empty_pca_payload(
         },
         **({"_auditRows": prepared["auditRows"]} if include_audit else {}),
     }
+
+
+def _pca_sample_filtering(prepared: dict) -> dict:
+    counts = prepared["sampleFiltering"]
+    return {**counts, "validTotalSampleCount": counts["sourceSampleCount"] - counts["zeroTotalSampleCount"],
+            "zeroAfterFeatureSelectionSampleCount": counts["zeroAfterFilterSampleCount"]}
 
 
 def compute_pca(
@@ -282,70 +259,50 @@ def compute_pca(
     """
 
     prepared = prepare_pca_input(df, species_cols, top_n, True, filter_preset, minimum_relative_abundance, minimum_prevalence)
-    relative = prepared["relative"]
-    source_rows = prepared["sourceRows"]
     mean_relative = prepared["meanRelativeAbundance"]
-    selected_indices = prepared["selectedIndices"]
+    selected_indices = prepared["retainedIndices"]
     ranked = prepared["selectedFeatures"]
-    zero_total_samples = [str(df.iloc[index]["Sample"]) for index in np.flatnonzero(~np.isin(np.arange(len(df)), source_rows))]
-    if len(ranked) < 2 or len(relative) < 2:
-        return _empty_pca_payload(
-            df, prepared, top_n, "not_applicable_insufficient_data",
-            zero_total_samples, 0, include_audit,
-        )
-
-    selected_relative = relative[:, selected_indices]
-    selected_mass = selected_relative.sum(axis=1)
-    usable = selected_mass > 0
-    usable_count = int(usable.sum())
-    if usable_count < 2:
-        return _empty_pca_payload(
-            df, prepared, top_n,
-            "not_applicable_insufficient_samples_after_feature_selection",
-            zero_total_samples, int((~usable).sum()), include_audit,
-        )
-    composition = selected_relative[usable] / selected_mass[usable, None]
+    composition = prepared["matrix"]
+    if len(ranked) < 2 or prepared["filter"]["prevalenceDenominator"] < ORDINATION_MIN_SAMPLES:
+        return _empty_pca_payload(df, prepared, "not_applicable_insufficient_data", include_audit)
+    if len(composition) < ORDINATION_MIN_SAMPLES:
+        return _empty_pca_payload(df, prepared, "not_applicable_insufficient_samples_after_feature_selection", include_audit)
     replaced, replaced_cells = _multiplicative_zero_replacement(composition)
     clr = np.log(replaced) - np.log(replaced).mean(axis=1, keepdims=True)
     if float(np.var(clr, axis=0).sum()) <= 1e-12:
-        return _empty_pca_payload(
-            df, prepared, top_n,
-            "not_interpretable_no_between_sample_variation",
-            zero_total_samples, int((~usable).sum()), include_audit,
-            selected_sample_count=usable_count,
-        )
+        return _empty_pca_payload(df, prepared, "not_interpretable_no_between_sample_variation", include_audit)
     n_components = min(PCA_MAX_COMPONENTS, clr.shape[0], clr.shape[1])
     model = PCA(n_components=n_components, svd_solver="full")
     coords = model.fit_transform(clr)
     _canonicalize_component_signs(coords, model.components_)
-    active_rows = source_rows[usable]
+    variance = model.explained_variance_ratio_.tolist()
+    dimensions = min(2, sum(value > 1e-12 for value in variance))
+    active_rows = prepared["rowIndices"]
     points = [
         {
             "sample": str(sample),
             "group": str(group),
             "x": float(coords[i, 0]),
-            "y": float(coords[i, 1]),
+            "y": float(coords[i, 1]) if dimensions >= 2 else 0.0,
         }
         for i, (sample, group) in enumerate(zip(df.iloc[active_rows]["Sample"], df.iloc[active_rows]["Group"], strict=False))
     ]
+    ellipses = _distribution_ellipses(points) if dimensions >= 2 else []
+    loadings = [axis for axis in range(min(3, n_components)) if variance[axis] > 1e-12]
     return {
         "method": "PCA",
         "methodVersion": ORDINATION_METHOD_VERSION,
         "projectionStatus": "computed",
+        "ordinationDimensions": dimensions,
         "featureLabel": df.attrs.get("feature_label", FEATURE_META["taxonomy"]["label"]),
         "featureCount": len(ranked),
         "speciesCount": len(ranked),
-        "axisViews": _axis_views(points, coords, model.explained_variance_ratio_.tolist()),
-        "variance": model.explained_variance_ratio_.tolist(),
+        "axisViews": _axis_views(points, coords, variance, ellipses),
+        "variance": variance,
         "points": points,
-        "ellipses": _distribution_ellipses(points),
+        "ellipses": ellipses,
         "featureSelection": prepared["filter"],
-        "sampleFiltering": {
-            **prepared["sampleFiltering"],
-            "sourceSampleCount": len(df), "selectedSampleCount": int(len(active_rows)),
-            "zeroTotalSampleCount": len(zero_total_samples), "excludedZeroTotalSamples": zero_total_samples,
-            "zeroAfterFeatureSelectionSampleCount": int((~usable).sum()),
-        },
+        "sampleFiltering": _pca_sample_filtering(prepared),
         "preprocessing": {
             "fullMatrixClosure": "total_sum_scaling_per_sample",
             "postSelectionClosure": "total_sum_scaling_per_sample",
@@ -362,7 +319,11 @@ def compute_pca(
                 for index in range(n_components)
             ],
             "featureLoadings": [
-                {"feature": str(feature), "selectionRank": rank + 1, "meanRelativeAbundance": float(mean_relative[selected_indices[rank]]), "pc1Loading": float(model.components_[0, rank]), "pc2Loading": float(model.components_[1, rank]) if n_components > 1 else 0.0}
+                {
+                    "feature": str(feature), "selectionRank": rank + 1,
+                    "meanRelativeAbundance": float(mean_relative[selected_indices[rank]]),
+                    **{f"pc{axis + 1}Loading": float(model.components_[axis, rank]) for axis in loadings},
+                }
                 for rank, feature in enumerate(ranked)
             ],
             "selectionAudit": [
@@ -436,8 +397,10 @@ def _permanova(distance: np.ndarray, groups: np.ndarray, n_perm: int = 999, seed
     for _ in range(n_perm):
         # 置换组标签，统计随机标签下 F 值大于等于观察值的次数。
         perm = rng.permutation(groups)
-        perm_f, _ = calc(perm)
-        if perm_f is not None and perm_f >= obs_f:
+        perm_f, perm_r2 = calc(perm)
+        # A permuted split with zero within-group variation and a positive
+        # between-group term is at least as extreme as a finite observed F.
+        if (perm_f is None and perm_r2 > 0) or (perm_f is not None and perm_f >= obs_f):
             count += 1
     return {
         "r2": obs_r2,
@@ -580,15 +543,18 @@ def _permdisp(
     }
 
 
-def prepare_pcoa_input(
+def _prepare_ordination_input(
     df: pd.DataFrame,
     feature_cols: list[str],
-    filter_preset: str = "standard",
-    minimum_relative_abundance: float = 0.0001,
-    minimum_prevalence: float = 0.1,
-    top_n: int = 50,
+    filter_preset: str,
+    minimum_relative_abundance: float,
+    minimum_prevalence: float,
+    top_n: int,
+    *,
+    context: str,
+    rank_selected: bool = False,
 ) -> dict:
-    """Validate, close and filter a feature matrix for Bray-Curtis PCoA.
+    """Validate, close and filter the feature matrix for both methods.
 
     Filtering is label-blind: group labels never participate in feature
     retention. The returned audit rows are shared by the projection and audit
@@ -603,13 +569,7 @@ def prepare_pcoa_input(
         "minimumRelativeAbundance": minimum_relative_abundance,
         "minimumPrevalence": minimum_prevalence,
     })
-    raw = _numeric_abundance_matrix(df, feature_cols, "PCoA")
-
-    totals = raw.sum(axis=1)
-    valid_mask = totals > 0
-    valid_raw = raw[valid_mask]
-    valid_totals = totals[valid_mask]
-    relative = valid_raw / valid_totals[:, None] if len(valid_raw) else valid_raw
+    relative, valid_indices = _validate_and_close(df, feature_cols, context)
     minimum_abundance = float(thresholds["minimumRelativeAbundance"])
     minimum_prevalence = float(thresholds["minimumPrevalence"])
     if relative.shape[0]:
@@ -629,17 +589,15 @@ def prepare_pcoa_input(
         if filter_preset == "unfiltered"
         else prevalence >= minimum_prevalence
     )
+    order = np.lexsort((np.asarray(feature_cols, dtype=str), -means))
     if filter_preset == "top_n":
-        order = np.lexsort((np.asarray(feature_cols, dtype=str), -means))
         retained_mask = np.zeros(len(feature_cols), dtype=bool)
         retained_mask[order[:top_n]] = True
-    retained = [
-        feature
-        for feature, keep in zip(feature_cols, retained_mask, strict=False)
-        if keep
-    ]
+    retained_indices = order[retained_mask[order]] if rank_selected else np.flatnonzero(retained_mask)
+    retained = [feature_cols[index] for index in retained_indices]
     audit_rows = []
-    for index, feature in enumerate(feature_cols):
+    for rank, index in enumerate(order, start=1):
+        feature = feature_cols[index]
         if retained_mask[index]:
             reason = (
                 "retained_unfiltered"
@@ -656,6 +614,7 @@ def prepare_pcoa_input(
         if filter_preset == "top_n":
             reason = "within_top_n_by_mean_relative_abundance" if retained_mask[index] else "outside_top_n_by_mean_relative_abundance"
         audit_rows.append({
+            "rank": rank,
             "feature": str(feature),
             "fullName": str(feature),
             "_featureKeys": [str(feature)],
@@ -666,41 +625,27 @@ def prepare_pcoa_input(
             "status": status,
             "reason": reason,
         })
-    audit_rows.sort(key=lambda row: (-row["meanRelativeAbundance"], row["feature"]))
-    for rank, row in enumerate(audit_rows, start=1):
-        row["rank"] = rank
 
-    retained_relative = relative[:, retained_mask]
-    retained_mass = (
-        retained_relative.sum(axis=1)
-        if retained_relative.shape[1]
-        else np.zeros(relative.shape[0])
-    )
-    closed = np.zeros_like(retained_relative)
+    retained_relative = relative[:, retained_indices]
+    retained_mass = retained_relative.sum(axis=1)
     positive_mass = retained_mass > 0
-    if retained_relative.shape[1] and positive_mass.any():
-        closed[positive_mass] = (
-            retained_relative[positive_mass] / retained_mass[positive_mass, None]
-        )
-    valid_indices = np.flatnonzero(valid_mask)
     usable_indices = valid_indices[positive_mass]
-    excluded_zero_total = [
-        str(df.iloc[index]["Sample"]) for index in np.flatnonzero(~valid_mask)
-    ]
-    excluded_after_filter = [
-        str(df.iloc[index]["Sample"]) for index in valid_indices[~positive_mass]
-    ]
+    sample_names = df["Sample"].astype(str).to_numpy()
+    excluded_zero_total = sample_names[np.setdiff1d(np.arange(len(df)), valid_indices, assume_unique=True)].tolist()
+    excluded_after_filter = sample_names[valid_indices[~positive_mass]].tolist()
 
     return {
-        "matrix": closed[positive_mass],
+        "matrix": retained_relative[positive_mass] / retained_mass[positive_mass, None],
         "rowIndices": usable_indices,
+        "retainedIndices": retained_indices,
         "retainedFeatures": retained,
+        "meanRelativeAbundance": means,
         "auditRows": audit_rows,
         "filter": {
             "method": PCA_FEATURE_SELECTION_METHOD if filter_preset == "top_n" else "label_blind_relative_abundance_and_prevalence",
             "preset": filter_preset,
             "comparison": "mean_relative_abundance_rank" if filter_preset == "top_n" else ">=" if minimum_abundance > 0 else ">0",
-            "prevalenceDenominator": int(len(valid_raw)),
+            "prevalenceDenominator": len(relative),
             "requestedTopN": top_n if filter_preset == "top_n" else None,
             "minimumRelativeAbundance": minimum_abundance,
             "minimumPrevalence": minimum_prevalence,
@@ -725,6 +670,20 @@ def prepare_pcoa_input(
     }
 
 
+def prepare_pcoa_input(
+    df: pd.DataFrame,
+    feature_cols: list[str],
+    filter_preset: str = "standard",
+    minimum_relative_abundance: float = 0.0001,
+    minimum_prevalence: float = 0.1,
+    top_n: int = 50,
+) -> dict:
+    return _prepare_ordination_input(
+        df, feature_cols, filter_preset, minimum_relative_abundance, minimum_prevalence, top_n,
+        context="PCoA",
+    )
+
+
 def _empty_pcoa_payload(
     df: pd.DataFrame,
     prepared: dict,
@@ -736,6 +695,8 @@ def _empty_pcoa_payload(
     return {
         "method": "PCoA",
         "methodVersion": ORDINATION_METHOD_VERSION,
+        "projectionStatus": status,
+        "ordinationDimensions": 0,
         "distance": "Bray-Curtis",
         "distanceFingerprint": None,
         "featureLabel": df.attrs.get("feature_label", FEATURE_META["taxonomy"]["label"]),
@@ -789,7 +750,7 @@ def compute_pcoa(
     prepared = prepare_pcoa_input(df, species_cols, filter_preset, minimum_relative_abundance, minimum_prevalence, top_n)
     ranked = prepared["retainedFeatures"]
     X = prepared["matrix"]
-    if len(ranked) < 2 or len(X) < 3:
+    if len(ranked) < 2 or len(X) < ORDINATION_MIN_SAMPLES:
         return _empty_pcoa_payload(
             df,
             prepared,
@@ -808,31 +769,27 @@ def compute_pcoa(
     # 经典 PCoA：对平方距离矩阵做双中心化，再做特征分解。
     n = distance.shape[0]
     d2 = distance * distance
-    identity = np.eye(n)
-    ones = np.ones((n, n)) / n
-    centered = -0.5 * (identity - ones) @ d2 @ (identity - ones)
+    row_means = d2.mean(axis=1)
+    centered = -0.5 * (d2 - row_means[:, None] - row_means[None, :] + row_means.mean())
     all_values, all_vectors = np.linalg.eigh(centered)
     order = all_values.argsort()[::-1]
     all_values = all_values[order]
     all_vectors = all_vectors[:, order]
-    negative_values = all_values[all_values < -1e-10]
+    negative = all_values < -1e-10
+    negative_values = all_values[negative]
     positive = all_values > 1e-10
     values = all_values[positive]
     vectors = all_vectors[:, positive]
-    negative = all_values < -1e-10
-    negative_coordinates = all_vectors[:, negative] * np.sqrt(np.abs(all_values[negative]))
+    negative_coordinates = all_vectors[:, negative] * np.sqrt(np.abs(negative_values))
     positive_coordinates = vectors * np.sqrt(values)
 
     coords = np.zeros((n, 2))
-    variance = [0.0, 0.0]
+    total_positive = float(values.sum())
+    explained = (values / total_positive).tolist() if len(values) else []
+    variance = (explained + [0.0, 0.0])[:2]
     displayed_axis_count = min(2, len(values))
     if displayed_axis_count:
-        coords[:, :displayed_axis_count] = (
-            vectors[:, :displayed_axis_count] * np.sqrt(values[:displayed_axis_count])
-        )
-        total = values.sum() or 1.0
-        for index, ratio in enumerate(values[:displayed_axis_count] / total):
-            variance[index] = float(ratio)
+        coords[:, :displayed_axis_count] = positive_coordinates[:, :displayed_axis_count]
 
     points = [
         {
@@ -913,18 +870,21 @@ def compute_pcoa(
         permanova_status = "not_applicable_minimum_group_size"
         permdisp_status = "not_applicable_minimum_group_size"
 
+    ellipses = _distribution_ellipses(points) if displayed_axis_count >= 2 else []
     return {
         "method": "PCoA",
         "methodVersion": ORDINATION_METHOD_VERSION,
         "distance": "Bray-Curtis",
         "distanceFingerprint": distance_fingerprint,
-        "axisViews": _axis_views(points, positive_coordinates, (values / values.sum()).tolist()) if len(values) >= 2 else [],
+        "projectionStatus": "computed" if displayed_axis_count else "not_interpretable_no_positive_pcoa_axes",
+        "ordinationDimensions": displayed_axis_count,
+        "axisViews": _axis_views(points, positive_coordinates, explained, ellipses),
         "featureLabel": df.attrs.get("feature_label", FEATURE_META["taxonomy"]["label"]),
         "featureCount": len(ranked),
         "speciesCount": len(ranked),
         "variance": variance,
-        "points": points,
-        "ellipses": _distribution_ellipses(points),
+        "points": points if displayed_axis_count else [],
+        "ellipses": ellipses,
         "permanova": permanova,
         "permanovaStatus": permanova_status,
         "permdisp": permdisp,
@@ -953,8 +913,8 @@ def compute_pcoa(
         "eigenDiagnostics": {
             "negativeEigenvalueCount": int(len(negative_values)),
             "negativeEigenvalueAbsoluteSum": float(np.abs(negative_values).sum()),
-            "positiveEigenvalueSum": float(values.sum()),
-            "negativeEigenvalueAbsoluteRatio": float(np.abs(negative_values).sum() / values.sum()) if values.sum() else 0.0,
+            "positiveEigenvalueSum": total_positive,
+            "negativeEigenvalueAbsoluteRatio": float(np.abs(negative_values).sum() / total_positive) if total_positive else 0.0,
             "largestNegativeEigenvalueAbsoluteRatio": float(np.abs(negative_values).max() / values.max()) if len(negative_values) and len(values) else 0.0,
             "warningThreshold": PCOA_NEGATIVE_EIGEN_WARNING_RATIO,
             "interpretationStatus": (
@@ -976,7 +936,7 @@ def compute_pcoa(
                     "axis": f"Axis {index + 1}",
                     "eigenvalue": float(value),
                     "sign": "positive",
-                    "positiveExplainedVarianceRatio": float(value / values.sum()) if values.sum() else 0.0,
+                    "positiveExplainedVarianceRatio": explained[index],
                 }
                 for index, value in enumerate(values)
             ] + [

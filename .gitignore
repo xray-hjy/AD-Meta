@@ -17,8 +17,7 @@ stats-worker/.Rprofile
 .mypy_cache/
 frontend/coverage
 backend/.coverage
-frontend/output/playwright
-frontend/output/startup
+frontend/output/
 
 # production
 /build

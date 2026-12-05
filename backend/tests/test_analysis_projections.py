@@ -10,6 +10,8 @@ import pytest
 
 from app.api.models import ProjectionAuditOptionsResponse
 from app.compute.charts.detection import compute_detection_heatmap
+from app.compute.charts.heatmap import compute_heatmap
+from app.compute.charts.lda import compute_ko_differential
 from app.core import database
 from app.core.migrations import upgrade_database
 from app.domain.analysis_scope import (
@@ -19,6 +21,8 @@ from app.domain.analysis_scope import (
     ChartProjectionRequest,
     FeatureSelection,
     ProjectionAuditRequest,
+    RankedDisplayPage,
+    ScopedFeatureRequest,
 )
 from app.services.analysis_projection_service import (
     AnalysisScopeError,
@@ -27,7 +31,7 @@ from app.services.analysis_projection_service import (
     list_scoped_analysis_samples,
     project_abundance,
 )
-from app.services.analysis_run_service import sync_analysis_runs_from_manifest
+from app.services.analysis_run_service import get_analysis_run, sync_analysis_runs_from_manifest
 from app.services.boxplot_review_service import BoxplotReviewMismatch, get_boxplot_review_data
 from app.services.chart_projection_service import (
     RevisionMatrixSnapshot,
@@ -36,9 +40,11 @@ from app.services.chart_projection_service import (
     _read_revision_matrix_cache,
     _write_revision_matrix_cache,
     project_chart,
+    query_scoped_features,
 )
 from app.services.full_result_service import (
     query_complete_results,
+    species_result_dataset,
     stream_complete_results_csv,
 )
 from app.services.projection_audit_repository import (
@@ -161,8 +167,17 @@ def test_abundance_projection_preserves_scope_and_sparse_zero_semantics() -> Non
             upgrade_database()
             with database.connect() as conn:
                 _seed_taxonomy_dataset(conn)
+                conn.execute("UPDATE datasets SET feature_count = 99 WHERE slug = 'species'")
+                conn.execute(
+                    "UPDATE dataset_revisions SET validation_json = ? WHERE revision_key = 'species-r1'",
+                    (json.dumps({"featureCount": 3}),),
+                )
             sync_analysis_runs_from_manifest(manifest)
 
+            run = get_analysis_run("run-projection")
+            assert run is not None
+            assert run["artifacts"][0]["featureCount"] == 2
+            assert run["artifacts"][0]["importedFeatureCount"] == 3
             cohort = project_abundance(
                 "run-projection",
                 "species",
@@ -182,6 +197,22 @@ def test_abundance_projection_preserves_scope_and_sparse_zero_semantics() -> Non
                 AbundanceProjectionRequest(
                     scope=AnalysisScope(mode="sample", sampleCodes=["S2"]),
                     topN=2,
+                ),
+            )
+            selected_id = cohort["items"][0]["featureId"]
+            explicit_sample = project_abundance(
+                "run-projection",
+                "species",
+                AbundanceProjectionRequest(
+                    scope=AnalysisScope(mode="sample", sampleCodes=["S2"]),
+                    topN=1,
+                    selection=FeatureSelection(mode="explicit", featureIds=[selected_id]),
+                ),
+            )
+            audit = get_projection_audit(
+                "run-projection", "species", "abundance",
+                ProjectionAuditRequest(
+                    **explicit_sample["projectionRequest"], projectionKey=explicit_sample["projectionKey"],
                 ),
             )
             sample_page = list_analysis_samples("run-projection", artifact_key="species", phenotype="AD")
@@ -206,6 +237,7 @@ def test_abundance_projection_preserves_scope_and_sparse_zero_semantics() -> Non
     }
 
     species_a = next(item for item in ad_group["items"] if item["feature"] == "Species A")
+    assert sample["projection"]["sourceFeatureCount"] == 2
     assert species_a["values"]["AD"]["mean"] == pytest.approx(5.0)
     assert species_a["values"]["AD"]["std"] == pytest.approx(7.0710678119)
     assert [series["key"] for series in ad_group["series"]] == ["AD"]
@@ -213,8 +245,115 @@ def test_abundance_projection_preserves_scope_and_sparse_zero_semantics() -> Non
     assert sample["series"][0]["key"] == "S2"
     assert sample["items"][0]["feature"] == "Species B"
     assert sample["items"][0]["values"]["S2"]["mean"] == pytest.approx(8.0)
+    assert sample["projectionKey"] != explicit_sample["projectionKey"]
+    assert [item["featureId"] for item in explicit_sample["items"]] == [selected_id]
+    assert explicit_sample["items"][0]["values"]["S2"]["mean"] == 0
+    assert explicit_sample["projection"]["featureSelection"]["selectedCount"] == 1
+    assert {row["feature"]: row["reason"] for row in audit["items"]} == {
+        "Species_B": "not_selected", "Species_A": "explicit_selection",
+    }
     assert sample_page["total"] == 2
     assert {item["sampleCode"] for item in sample_page["items"]} == {"S1", "S2"}
+
+
+@pytest.mark.parametrize(("count", "max_top"), [(0, 0), (4, 4), (1400, 1000), (3353, 3000), (9537, 9000), (12300, 10000)])
+def test_ranked_display_bounds(count, max_top):
+    assert RankedDisplayPage(limit=10_000).bounds(count)["selectedCount"] == max_top
+    assert RankedDisplayPage(mode="all").bounds(count)["selectedCount"] == count
+
+
+def test_ranked_pages_keep_global_rank_and_exact_export_identity():
+    with TemporaryDirectory() as tmpdir:
+        db_path = Path(tmpdir) / "ranked.sqlite3"
+        manifest = _manifest(Path(tmpdir) / "manifest.json")
+        with patch.object(database, "DB_PATH", db_path), patch.object(database, "DB_ENGINE", "sqlite"):
+            database.dispose_engine()
+            _compute_abundance_projection.cache_clear()
+            _compute_chart_projection.cache_clear()
+            try:
+                upgrade_database()
+                with database.connect() as conn:
+                    _seed_taxonomy_dataset(conn)
+                sync_analysis_runs_from_manifest(manifest)
+                args = ("run-projection", "species")
+                ranked = RankedDisplayPage(mode="all", page=2, pageSize=1)
+                abundance = project_abundance(*args, AbundanceProjectionRequest(rankedDisplay=ranked))
+                assert abundance["projection"]["rankedDisplay"]["selectedCount"] == 2
+                assert abundance["items"][0]["rank"] == 2
+                matched = query_scoped_features(*args, ScopedFeatureRequest(query="Species B", rankBasis="abundance_comparison"))
+                assert matched["items"][0]["featureId"] == abundance["items"][0]["featureId"]
+                assert matched["items"][0]["rank"] == 2
+                audit = get_projection_audit(*args, "abundance", ProjectionAuditRequest(
+                    **abundance["projectionRequest"], projectionKey=abundance["projectionKey"],
+                ))
+                assert {row["reason"] for row in audit["items"]} == {"ranked_current_page", "ranked_other_page"}
+                boxplot = project_chart(*args, "boxplot", ChartProjectionRequest(rankedDisplay=ranked))
+                assert [item["rank"] for item in boxplot["payload"]["items"]] == [2]
+                review = get_boxplot_review_data(*args, BoxplotReviewRequest(
+                    **boxplot["projectionRequest"], projectionKey=boxplot["projectionKey"],
+                ))
+                assert [item["featureId"] for item in review["items"]] == [boxplot["payload"]["items"][0]["featureId"]]
+            finally:
+                database.dispose_engine()
+                _compute_abundance_projection.cache_clear()
+                _compute_chart_projection.cache_clear()
+
+
+def test_explicit_statistical_display_keeps_the_full_test_family():
+    features = ["Strong", "Also strong", "Equal", "Sparse"]
+    frame = pd.DataFrame({
+        "Sample": [f"S{index}" for index in range(16)],
+        "Group": ["AD"] * 8 + ["NC"] * 8,
+        "Strong": [20.0] * 8 + [1.0] * 8,
+        "Also strong": [10.0] * 8 + [1.0] * 8,
+        "Equal": [2.0] * 16,
+        "Sparse": [1.0] + [0.0] * 15,
+    })
+    frame.attrs["feature_id_by_name"] = dict(zip(features, ["101", "102", "103", "104"], strict=True))
+    heatmap = compute_heatmap(frame, features, top_n=4, prefilter="prevalence", include_audit=True)
+    selected_heatmap = compute_heatmap(
+        frame, features, top_n=1, prefilter="prevalence", include_audit=True,
+        explicit_features={"Strong", "Also strong", "Equal", "Sparse"},
+    )
+    assert selected_heatmap["featureIds"] == heatmap["featureIds"]
+    assert len(selected_heatmap["featureIds"]) == 2
+    assert selected_heatmap["analysisRecord"] == heatmap["analysisRecord"]
+    assert selected_heatmap["summary"]["testedFeatureCount"] == heatmap["summary"]["testedFeatureCount"] == 3
+    assert {row["featureId"]: row["reason"] for row in selected_heatmap["featureSelection"]["notDisplayed"]} == {
+        "103": "q_value_threshold", "104": "below_pooled_prevalence",
+    }
+    assert [row["qValue"] for row in selected_heatmap["stats"]] == [row["qValue"] for row in heatmap["stats"]]
+    exploratory = compute_heatmap(frame, features, top_n=1, prefilter="prevalence", view_mode="exploratory", explicit_features={"Equal"})
+    assert exploratory["featureIds"] == ["103"]
+
+    ranked_ko = compute_ko_differential(frame, features, top_n=4)
+    selected_ko = compute_ko_differential(
+        frame, features, top_n=1, include_audit=True, explicit_features={"Strong", "Also strong", "Equal", "Sparse"},
+    )
+    assert selected_ko["items"] == ranked_ko["items"]
+    assert selected_ko["summary"]["testedCount"] == ranked_ko["summary"]["testedCount"] == 3
+    assert {row["featureId"]: row["reason"] for row in selected_ko["featureSelection"]["notDisplayed"]} == {
+        "Equal": "q_value_threshold", "Sparse": "below_prevalence_threshold",
+    }
+
+    second = RankedDisplayPage(mode="all", page=2, pageSize=1)
+    paged_heatmap = compute_heatmap(frame, features, prefilter="prevalence", ranked_display=second, include_audit=True)
+    assert paged_heatmap["featureIds"] == heatmap["featureIds"][1:2]
+    assert paged_heatmap["analysisRecord"] == heatmap["analysisRecord"]
+    assert paged_heatmap["featureRanks"][heatmap["featureIds"][1]] == 2
+    assert {row["reason"] for row in paged_heatmap["_auditRows"] if row["rank"]} == {"ranked_current_page", "ranked_other_page"}
+    full_heatmap = compute_heatmap(frame, features, prefilter="prevalence",
+                                   ranked_display=RankedDisplayPage(mode="all", page=2, pageSize=1, unpaged=True))
+    assert full_heatmap["featureIds"] == heatmap["featureIds"]
+    assert full_heatmap["analysisRecord"] == paged_heatmap["analysisRecord"]
+    assert full_heatmap["rankedDisplay"]["unpaged"] is True
+    assert full_heatmap["rankedDisplay"]["page"] == full_heatmap["rankedDisplay"]["pageCount"] == 1
+
+    paged_ko = compute_ko_differential(frame, features, ranked_display=second, include_audit=True)
+    assert paged_ko["summary"]["testedCount"] == selected_ko["summary"]["testedCount"]
+    assert paged_ko["rankedDisplay"]["selectedCount"] == 2
+    assert paged_ko["items"] == ranked_ko["items"][1:2]
+    assert {row["reason"] for row in paged_ko["_auditRows"] if row.get("rank")} == {"ranked_current_page", "ranked_other_page"}
 
 
 def test_projection_rejects_samples_not_covered_by_artifact() -> None:
@@ -662,6 +801,15 @@ def test_complete_results_query_reads_immutable_sparse_rows_without_projection()
                     feature_id=str(page["items"][0]["featureId"]),
                 )
             ).decode("utf-8-sig")
+            feature_id = str(page["items"][0]["featureId"])
+            assert species_result_dataset("run-projection", "species", "species-r1", feature_id) == "species"
+            assert species_result_dataset("run-projection", "species", "wrong-revision", feature_id) is None
+            assert species_result_dataset("run-projection", "species", "species-r1", "9999") is None
+            species_b = str(next(row["featureId"] for row in ad_page["items"] if row["featureName"] == "Species B"))
+            with database.connect() as conn:
+                conn.execute("""DELETE FROM analysis_artifact_samples WHERE run_sample_id IN
+                                (SELECT id FROM analysis_run_samples WHERE sample_code = 'S2')""")
+            assert species_result_dataset("run-projection", "species", "species-r1", species_b) is None
             database.dispose_engine()
 
     assert page["total"] == 2

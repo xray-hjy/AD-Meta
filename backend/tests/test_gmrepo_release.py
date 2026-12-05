@@ -59,6 +59,25 @@ def test_no_exact_wgs_genus_never_substitutes_default(author_data):
     assert result["status"] == "no_exact_source_genus_match" and result["distribution"] is None
 
 
+def test_wgs_catalog_pages_full_level_and_searches_by_id(author_data, monkeypatch):
+    data, fingerprint = wgs.load()
+    genus = data["features"][0]
+    species = [dict(genus, featureId=f"MPA3:{i:020x}", name=f"Bacteroides species {i}", level="species") for i in range(105)]
+    monkeypatch.setattr(wgs, "load", lambda: ({**data, "features": [genus, *species]}, fingerprint))
+
+    initial = wgs.catalog(level="species")
+    last_page = wgs.catalog(level="species", limit=8, offset=104)
+    matched = wgs.catalog(species[-1]["featureId"], "species")
+    combined = wgs.catalog(level="all", limit=1000)
+
+    assert initial["total"] == last_page["total"] == 105
+    assert len(initial["items"]) == 100
+    assert last_page["items"] == matched["items"]
+    assert [item["featureId"] for item in last_page["items"]] == [species[-1]["featureId"]]
+    assert len(combined["items"]) == combined["total"] == 106
+    assert {item["level"] for item in combined["items"]} == {"genus", "species"}
+
+
 def test_bilateral_scope_unknown_participant_ids_are_not_independence(registered, tmp_path, monkeypatch):
     data, _, _ = registered
     primary = tmp_path / "primary.tsv"

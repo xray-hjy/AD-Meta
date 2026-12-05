@@ -26,6 +26,11 @@ class FunctionalOverview(FunctionalIdentity):
     themes: list[dict[str, Any]]
 
 
+class FunctionalAnnotationCoverage(FunctionalIdentity):
+    namespace: str
+    carrierCounts: dict[str, int]
+
+
 class FunctionalPage(FunctionalIdentity):
     scopeKind: str
     items: list[dict[str, Any]]

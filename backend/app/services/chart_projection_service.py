@@ -24,12 +24,13 @@ from app.compute.charts.heatmap import compute_heatmap
 from app.compute.charts.ko_contribution import compute_ko_contribution
 from app.compute.charts.lda import compute_ko_differential
 from app.compute.charts.ordination import (
+    ORDINATION_METHOD_VERSION,
     PCA_FEATURE_SELECTION_METHOD,
     compute_pca,
     compute_pcoa,
 )
 from app.compute.charts.taxonomy.hierarchy import compute_taxonomy_hierarchy
-from app.compute.charts.taxonomy.projections import compute_taxonomy_sankey_projection
+from app.compute.charts.taxonomy.projections import SANKEY_PROJECTION_VERSION, compute_taxonomy_sankey_projection
 from app.compute.charts.taxonomy.pruning import TAXONOMY_TREE_PRUNE_RULES
 from app.compute.taxonomy import get_level, short_name
 from app.core import database
@@ -40,6 +41,7 @@ from app.domain.analysis_scope import (
     ChartProjectionRequest,
     FeatureSelection,
     ProjectionKind,
+    RankedDisplayPage,
     ScopedFeatureRequest,
 )
 from app.domain.projection_policy import PROJECTION_POLICIES, ProjectionPolicy
@@ -51,12 +53,14 @@ from app.services.analysis_projection_service import (
     _resolve_run,
     _revision_series_sample_ids,
     _select_scope_samples,
+    abundance_ranks,
 )
 from app.services.heatmap_analysis_record_service import get_heatmap_analysis
 from app.services.projection_file_cache import read_json as read_cached_json
 from app.services.projection_file_cache import write_json as write_cached_json
 from app.services.scoped_feature_catalog_service import (
     ScopedFeatureCatalog,
+    ScopedFeatureEntry,
     get_scoped_feature_catalog,
     search_scoped_feature_catalog,
 )
@@ -68,6 +72,9 @@ PROJECTION_RULES: dict[str, dict[str, Any]] = {
 }
 
 CHART_PROJECTION_CACHE_SCHEMA = "2.0"
+OBJECT_DISPLAY_CACHE_SCHEMA = "2.1"
+HEATMAP_DISPLAY_CACHE_VERSION = "1"
+OBJECT_DISPLAY_KINDS = frozenset({"heatmap", "differential_ko"})
 REVISION_MATRIX_CACHE_SCHEMA = "1.1"
 REVISION_MATRIX_CACHE_SIZE = 4
 
@@ -498,6 +505,7 @@ def _compute_boxplot(
     top_n: int,
     selection: FeatureSelection | None = None,
     catalog: ScopedFeatureCatalog | None = None,
+    ranked_entries: tuple[ScopedFeatureEntry, ...] | None = None,
 ) -> dict[str, Any]:
     resolved = selection or FeatureSelection(limit=top_n)
     if catalog is None:
@@ -518,35 +526,43 @@ def _compute_boxplot(
         selected_features = [feature_name_by_id[feature_id] for feature_id in resolved.featureIds]
     else:
         selected_features = (
-            [entry.full_name for entry in catalog.ranked[:resolved.limit]]
+            [entry.full_name for entry in (catalog.ranked[:resolved.limit] if ranked_entries is None else ranked_entries)]
             if catalog is not None
             else means.head(resolved.limit).index.tolist()
         )
     series = _scope_series(df, scope)
     items = []
     display_scale, display = boxplot_display(df.attrs.get("abundance_scale", "unknown"))
-    for feature in selected_features:
+    abundance = df[selected_features]
+    totals = abundance.sum(axis=0).to_numpy()
+    detected_counts = (abundance > 0).sum(axis=0).to_numpy()
+    values = abundance.to_numpy(dtype=float) * display_scale
+    groups = df["Group"].to_numpy()
+    samples = df["Sample"].astype(str).to_numpy()
+    group_data = []
+    for series_item in series:
+        mask = slice(None) if scope.mode == "sample" else groups == series_item["group"]
+        group_data.append((series_item["key"], values[mask], samples[mask]))
+    for index, feature in enumerate(selected_features):
         values_by_series = {}
         group_stats = {}
-        for series_item in series:
-            rows = df if scope.mode == "sample" else df.loc[df["Group"] == series_item["group"]]
-            values = rows[feature].to_numpy(dtype=float) * display_scale
-            samples = rows["Sample"].astype(str).to_numpy()
-            counts, summaries = describe_boxplot_group(values, samples)
-            group_stats[series_item["key"]] = counts
-            values_by_series[series_item["key"]] = summaries
+        for key, group_values, group_samples in group_data:
+            counts, summaries = describe_boxplot_group(group_values[:, index], group_samples)
+            group_stats[key] = counts
+            values_by_series[key] = summaries
         entry = catalog_entries.get(str(feature_id_by_name.get(feature, feature))) if catalog_entries else None
         has_valid = any(stats["validCount"] for stats in group_stats.values())
+        detected_count = int(detected_counts[index])
         items.append({
             "featureId": str(feature_id_by_name.get(feature, feature)),
             "fullName": feature,
             "shortName": short_name(feature),
             "rank": int(ranks[feature]),
             "meanAbundance": float(means[feature]) if np.isfinite(means[feature]) else None,
-            "total": float(df[feature].sum()) if has_valid else None,
-            "detectedSampleCount": entry.detected_sample_count if entry else int((df[feature] > 0).sum()),
-            "prevalence": (entry.prevalence if entry else float((df[feature] > 0).mean())) if has_valid else None,
-            "detectedInScope": bool((df[feature] > 0).any()) if has_valid else None,
+            "total": float(totals[index]) if has_valid else None,
+            "detectedSampleCount": entry.detected_sample_count if entry else detected_count,
+            "prevalence": (entry.prevalence if entry else detected_count / len(df)) if has_valid else None,
+            "detectedInScope": detected_count > 0 if has_valid else None,
             "values": values_by_series,
             "groupStats": group_stats,
         })
@@ -632,6 +648,17 @@ def _resolve_projection_parameters(
         raise AnalysisScopeError(str(exc)) from exc
 
 
+def _explicit_display_features(frame: pd.DataFrame, selection: FeatureSelection | None) -> set[str] | None:
+    if selection is None or selection.mode != "explicit":
+        return None
+    names_by_id = frame.attrs.get("feature_name_by_id") or {}
+    missing = [feature_id for feature_id in selection.featureIds if feature_id not in names_by_id]
+    if missing:
+        preview = ", ".join(missing[:5])
+        raise AnalysisScopeError(f"Selected feature IDs are unavailable in this artifact: {preview}")
+    return {str(names_by_id[feature_id]) for feature_id in selection.featureIds}
+
+
 def _compute_payload(
     kind: str,
     df: pd.DataFrame,
@@ -642,6 +669,7 @@ def _compute_payload(
     selection: FeatureSelection | None = None,
     catalog: ScopedFeatureCatalog | None = None,
     include_audit: bool = False,
+    ranked_display: RankedDisplayPage | None = None,
 ):
     policy = PROJECTION_POLICIES[kind]
     if kind == "composition":
@@ -656,6 +684,7 @@ def _compute_payload(
             _scope_series(df, scope),
             sample_mode=scope.mode == "sample",
             top_n=top_n,
+            ranked_display=ranked_display,
         )
     if kind == "boxplot":
         return _compute_boxplot(df, features, scope, top_n, selection, catalog)
@@ -703,6 +732,8 @@ def _compute_payload(
             visual_transform=str(_policy_parameter(policy, parameters, "visualTransform")),
             visual_pseudocount=_policy_parameter(policy, parameters, "visualPseudocount"),
             clustering=str(_policy_parameter(policy, parameters, "clustering")),
+            explicit_features=_explicit_display_features(df, selection),
+            ranked_display=ranked_display,
         )
     if kind == "detection":
         return compute_detection_heatmap(
@@ -711,6 +742,7 @@ def _compute_payload(
             top_n=top_n,
             abundance_threshold=_policy_parameter(policy, parameters, "abundanceThreshold"),
             include_audit=include_audit,
+            ranked_display=ranked_display,
         )
     if kind == "differential_ko":
         return compute_ko_differential(
@@ -720,6 +752,8 @@ def _compute_payload(
             q_value_max=_policy_parameter(policy, parameters, "qValueMax"),
             prevalence_min=_policy_parameter(policy, parameters, "prevalenceMin"),
             include_audit=include_audit,
+            explicit_features=_explicit_display_features(df, selection),
+            ranked_display=ranked_display,
         )
     raise AnalysisScopeError(f"Unsupported projection kind: {kind}")
 
@@ -819,7 +853,6 @@ def _projection_metadata(
             "projectionUnit": "taxonomy_nodes",
             "filters": [
                 {"type": "taxonomy_long_tail_aggregation", "value": TAXONOMY_TREE_PRUNE_RULES},
-                {"type": "sankey_layout_projection", "value": "bounded_columns"},
             ],
             "isComplete": merged_categories == 0,
         })
@@ -874,6 +907,8 @@ def _projection_metadata(
             tested = int((payload.get("summary") or {}).get("testedFeatureCount", 0))
             metadata.update(selectionMode="explicit_exploratory_ranking_not_significance",
                 eligibleFeatureCount=tested, truncatedFeatureCount=max(0, tested - displayed), isComplete=displayed >= tested)
+        if (payload.get("featureSelection") or {}).get("mode") == "explicit":
+            metadata["selectionMode"] = "explicit_feature_selection"
         return metadata
 
     if projection_kind == "detection":
@@ -899,7 +934,7 @@ def _projection_metadata(
             "truncatedFeatureCount": max(0, significant - displayed),
             "testedFeatureCount": int(summary.get("testedCount", 0) or 0),
             "eligibleFeatureCount": significant,
-            "selectionMode": "balanced_fdr_significant_by_group",
+            "selectionMode": (payload.get("filter") or {}).get("selectionMode", "balanced_fdr_significant_by_group"),
             "filters": _payload_filter_entries(payload),
             "isComplete": displayed >= significant,
         })
@@ -927,12 +962,14 @@ def _compute_chart_projection(
     top_n: int,
     parameters_json: str,
     selection_json: str,
+    ranked_display_json: str = "",
 ) -> dict[str, Any]:
     policy = PROJECTION_POLICIES[projection_kind]
     scope = AnalysisScope(mode=mode, groups=list(groups), sampleCodes=list(sample_codes))
     parameters = json.loads(parameters_json)
     selection_payload = json.loads(selection_json) if selection_json else None
     selection = FeatureSelection.model_validate(selection_payload) if selection_payload else None
+    ranked_display = RankedDisplayPage.model_validate_json(ranked_display_json) if ranked_display_json else None
     _validate_projection_parameters(projection_kind, top_n, parameters)
     with connect() as conn:
         run = _resolve_run(conn, run_key)
@@ -943,6 +980,7 @@ def _compute_chart_projection(
         identity = {
             "cacheSchema": CHART_PROJECTION_CACHE_SCHEMA,
             "computeVersion": COMPUTE_VERSION,
+            **({"ordinationMethodVersion": ORDINATION_METHOD_VERSION} if projection_kind in {"pca", "pcoa"} else {}),
             "runKey": run_key,
             "artifactKey": artifact_key,
             "revision": artifact["revision_key"],
@@ -952,13 +990,22 @@ def _compute_chart_projection(
             "parameters": parameters,
             "selection": selection.model_dump() if selection else None,
         }
-        cache_path = _projection_cache_path(identity)
+        if projection_kind == "taxonomy_sankey":
+            identity["sankeyProjectionVersion"] = SANKEY_PROJECTION_VERSION
+        if ranked_display:
+            identity["rankedDisplay"] = ranked_display.model_dump()
+        cache_identity = {**identity, "cacheSchema": OBJECT_DISPLAY_CACHE_SCHEMA} if projection_kind in OBJECT_DISPLAY_KINDS else identity
+        if projection_kind == "heatmap":
+            cache_identity["heatmapDisplayVersion"] = HEATMAP_DISPLAY_CACHE_VERSION
+        cache_path = _projection_cache_path(cache_identity)
         cached = _read_projection_cache(cache_path)
         if cached is not None:
             return cached
         catalog = None
         source_feature_count = None
         selected_features = None
+        ranked_entries = None
+        display = None
         if projection_kind == "boxplot":
             catalog = _scoped_feature_catalog(conn, artifact, selected, scope)
             source_feature_count = len(catalog.entries)
@@ -980,9 +1027,13 @@ def _compute_chart_projection(
                     for feature_id in resolved_selection.featureIds
                 ]
             else:
+                if ranked_display:
+                    display = ranked_display.bounds(source_feature_count)
+                    offset = display["offset"]
+                    ranked_entries = catalog.ranked[offset:min(offset + display["pageSize"], display["selectedCount"])]
                 selected_features = [
                     entry.full_name
-                    for entry in catalog.ranked[:resolved_selection.limit]
+                    for entry in (catalog.ranked[:resolved_selection.limit] if ranked_entries is None else ranked_entries)
                 ]
         frame, features = _load_scoped_dataframe(
             conn,
@@ -1001,9 +1052,13 @@ def _compute_chart_projection(
                 q_value_max=parameters["qValueMax"], log2_fc_min_abs=parameters["log2FcMinAbs"],
                 view_mode=parameters["viewMode"], exploration_ranking=parameters["explorationRanking"],
                 visual_transform=parameters["visualTransform"], visual_pseudocount=parameters["visualPseudocount"],
-                clustering=parameters["clustering"], analysis=analysis)
+                clustering=parameters["clustering"], analysis=analysis,
+                explicit_features=_explicit_display_features(frame, selection), ranked_display=ranked_display)
         except ValueError as exc:
             raise AnalysisScopeError(str(exc)) from exc
+    elif display:
+        payload = _compute_boxplot(frame, features, scope, top_n, selection, catalog, ranked_entries)
+        payload["featureSelection"].update(limit=display["limit"], requestedCount=display["selectedCount"])
     else:
         payload = _compute_payload(
             projection_kind,
@@ -1014,6 +1069,7 @@ def _compute_chart_projection(
             parameters,
             selection,
             catalog,
+            ranked_display=ranked_display,
         )
     projection_metadata = _projection_metadata(
         projection_kind,
@@ -1073,8 +1129,15 @@ def _compute_chart_projection(
             "scope": scope.model_dump(), "topN": top_n, "parameters": parameters,
             "selection": selection.model_dump() if selection else None,
         }
-    if projection_kind == "heatmap":
+    if projection_kind == "heatmap" or (projection_kind == "differential_ko" and selection is not None):
         result["projectionRequest"] = {"scope": scope.model_dump(), "topN": top_n, "parameters": parameters}
+        if selection is not None:
+            result["projectionRequest"]["selection"] = selection.model_dump()
+    display = display or payload_metadata.get("rankedDisplay")
+    if ranked_display is not None and display is not None:
+        result["projection"]["rankedDisplay"] = display
+        result.setdefault("projectionRequest", {"scope": scope.model_dump(), "topN": top_n, "parameters": parameters})
+        result["projectionRequest"]["rankedDisplay"] = ranked_display.model_dump()
     _write_projection_cache(cache_path, result)
     return result
 
@@ -1095,8 +1158,17 @@ def project_chart(
     _validate_projection_parameters(projection_kind, top_n, request.parameters)
     parameters = _resolve_projection_parameters(projection_kind, request.parameters)
     selection = request.selection if projection_kind == "boxplot" else None
+    if projection_kind in OBJECT_DISPLAY_KINDS and request.selection and request.selection.mode == "explicit":
+        selection = request.selection
+        if len(selection.featureIds) > policy.top_n_maximum:
+            raise AnalysisScopeError(f"当前图表一次最多绘制 {policy.top_n_maximum} 个对象。")
     if projection_kind == "boxplot" and selection is None:
         selection = FeatureSelection(limit=top_n)
+    ranked_display = (
+        request.rankedDisplay
+        if projection_kind in {"boxplot", "heatmap", "ko_contribution", "detection", "differential_ko"}
+        and (selection is None or selection.mode == "ranked") else None
+    )
     cache_key = (
         run_key,
         artifact_key,
@@ -1107,6 +1179,7 @@ def project_chart(
         top_n,
         json.dumps(parameters, sort_keys=True, ensure_ascii=False),
         json.dumps(selection.model_dump(), sort_keys=True, ensure_ascii=False) if selection else "",
+        ranked_display.model_dump_json() if ranked_display else "",
     )
     with _projection_build_lock(cache_key):
         return _compute_chart_projection(*cache_key)
@@ -1120,6 +1193,8 @@ def query_scoped_features(
     with connect() as conn:
         run = _resolve_run(conn, run_key)
         artifact = _resolve_artifact(conn, int(run["id"]), artifact_key)
+        if request.gmrepoReferenceStatus and artifact["artifact_type"] != "species_abundance":
+            raise AnalysisScopeError("GMrepo 参考状态筛选仅适用于物种丰度产物。")
         available = _artifact_samples(conn, int(run["id"]), int(artifact["id"]))
         selected = _select_scope_samples(available, request.scope)
         catalog = _scoped_feature_catalog(conn, artifact, selected, request.scope)
@@ -1129,20 +1204,42 @@ def query_scoped_features(
         query=request.query,
         feature_ids=request.featureIds,
     )
+    if request.includeFeatureIds is not None or request.excludeFeatureIds:
+        included = None if request.includeFeatureIds is None else set(request.includeFeatureIds)
+        excluded = set(request.excludeFeatureIds)
+        matched = [entry for entry in matched
+                   if (included is None or entry.feature_id in included) and entry.feature_id not in excluded]
+    reference_revision = None
+    if matched and request.gmrepoReferenceStatus:
+        from app.services.gmrepo_mapping_service import matching_species_mappings
+
+        reference_revision, mappings = matching_species_mappings(
+            int(run["id"]), artifact, {entry.feature_id for entry in matched}, request.gmrepoReferenceStatus,
+        )
+        matched = [entry for entry in matched if entry.feature_id in mappings]
     total = len(matched)
+    ranks = abundance_ranks(run_key, artifact_key, request.scope) if request.rankBasis == "abundance_comparison" else None
+    if ranks is not None and not request.query and not request.featureIds:
+        matched.sort(key=lambda entry: (ranks.get(entry.feature_id, len(ranks) + 1), entry.rank))
     page = matched[request.offset:request.offset + request.limit]
-    return {
+    result = {
         "runKey": run_key,
         "artifactKey": artifact_key,
         "featureKind": str(artifact["feature_kind"]),
         "featureLabel": str(artifact["feature_label"]),
-        "items": [entry.as_payload() for entry in page],
+        "items": [entry.as_payload() if ranks is None else {**entry.as_payload(), "rank": ranks.get(entry.feature_id, 0)} for entry in page],
         "total": total,
         "limit": request.limit,
         "offset": request.offset,
         "query": request.query,
         "sourceFeatureCount": len(catalog.entries),
     }
+    if reference_revision is not None:
+        result["gmrepoMappings"] = {
+            "referenceRevision": reference_revision,
+            "items": {entry.feature_id: mappings[entry.feature_id] for entry in page},
+        }
+    return result
 
 
 __all__ = ["PROJECTION_RULES", "project_chart", "query_scoped_features", "warm_revision_matrix_cache"]

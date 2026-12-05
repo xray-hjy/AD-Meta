@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
 from app.api.mag_function_models import (
+    FunctionalAnnotationCoverage,
     FunctionalCommunity,
     FunctionalEvidence,
     FunctionalGenePage,
@@ -23,6 +24,7 @@ from app.api.mag_models import (
     MagDistributionResponse,
     MagErrorResponse,
     MagFeaturePageResponse,
+    MagHeatmapIds,
     MagHeatmapResponse,
     MagLineageClusterDetailResponse,
     MagLineageClusterPageResponse,
@@ -30,6 +32,7 @@ from app.api.mag_models import (
     MagOverviewResponse,
     MagQualityResponse,
     MagSamplesResponse,
+    MagSelectedIds,
     MagSuggestionsResponse,
     MagTaxonomyResponse,
 )
@@ -114,6 +117,11 @@ def functional_call(call, *args, **kwargs):
 @router.get('/functions/overview', response_model=FunctionalOverview)
 def functional_overview(data: Data):
     return functional_call(functions.overview, data)
+
+
+@router.get('/functions/annotation-coverage', response_model=FunctionalAnnotationCoverage)
+def functional_annotation_coverage(data: Data, namespace: str = 'kofam_ko'):
+    return functional_call(functions.annotation_coverage, data, namespace)
 
 
 @router.get('/functions/features', response_model=FunctionalPage)
@@ -419,8 +427,25 @@ def features(
     direction: Literal["asc", "desc"] = "desc",
     limit: int = Query(default=25, ge=1, le=300),
     offset: int = Query(default=0, ge=0),
+    rank_limit: int | None = Query(default=None, alias="rankLimit", ge=0, le=10000),
 ):
-    return service.feature_page(data, scope, query=query, sort_by=sort_by, direction=direction, limit=limit, offset=offset)
+    return service.feature_page(data, scope, query=query, sort_by=sort_by, direction=direction, limit=limit, offset=offset, rank_limit=rank_limit)
+
+
+def selected_features(data, scope, identifiers):
+    by_id = {row["magId"]: row for row in service.comparison_rows(data, scope)}
+    ids = list(dict.fromkeys(identifiers))
+    unknown = [mag_id for mag_id in ids if mag_id not in by_id]
+    if unknown:
+        raise HTTPException(422, f"当前代表 MAG 目录中没有：{', '.join(unknown[:5])}")
+    return [by_id[mag_id] for mag_id in ids]
+
+
+@router.post("/features", response_model=MagFeaturePageResponse)
+def select_features(data: Data, scope: Scope, selection: MagSelectedIds):
+    items = selected_features(data, scope, selection.magIds)
+    return {"provenance": service.provenance(data, scope), "items": items, "total": len(items),
+            "limit": len(items), "offset": 0, "query": "", "sortBy": "manual", "direction": "asc"}
 
 
 @router.get("/features/{mag_id}", response_model=MagDistributionResponse)
@@ -470,6 +495,12 @@ def heatmap(data: Data, scope: Scope, settings: HeatmapSettings,
     return heatmap_result(data, scope, top_n, settings)
 
 
+@router.post("/heatmap", response_model=MagHeatmapResponse)
+def heatmap_by_ids(data: Data, scope: Scope, settings: HeatmapSettings, selection: MagHeatmapIds,
+                   top_n: int = Query(default=20, alias="topN", ge=0, le=1000)):
+    return heatmap_result(data, scope, top_n, {**settings, "heatmapIds": selection.heatmapIds})
+
+
 @router.get("/samples", response_model=MagSamplesResponse)
 def samples(data: Data, scope: Scope):
     return {"provenance": service.provenance(data, scope), "items": service.sample_rows(data, scope)}
@@ -480,9 +511,11 @@ def taxonomy(
     data: Data,
     scope: Scope,
     rank: TaxonomyRank = "phylum",
-    top_n: int = Query(default=20, alias="topN", ge=5, le=50),
+    top_n: int = Query(default=20, alias="topN", ge=0, le=1000),
+    chart_offset: int = Query(default=0, alias="chartOffset", ge=0),
+    chart_limit: int | None = Query(default=None, alias="chartLimit", ge=1, le=100),
 ):
-    return service.taxonomy_summary(data, scope, rank=rank, top_n=top_n)
+    return service.taxonomy_summary(data, scope, rank=rank, top_n=top_n, chart_offset=chart_offset, chart_limit=chart_limit)
 
 
 @router.get("/quality", response_model=MagQualityResponse)
@@ -565,6 +598,52 @@ def crosswalk(
     )
 
 
+def provenance_download(data, audit, display, token):
+    if not audit["sampleCount"]:
+        display["displayedMagIds"] = []
+    display_hash = hashlib.sha256((audit["requestFingerprint"] + json.dumps(display, sort_keys=True)).encode()).hexdigest()
+    return JSONResponse({**audit, "display": display, "projectionFingerprint": display_hash,
+                         "sourceInventory": repository.release_sources(data.fingerprint)},
+                        headers={"Content-Disposition": f'attachment; filename="{token}.json"'})
+
+
+def result_csv(data, scope, audit, columns, rows, token, *, heatmap_data=None):
+    context = {"dataFingerprint": data.fingerprint, "requestFingerprint": audit["requestFingerprint"],
+               "scopeJson": json.dumps(scope.as_dict(), sort_keys=True), "abundanceUnit": "%"}
+    if heatmap_data is not None:
+        context.update({"projectionFingerprint": heatmap_data["projectionFingerprint"],
+                        "heatmapSettingsJson": json.dumps(heatmap_data["settings"], sort_keys=True)})
+    csv_rows = [{**{key: json.dumps(value, ensure_ascii=False, sort_keys=True) if isinstance(value, dict) else value
+                    for key, value in row.items()}, **context} for row in rows]
+    return StreamingResponse(service.stream_csv(csv_rows, [*columns, *context]),
+                             media_type="text/csv; charset=utf-8",
+                             headers={"Content-Disposition": f'attachment; filename="{token}.csv"'})
+
+
+def heatmap_csv(data, scope, audit, top_n, settings, token):
+    heatmap_data = heatmap_result(data, scope, top_n, settings)
+    columns = ["sampleId", "disease", "age", "gender", "batch", *heatmap_data["magIds"]]
+    rows = [{**{k: sample[k] for k in columns[:5]}, **dict(zip(heatmap_data["magIds"], values, strict=True))}
+            for sample, values in zip(heatmap_data["samples"], heatmap_data["values"], strict=True)]
+    return result_csv(data, scope, audit, columns, rows, token, heatmap_data=heatmap_data)
+
+
+@router.post("/downloads/provenance", response_class=JSONResponse)
+def selected_provenance(data: Data, scope: Scope, selection: MagSelectedIds):
+    audit = service.provenance(data, scope)
+    ids = [row["magId"] for row in selected_features(data, scope, selection.magIds)]
+    display = {"view": "features", "selectionMode": "manual", "displayedMagIds": ids}
+    return provenance_download(data, audit, display, f"{data.version}-provenance-{audit['requestFingerprint'][:12]}")
+
+
+@router.post("/downloads/heatmap", response_class=StreamingResponse, responses={200: {"content": {"text/csv": {}}}})
+def heatmap_csv_by_ids(data: Data, scope: Scope, settings: HeatmapSettings, selection: MagHeatmapIds,
+                       top_n: int = Query(default=20, alias="topN", ge=0, le=1000)):
+    audit = service.provenance(data, scope)
+    return heatmap_csv(data, scope, audit, top_n, {**settings, "heatmapIds": selection.heatmapIds},
+                       f"{data.version}-heatmap-{audit['requestFingerprint'][:12]}")
+
+
 @router.get("/downloads/{kind}", response_class=StreamingResponse,
             responses={200: {"content": {"text/csv": {}, "text/tab-separated-values": {}, "application/json": {}}}})
 def download(
@@ -580,6 +659,8 @@ def download(
     mag_id: str = Query(default="", alias="magId", max_length=200),
     limit: int = Query(default=25, ge=1, le=300),
     offset: int = Query(default=0, ge=0),
+    chart_offset: int = Query(default=0, alias="chartOffset", ge=0),
+    chart_limit: int | None = Query(default=None, alias="chartLimit", ge=1, le=100),
 ):
     audit = service.provenance(data, scope)
     token = f"{data.version}-{kind}-{audit['requestFingerprint'][:12]}"
@@ -594,7 +675,11 @@ def download(
                          "pageLimit": limit, "pageOffset": offset, "topN": top_n, "selectedMagId": mag_id,
                          "chartSortBy": chart_sort_by}
         if view == "features":
-            display["displayedMagIds"] = [r["magId"] for r in service.ordered_features(data, scope, query, chart_sort_by, "desc")[:top_n or None]]
+            rows = service.ordered_features(data, scope, query, chart_sort_by, "desc")[:top_n or None]
+            if chart_limit is not None:
+                rows = rows[chart_offset:chart_offset + chart_limit]
+                display.update(chartOffset=chart_offset, chartLimit=chart_limit)
+            display["displayedMagIds"] = [row["magId"] for row in rows]
         elif view == "heatmap":
             heatmap_data = heatmap_result(data, scope, top_n, heatmap_options)
             display.update({"displayedMagIds": heatmap_data["magIds"],
@@ -608,7 +693,8 @@ def download(
                 raise HTTPException(404, "MAG ID 不存在。")
             display["displayedMagIds"] = [mag_id]
         elif view == "taxonomy":
-            taxonomy_projection = service.taxonomy_summary(data, scope, rank=rank, top_n=top_n)
+            taxonomy_projection = service.taxonomy_summary(data, scope, rank=rank, top_n=top_n,
+                chart_offset=chart_offset, chart_limit=chart_limit)
             display["taxonomyRank"] = rank
             display["displayedTaxa"] = [item["label"] for item in taxonomy_projection["items"]]
             display["displayedMagIds"] = list(data.mag_ids) if data.taxonomy else []
@@ -616,18 +702,10 @@ def download(
         elif view == "quality":
             display["displayedMagIds"] = list(data.mag_ids) if data.quality else []
             display["qualityScope"] = "all representative MAGs; independent of sample filters"
-        if not audit["sampleCount"]:
-            display["displayedMagIds"] = []
-        display_hash = hashlib.sha256((audit["requestFingerprint"] + json.dumps(display, sort_keys=True)).encode()).hexdigest()
-        return JSONResponse({**audit, "display": display, "projectionFingerprint": display_hash,
-                             "sourceInventory": repository.release_sources(data.fingerprint)},
-                            headers={"Content-Disposition": f'attachment; filename="{token}.json"'})
+        return provenance_download(data, audit, display, token)
     if kind == "heatmap":
-        heatmap_data = heatmap_result(data, scope, top_n, heatmap_options)
-        columns = ["sampleId", "disease", "age", "gender", "batch", *heatmap_data["magIds"]]
-        rows = [{**{k: sample[k] for k in columns[:5]}, **dict(zip(heatmap_data["magIds"], values, strict=True))}
-                for sample, values in zip(heatmap_data["samples"], heatmap_data["values"], strict=True)]
-    elif kind == "features":
+        return heatmap_csv(data, scope, audit, top_n, heatmap_options, token)
+    if kind == "features":
         rows = service.ordered_features(data, scope, query, sort_by, direction)
         columns = list(service.comparison_rows(data, scope)[0])
     elif kind == "samples":
@@ -649,14 +727,4 @@ def download(
         columns = ["sampleId", "disease", "age", "gender", "batch", *data.mag_ids]
         rows = [{**{k: data.samples[i][k] for k in columns[:5]}, **dict(zip(data.mag_ids, data.matrix[i].tolist(), strict=True))}
                 for i in service.scope_indices(data, scope)]
-    # Keep source identity and cohort parameters in every downloaded row.
-    context = {"dataFingerprint": data.fingerprint, "requestFingerprint": audit["requestFingerprint"],
-               "scopeJson": json.dumps(scope.as_dict(), sort_keys=True), "abundanceUnit": "%"}
-    if kind == "heatmap":
-        context.update({"projectionFingerprint": heatmap_data["projectionFingerprint"],
-                        "heatmapSettingsJson": json.dumps(heatmap_data["settings"], sort_keys=True)})
-    csv_rows = [{**{key: json.dumps(value, ensure_ascii=False, sort_keys=True) if isinstance(value, dict) else value
-                    for key, value in row.items()}, **context} for row in rows]
-    return StreamingResponse(service.stream_csv(csv_rows, [*columns, *context]),
-                             media_type="text/csv; charset=utf-8",
-                             headers={"Content-Disposition": f'attachment; filename="{token}.csv"'})
+    return result_csv(data, scope, audit, columns, rows, token)

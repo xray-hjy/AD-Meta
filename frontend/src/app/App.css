@@ -1,0 +1,7 @@
+@import '../shared/layout/layout.css';
+@import './styles/workspace-components.css';
+@import '../shared/ui/analysis-controls.css';
+@import '../modules/mag/workspace/mag-results.css';
+@import './styles/workspace-theme.css';
+@import '../analysis/datasets/dataset-description.css';
+@import '../shared/layout/sidebar-motion.css';

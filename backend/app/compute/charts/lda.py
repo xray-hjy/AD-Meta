@@ -30,6 +30,9 @@ def compute_ko_differential(
     q_value_max: float = 0.05,
     prevalence_min: float = 0.1,
     include_audit: bool = False,
+    *,
+    explicit_features: set[str] | None = None,
+    ranked_display=None,
 ) -> dict:
     """Generate an FDR-controlled exploratory KO differential payload."""
 
@@ -72,6 +75,7 @@ def compute_ko_differential(
         mean_nc = float(nc_mean[index])
         tested.append(
             {
+                "featureId": col,
                 "koId": col,
                 "koName": col,
                 "pValue": p_value,
@@ -99,17 +103,31 @@ def compute_ko_differential(
         return (-abs(item["effectSize"]), item["qValue"], item["koId"])
     ad_items.sort(key=sort_key)
     nc_items.sort(key=sort_key)
-    selected_items = (ad_items[:per_group_top_n] + nc_items[:per_group_top_n])[:max_features]
+    display = None
+    if explicit_features is None and ranked_display is not None:
+        ordered = [item for pair in zip(ad_items, nc_items, strict=False) for item in pair]
+        paired = len(ordered) // 2
+        ordered.extend(ad_items[paired:])
+        ordered.extend(nc_items[paired:])
+        display, selected_items = ranked_display.window(ordered)
+    elif explicit_features is None:
+        selected_items = (ad_items[:per_group_top_n] + nc_items[:per_group_top_n])[:max_features]
+    else:
+        selected_items = [item for item in ad_items + nc_items if item["koId"] in explicit_features]
+    selected_ids = {item["koId"] for item in selected_items}
     if include_audit:
-        selected_ids = {item["koId"] for item in selected_items}
         for item in tested:
             row = dict(item)
             if item["koId"] in selected_ids:
                 row["status"] = "displayed"
-                row["reason"] = "balanced_effect_ranking"
+                row["reason"] = "ranked_current_page" if display is not None else (
+                    "explicit_selection" if explicit_features is not None else "balanced_effect_ranking"
+                )
             elif item["qValue"] < q_value_max:
-                row["status"] = "display_cap"
-                row["reason"] = "outside_balanced_top_n"
+                if explicit_features is not None:
+                    row.update(status="excluded", reason="not_selected")
+                else:
+                    row.update(status="display_cap", reason="outside_balanced_top_n")
             else:
                 row["status"] = "filtered"
                 row["reason"] = "q_value_threshold"
@@ -144,6 +162,33 @@ def compute_ko_differential(
             "legacyFields": ["ldaScore"],
         },
     }
+    if display is not None:
+        payload["rankedDisplay"] = display
+        payload["featureRanks"] = {
+            item["featureId"]: rank for rank, item in enumerate(ordered[:display["selectedCount"]], 1)
+        }
+        payload["filter"].pop("perGroupTopN")
+        payload["filter"].update(topN=display["limit"], selectionMode="alternating_fdr_significant_by_group")
+        for row in audit_rows:
+            rank = payload["featureRanks"].get(row.get("featureId"))
+            if rank is not None:
+                row["rank"] = rank
+                if row["reason"] == "outside_balanced_top_n":
+                    row.update(status="excluded", reason="ranked_other_page")
+    if explicit_features is not None:
+        payload["filter"].pop("topN")
+        payload["filter"].pop("perGroupTopN")
+        payload["filter"]["selectionMode"] = "explicit_fdr_significant"
+        tested_ids = {item["koId"] for item in tested}
+        excluded_ids = sorted(explicit_features - selected_ids)
+        payload["featureSelection"] = {
+            "mode": "explicit", "requestedCount": len(explicit_features), "selectedCount": len(selected_items),
+            "unavailableCount": len(excluded_ids), "featureIds": [item["featureId"] for item in selected_items],
+            "notDisplayed": [
+                {"featureId": feature_id, "reason": "q_value_threshold" if feature_id in tested_ids else "below_prevalence_threshold"}
+                for feature_id in excluded_ids
+            ],
+        }
     if include_audit:
         payload["_auditRows"] = audit_rows
     return payload

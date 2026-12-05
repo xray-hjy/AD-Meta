@@ -5,9 +5,21 @@ import globals from 'globals';
 
 export default [
   {
-    ignores: ['.tmp/**', 'build/**', 'dist/**', 'coverage/**', 'output/**', 'src/api/generated.ts'],
+    ignores: ['.tmp/**', 'build/**', 'dist/**', 'coverage/**', 'output/**', 'src/shared/api/generated.ts'],
   },
   js.configs.recommended,
+  {
+    files: ['src/shared/**/*.{js,jsx}'],
+    ignores: ['**/*.test.{js,jsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          regex: '^(?:\\.\\./)+(?:app|analysis|modules|pages)(?:/|$)',
+          message: 'Shared components receive analysis-specific behavior through their public inputs.',
+        }],
+      }],
+    },
+  },
   {
     files: ['**/*.{js,jsx,mjs}'],
     languageOptions: {

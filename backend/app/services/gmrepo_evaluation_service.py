@@ -5,7 +5,7 @@ import json
 import re
 import sqlite3
 from collections import Counter
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 import pymysql
@@ -16,7 +16,8 @@ from app.services import gmrepo_claims as explanations
 from app.services import gmrepo_ledger_service as ledger
 from app.services import gmrepo_primary_evidence as primary
 from app.services import gmrepo_service as reference
-from app.services.mag_crosswalk_import import NCBI_MAPPED, ncbi_genus_path
+from app.services.gmrepo_mapping_rules import REASONS, SubjectMapping, match_genus, match_mag, representative_mag
+from app.services.mag_crosswalk_import import ncbi_genus_path
 
 
 def protocol(data: reference.ReferenceDataset) -> dict[str, Any]:
@@ -54,25 +55,15 @@ def resources(data: reference.ReferenceDataset) -> dict[str, Any]:
                        "testableCohorts": sum(a["unadjustedStatus"] == "eligible" for a in audits.values())}}
 
 
-def _match(data: reference.ReferenceDataset, name: str, domain: str) -> list[dict]:
-    normalized = primary._name(name)
-    return [g for g in data.genera.values() if g["domain"] == domain and normalized in
-            {primary._name(g["name"]), *(primary._name(n) for n in g["sourceNames"])}]
-
-
-def _mapping(result: dict, data: reference.ReferenceDataset, name: str, domain: str) -> dict:
-    if re.fullmatch(r"GGB\d+", str(name or "")):
-        result.update(status="no_reference_match", genus=None,
-                      reasons=["当前属为 MetaPhlAn GGB 占位标识，尚无可核对的命名菌属，不能据此匹配 GMrepo；不代表该特征不存在外部证据。"])
-        return result
-    matches = _match(data, name, domain)
-    if len(matches) != 1:
-        result.update({"status": "ambiguous" if matches else "no_reference_match", "genus": None,
-                       "reasons": ["属名对应多项参考分类，需人工核查。" if matches else "当前参考快照没有该属的可靠对应；不代表外部研究没有关联。"]})
-    else:
-        result.update({"status": "mapped", "genus": matches[0], "mappingLevel": "genus_background",
-                       "reasons": ["外部结果为属级背景；不构成所选物种或 MAG 的数值复现。"]})
-    return result
+def _apply_mapping(result: dict, data: reference.ReferenceDataset, mapping: SubjectMapping, detail: str = "") -> dict:
+    if mapping.genus_id is not None:
+        return {**result, "status": "mapped", "genus": data.genera[mapping.genus_id], "mappingLevel": "genus_background",
+                "reasons": ["外部结果为属级背景；不构成所选物种或 MAG 的数值复现。"]}
+    status: str = mapping.status
+    reason_code = mapping.reason_code or ""
+    if status == "needs_review":
+        status = {"ambiguous_genus": "ambiguous", "missing_crosswalk": "crosswalk_unavailable"}.get(reason_code, "unresolved")
+    return {**result, "status": status, "genus": None, "reasons": [detail or REASONS[reason_code]]}
 
 
 def _species_record(subject_id: str, revision: str, dataset_slug: str) -> dict | None:
@@ -112,15 +103,15 @@ def resolve_subject(data: reference.ReferenceDataset, subject_type: str, subject
             if bool(run_key) != bool(artifact_key):
                 return {**result, "status": "context_mismatch", "reasons": ["分析运行和产物必须同时提供。"]}
             if run_key:
-                from app.services.full_result_service import FullResultError, query_complete_results
+                from app.services.full_result_service import FullResultError, species_result_dataset
 
                 try:
-                    page = query_complete_results(run_key, artifact_key, feature_id=subject_id, limit=1)
+                    artifact_dataset = species_result_dataset(run_key, artifact_key, revision, subject_id)
                 except (FullResultError, KeyError, ValueError):
                     return {**result, "status": "context_mismatch", "reasons": ["原分析运行或产物当前不可读取。"]}
-                if page["datasetRevision"] != revision or page["featureKind"] not in {"species", "taxonomy"} or not page["items"]:
+                if artifact_dataset is None:
                     return {**result, "status": "context_mismatch", "reasons": ["对象、版本与原分析产物不一致。"]}
-                dataset_slug = page["datasetSlug"]
+                dataset_slug = artifact_dataset
                 result["datasetSlug"] = dataset_slug
             row = _species_record(subject_id, revision, dataset_slug)
             if not row:
@@ -128,7 +119,7 @@ def resolve_subject(data: reference.ReferenceDataset, subject_type: str, subject
             result.update(subjectName=row["species"].replace("_", " "), sourceSha256=row["source_sha256"],
                           sourceGenus=row["genus"], abundanceScale=row["abundance_scale"], normalization=row["normalization"],
                           mappingMethod="固定主物种版本内读取分类；域一致的精确属名及核对旧名对应。内部 taxon_id 不是 NCBI TaxID。")
-            return _mapping(result, data, row["genus"], row["kingdom"])
+            return _apply_mapping(result, data, match_genus(data, row["genus"], row["kingdom"]))
         if subject_type == "mag":
             from app.services import mag_analysis_service as mag
 
@@ -138,31 +129,27 @@ def resolve_subject(data: reference.ReferenceDataset, subject_type: str, subject
                 return {**result, "status": "source_unavailable", "reasons": ["MAG 数据当前不可读取。"]}
             if source.fingerprint != revision:
                 return {**result, "status": "source_version_mismatch", "reasons": ["MAG 数据版本已变化；需返回原工作区刷新后选择，不会混用版本。"]}
-            member = next((r for r in source.lineage if r["memberMag"] == subject_id), None)
-            representative = member["representativeMag"] if member else subject_id
-            if representative not in source.mag_ids:
+            representative = representative_mag(source, subject_id)
+            if representative is None:
                 return {**result, "status": "source_unavailable", "reasons": ["该 MAG 不属于固定版本。"]}
             result["representativeMag"] = representative
-            if not source.crosswalk:
-                return {**result, "status": "crosswalk_unavailable", "reasons": ["当前 MAG 发布版本尚未接入 NCBI 分类对应表。"]}
             crosswalk = next((r for r in source.crosswalk if r["magId"] == representative), None)
-            if not crosswalk:
-                return {**result, "reasons": ["对应表中缺少该代表 MAG 的 NCBI 分类记录。"]}
-            if crosswalk.get("ncbiLineageStatus", "verified") != "verified" or crosswalk["mappingStatus"] not in NCBI_MAPPED:
-                reason = crosswalk.get("ncbiLineageReason") or "缺少可用的 NCBI 分类对应，需继续核查。"
-                return {**result, "reasons": [reason]}
-            domain, genus = ncbi_genus_path(crosswalk.get("ncbiTaxonomy"))
-            if not genus or not domain:
-                return {**result, "reasons": ["归档 NCBI 分类路径缺少可核查的域或属信息。"]}
-            result.update(mappingMethod="固定 MAG 发布的 NCBI 路径与 GMrepo 同域属名或已核对旧名对应。",
-                          sourceGenus=genus, sourceDomain=domain, mappingLevel="genus_background",
-                          ncbiSpeciesTaxid=crosswalk.get("ncbiSpeciesTaxid"))
-            return _mapping(result, data, genus, domain)
+            mapping = match_mag(data, crosswalk, has_crosswalk=bool(source.crosswalk))
+            detail = ""
+            if crosswalk and mapping.reason_code == "unverified_crosswalk":
+                detail = crosswalk.get("ncbiLineageReason") or ""
+            elif crosswalk and mapping.reason_code != "missing_ncbi_rank":
+                domain, genus = ncbi_genus_path(crosswalk.get("ncbiTaxonomy"))
+                result.update(mappingMethod="固定 MAG 发布的 NCBI 路径与 GMrepo 同域属名或已核对旧名对应。",
+                              sourceGenus=genus, sourceDomain=domain, mappingLevel="genus_background",
+                              ncbiSpeciesTaxid=crosswalk.get("ncbiSpeciesTaxid"))
+            return _apply_mapping(result, data, mapping, detail)
         return {**result, "status": "unsupported", "reasons": ["当前仅支持物种、MAG 与参考菌属对象；KO/AMP 等待真实功能归属链。"]}
     except (SQLAlchemyError, pymysql.MySQLError, sqlite3.DatabaseError, OSError, ValueError, TypeError):
         return {**result, "status": "source_unavailable", "reasons": ["主对象数据暂不可读取；外部参考目录仍可使用。"]}
 
 
+@ledger.reuse_source_checks()
 def evidence_summary(data: reference.ReferenceDataset, genus: str, source_revision: str = "",
                      dataset_slug: str = "ad-nc-species") -> dict[str, Any]:
     if genus not in data.genera:
@@ -201,13 +188,30 @@ def evidence_summary(data: reference.ReferenceDataset, genus: str, source_revisi
             "wgsReference": object_background(data.genera[genus]["name"]), "generatedAt": datetime.now(UTC).isoformat()}
 
 
-def markdown_report(record: dict[str, Any], subject: dict | None = None, context: dict | None = None) -> str:
-    lines = [f"# 外部证据评估：{record['genus']['name']}", "", f"生成时间：{record['generatedAt']}",
-             f"参考版本：{record['provenance']['version']} / {record['provenance']['fingerprint']}",
-             f"方法版本：{record['methods']['version']}", f"规则版本：{record['summary']['rulesVersion']}", ""]
+def markdown_report(record: dict[str, Any], subject: dict | None = None, context: dict | None = None, *,
+                    evaluation_id: str = "", snapshot_status: dict | None = None) -> str:
+    generated = datetime.fromisoformat(record["generatedAt"])
+    if generated.tzinfo is None:
+        generated = generated.replace(tzinfo=UTC)
+    beijing = generated.astimezone(timezone(timedelta(hours=8)))
+    lines = [f"# 外部证据评估 · {record['genus']['name']}", ""]
+    if snapshot_status and snapshot_status["status"] == "historical":
+        lines.append("- **评估状态** 历史评估")
+    lines += [f"- **评估生成时间** {beijing:%Y-%m-%d %H:%M:%S}（北京时间）",
+              f"- **GMrepo 参考版本** {record['provenance']['version']} / `{record['provenance']['fingerprint']}`",
+              f"- **方法版本** {record['methods']['version']}", f"- **规则版本** {record['summary']['rulesVersion']}"]
+    if evaluation_id:
+        lines.append(f"- **评估 ID** `{evaluation_id}`")
     if subject:
-        lines += [f"主对象：{subject['subjectType']} / {subject['subjectId']}", f"主版本：{subject['sourceRevision']}",
-                  f"关联层级：{subject['mappingLevel']}", ""]
+        lines += [f"- **主对象** {subject['subjectType']} / {subject['subjectId']}",
+                  f"- **关联层级** {subject['mappingLevel']}"]
+    main_version = subject["sourceRevision"] if subject and subject["subjectType"] in {"species", "mag"} else record["primary"].get("datasetRevision")
+    if main_version:
+        lines.append(f"- **主数据版本** `{main_version}`")
+    if snapshot_status:
+        lines.append(f"- **当前用途状态** {snapshot_status['currentUse']}")
+        lines += [f"  - {reason}" for reason in snapshot_status["reasons"]]
+    lines.append("")
     if context:
         lines += ["## 来源可视化上下文（不改变外部检验分母）", "```json\n" + json.dumps(context, ensure_ascii=False, indent=2) + "\n```", ""]
     lines += [o["text"] for o in record["summary"]["observations"]]

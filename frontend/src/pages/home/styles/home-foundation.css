@@ -234,7 +234,7 @@
   .admeta-home .foundation-pipeline__number { flex-basis: 24px; height: 24px; }
   .admeta-home .foundation-pipeline strong { font-size: 12px; }
   .admeta-home .foundation-pipeline li > div > span { font-size: 10px; }
-  .admeta-home .foundation-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
+  .admeta-home .foundation-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
   .admeta-home .foundation-actions .button-primary { padding-inline: 6px; gap: 5px; font-size: 11px; }
 }
 

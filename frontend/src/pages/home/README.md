@@ -18,7 +18,7 @@ AD-Meta 的 `/` 路由直接渲染 `HomePage.jsx`。本目录是正式首页的�
 | 图片预览弹窗 | `styles/home-dialog.css` | 对应 `GalleryDialog` |
 | 展示区正文、上下文和间距 | `styles/home-showcase.css` | 对应 `HomeShowcase` / `ChapterCopy` |
 | 图集外观与卡片 | `styles/home-gallery.css` | Swiper 负责卡片水平位移；图片尺寸由 `motion/galleryGeometry.js` 计算 |
-| Logo 部件与五种动画 | `components/HomeLogo.jsx`、`motion/logoAnimations.js`、`src/assets/brand/logo-parts/` | 三个真实 SVG 共用画布；每次随机一种，避免连续重复 |
+| Logo 部件与五种动画 | `components/HomeLogo.jsx`、`motion/logoAnimations.js`、`src/shared/brand/assets/logo-parts/` | 三个真实 SVG 共用画布；每次随机一种，避免连续重复 |
 | 开场效果与取消 | `styles/home-intro.css`、`motion/createIntroController.js` | CSS keyframes 使用 `admeta-home-` 前缀，控制器负责开场、重播与清理 |
 | 区块注册、吸附与扩展 | `components/HomeSection.jsx`、`motion/createSectionRegistry.js`、`motion/createSectionSnapController.js` | 按 DOM 顺序注册；`snap` 参数管理吸附距离、等待时间和时长 |
 | 区块的滚动衔接 | `motion/sectionMotionPresets.js`、`motion/createSectionMotionController.js` | 每块声明自己的视觉配方；控制器不依赖固定区块数量或名称 |
@@ -152,6 +152,7 @@ Logo 使用 `HomeLogo` 中的三个真实部件。`logoAnimations.js` 只定义�
 - 物种：`/analysis/abundance?dataset=ad-nc-species&chart=species`
 - KO：`/analysis/abundance?dataset=ad-nc-ko-abundance&chart=species`
 - MAG：`/analysis/mag`，由现有路由转入 MAG 领域
+- 物种-功能联合：从首页入口打开联合分析工作区
 - 自定义入口：进入现有工作区调整图表，不假装直接打开某个设置弹窗
 
 文案遵守根目录 `AGENTS.md` 的项目边界：面向 AD 脑肠轴研究的研发辅助工具。不要把候选特征写成临床诊断、已验证生物标志物或因果结论；不要仅凭计划书将未完成能力写为已上线。

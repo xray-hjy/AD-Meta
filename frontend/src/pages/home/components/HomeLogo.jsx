@@ -1,6 +1,6 @@
-import top from '../../../assets/brand/logo-parts/top.svg';
-import bottom from '../../../assets/brand/logo-parts/bottom.svg';
-import core from '../../../assets/brand/logo-parts/core.svg?raw';
+import top from '../../../shared/brand/assets/logo-parts/top.svg';
+import bottom from '../../../shared/brand/assets/logo-parts/bottom.svg';
+import core from '../../../shared/brand/assets/logo-parts/core.svg?raw';
 import { HOME_COPY } from '../homeContent';
 
 // All parts share one viewBox. The core uses presentation attributes so its

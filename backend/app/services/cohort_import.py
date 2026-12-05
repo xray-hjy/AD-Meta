@@ -142,9 +142,14 @@ def import_cohort(key, manifest_path=DEFAULT_MANIFEST, *, publish=True):
         with connect() as conn:
             conn.execute('UPDATE cohort_import_jobs SET status = ?,release_key = ?,report_json = ?,finished_at = ? WHERE job_key = ?',
                          ('published' if publish else 'validated', release, encode(result), utcnow(), job))
-        return result
     except Exception as exc:
         with connect() as conn:
             conn.execute('UPDATE cohort_import_jobs SET status = ?,report_json = ?,finished_at = ? WHERE job_key = ?',
                          ('failed', encode({'modules': report, 'error': str(exc)}), utcnow(), job))
         raise
+
+    if release and modules.get('abundance', {}).get('status') == 'ready':
+        from app.services.gmrepo_mapping_jobs import refresh_mappings_if_available
+
+        refresh_mappings_if_available(source_kind='mag', source_revision=release)
+    return result

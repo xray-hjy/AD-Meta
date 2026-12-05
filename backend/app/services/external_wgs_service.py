@@ -53,12 +53,15 @@ def _parsed(raw: bytes) -> dict:
     return data
 
 
-def catalog(query: str = "", level: str = "genus") -> dict:
+def catalog(query: str = "", level: str = "genus", *, limit: int = 100, offset: int = 0) -> dict:
     data, fingerprint = load()
-    features = [{k: f[k] for k in ("featureId", "name", "level", "clade", "sourceTaxonPath")} for f in data["features"] if f["level"] == level and query.casefold() in f["name"].casefold()]
+    term = query.strip().casefold()
+    features = [f for f in data["features"] if (level == "all" or f["level"] == level)
+                and (term in f["name"].casefold() or term in f["featureId"].casefold())]
+    items = [{k: f[k] for k in ("featureId", "name", "level", "clade", "sourceTaxonPath")} for f in features[offset:offset + limit]]
     return {k: data[k] for k in ("projectId", "sourceProvider", "platform", "processingVersion", "title", "studyUrl", "sourceUrl", "unit", "clinicalComparison", "scientificReviewStatus", "inferenceStatus", "limits")} | {
         "fingerprint": fingerprint, "sampleCount": len(data["samples"]), "groupCounts": {g: sum(s["group"] == g for s in data["samples"]) for g in ("preclinical_AD", "biomarker_negative_CN")},
-        "featureCounts": {level: sum(f["level"] == level for f in data["features"]) for level in ("genus", "species")}, "total": len(features), "items": features[:100],
+        "featureCounts": {level: sum(f["level"] == level for f in data["features"]) for level in ("genus", "species")}, "total": len(features), "items": items,
         "excludedProfileOnlyCount": len(data["excludedProfileOnlyIds"]), "sourceReceipts": data["sourceReceipts"], "extraction": data["extraction"],
         "access": {"accessRight": "open", "declaredLicense": json.loads(AUTHOR_RECORD.read_bytes())["metadata"]["license"]["id"],
                    "note": "公开下载不等于具体再分发条件已核清；本轮未作外部公开发布或商业再分发。"}}

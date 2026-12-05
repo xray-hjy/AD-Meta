@@ -38,6 +38,7 @@ from app.services.analysis_projection_service import (
     _resolve_artifact,
     _resolve_run,
     _select_scope_samples,
+    abundance_ranks,
     project_abundance,
 )
 from app.services.chart_projection_service import (
@@ -84,7 +85,7 @@ SECTION_TITLE_TEMPLATES = {
     "statistical_filter": "统计筛选明细",
     "detection_filter": "检出与展示筛选",
     "hierarchy_aggregation": "层级合并明细",
-    "sankey_layout": "桑基布局压缩",
+    "sankey_layout": "桑基图汇总节点",
 }
 
 
@@ -207,6 +208,8 @@ def _projection_for_request(
                 scope=request.scope,
                 topN=request.topN,
                 ranking=request.ranking,
+                selection=request.selection,
+                rankedDisplay=request.rankedDisplay,
             ),
         )
     return project_chart(
@@ -218,6 +221,7 @@ def _projection_for_request(
             topN=request.topN,
             parameters=request.parameters,
             selection=request.selection,
+            rankedDisplay=request.rankedDisplay,
         ),
     )
 
@@ -289,6 +293,8 @@ def _ko_contribution_rows(
         sample_mode=scope.mode == "sample",
     )
     ordered = rank_relative_contributions(features, series_values)
+    display = projection_payload.get("rankedDisplay")
+    displayed_ranks = {item["rank"] for item in projection_payload.get("items", [])}
     cumulative = {item["key"]: 0.0 for item in series}
     rows = []
     for rank, (feature, score) in enumerate(ordered.items(), start=1):
@@ -301,6 +307,13 @@ def _ko_contribution_rows(
             "status": "displayed" if rank <= top_n else "excluded",
             "reason": "within_top_n" if rank <= top_n else "outside_top_n",
         }
+        if display:
+            if rank in displayed_ranks:
+                row.update(status="displayed", reason="ranked_current_page")
+            elif rank <= display["selectedCount"]:
+                row.update(status="excluded", reason="ranked_other_page")
+            else:
+                row.update(status="excluded", reason="outside_top_n")
         for index, item in enumerate(series):
             value = float(series_values[item["key"]].get(feature, 0.0))
             cumulative[item["key"]] += value
@@ -367,7 +380,10 @@ def _sankey_layout_rows(payload: dict[str, Any]) -> list[dict[str, Any]]:
             "rank": node.get("rank"),
             "value": float(node.get("value", 0) or 0),
             "mergedCount": merged_count,
-            "reason": "sankey_layout_projection",
+            "reason": (
+                "sankey_layout_projection" if node.get("aggregationKind") == "sankey_layout_compression"
+                else "taxonomy_long_tail_aggregation"
+            ),
         })
     rows.sort(key=lambda item: (-item["value"], item["path"]))
     return rows
@@ -382,7 +398,9 @@ def _statistical_rows(kind, frame, features, request) -> list[dict[str, Any]]:
         request.scope,
         request.topN,
         parameters,
+        selection=request.selection,
         include_audit=True,
+        ranked_display=request.rankedDisplay,
     )
     feature_lookup: dict[str, str] = {}
     for feature in features:
@@ -413,8 +431,36 @@ def _pcoa_filter_rows(frame, features, request) -> list[dict[str, Any]]:
 
 
 def _rows_for_section(kind, section, selected, frame, features, projection, request):
+    ranked_display = projection["projection"].get("rankedDisplay")
+    if ranked_display and kind in {"abundance", "boxplot"}:
+        rows = _ranked_feature_rows(frame, features, request.topN, section, request.scope)
+        projected = projection["items"] if kind == "abundance" else projection["payload"]["items"]
+        visible_ids = {item["featureId"] for item in projected}
+        ids = frame.attrs.get("feature_id_by_name") or {}
+        ranks = abundance_ranks(projection["runKey"], projection["artifactKey"], request.scope) if kind == "abundance" else None
+        for row in rows:
+            feature_id = str(ids.get(row["fullName"], row["fullName"]))
+            rank = ranks.get(feature_id) if ranks is not None else row["rank"]
+            if feature_id in visible_ids:
+                row.update(status="displayed", reason="ranked_current_page")
+            elif rank is None:
+                row.update(status="excluded", reason="unranked_in_scope")
+            elif rank <= ranked_display["selectedCount"]:
+                row.update(status="excluded", reason="ranked_other_page")
+            else:
+                row.update(status="excluded", reason="outside_top_n")
+            row["rank"] = rank
+        return rows
     if kind == "abundance":
-        return _ranked_feature_rows(frame, features, request.topN, "selection", request.scope)
+        rows = _ranked_feature_rows(frame, features, request.topN, "selection", request.scope)
+        if request.selection and request.selection.mode == "explicit":
+            displayed_ids = {item["featureId"] for item in projection["items"]}
+            id_by_name = frame.attrs.get("feature_id_by_name") or {}
+            for row in rows:
+                displayed = id_by_name.get(row["fullName"]) in displayed_ids
+                row["status"] = "displayed" if displayed else "excluded"
+                row["reason"] = "explicit_selection" if displayed else "not_selected"
+        return rows
     if kind == "composition":
         return compute_phylum_composition(frame, features, _series_values(frame, features, request.scope)[0],
             _resolve_projection_parameters(kind, request.parameters)["mergeBelow"])["_aggregationRows"]
@@ -457,7 +503,9 @@ def _rows_for_section(kind, section, selected, frame, features, projection, requ
             payload = projection["payload"]
             rows = load_audit_rows(int(payload["analysisRecord"]["storageId"]))
             return heatmap_audit_rows(rows, {row["col"] for row in payload["stats"]},
-                payload["filter"]["qValueMax"], payload["filter"]["log2FcMinAbs"], payload["display"]["viewMode"])
+                payload["filter"]["qValueMax"], payload["filter"]["log2FcMinAbs"], payload["display"]["viewMode"],
+                (payload.get("featureSelection") or {}).get("mode") == "explicit",
+                ranks=payload.get("featureRanks"), feature_id_by_name=frame.attrs.get("feature_id_by_name"))
         return _statistical_rows(kind, frame, features, request)
     tree = compute_taxonomy_hierarchy(frame, features)
     if section == "sankey_layout":

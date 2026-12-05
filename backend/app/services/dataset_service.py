@@ -14,9 +14,35 @@ CHART_TYPE_ALIASES = {
 }
 CACHE_METRICS = {"requests": 0, "hits": 0, "misses": 0, "errors": 0}
 
+# Use the bound revision's matrix, including zero rows retained for KO.
+REVISION_FEATURE_COUNT_SQL = """
+    CASE datasets.feature_kind
+        WHEN 'taxonomy' THEN (
+            SELECT COUNT(DISTINCT taxon_id) FROM revision_species_abundance
+            WHERE revision_id = dataset_revisions.id
+        )
+        WHEN 'ko' THEN (
+            SELECT COUNT(DISTINCT ko_id) FROM revision_ko_abundance
+            WHERE revision_id = dataset_revisions.id
+        )
+    END
+"""
+
 
 def cache_metrics() -> dict[str, int]:
     return dict(CACHE_METRICS)
+
+
+def count_revision_features(conn, revision_id: int) -> int | None:
+    row = conn.execute(
+        f"""
+        SELECT {REVISION_FEATURE_COUNT_SQL} AS feature_count
+        FROM dataset_revisions JOIN datasets ON datasets.id = dataset_revisions.dataset_id
+        WHERE dataset_revisions.id = ?
+        """,
+        (revision_id,),
+    ).fetchone()
+    return row["feature_count"] if row is not None else None
 
 
 def _loads(value: str, fallback):

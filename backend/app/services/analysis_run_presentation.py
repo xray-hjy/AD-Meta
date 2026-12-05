@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -15,6 +15,7 @@ class RunPresentation(BaseModel):
     name: str | None = Field(default=None, min_length=1)
     selectorVisible: bool = True
     isDefault: bool = False
+    versionStatus: Literal["current", "historical"] | None = None
 
 
 class PresentationCatalog(BaseModel):
@@ -40,6 +41,7 @@ def present_analysis_runs(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "name": presentation.name or run["name"],
             "selectorVisible": presentation.selectorVisible,
             "isDefault": presentation.isDefault,
+            **({"versionStatus": presentation.versionStatus} if presentation.versionStatus else {}),
         })
     # Stable within each group; no inferred recency, tool or sample-count policy.
     return sorted(presented, key=lambda run: (not run["isDefault"], not run["selectorVisible"]))

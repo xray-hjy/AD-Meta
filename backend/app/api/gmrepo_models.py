@@ -2,10 +2,23 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from app.domain.gmrepo import MappingStatus
 from app.services.gmrepo_ledger_models import CapabilityState, EvidenceBlocker, ResearchLedger
 
 ReferenceScope = Literal["all", "complete", "plot_ready", "group_confirmed", "stage_reference", "pending", "no_profile"]
 ReferenceGroup = Literal["", "AD", "NC", "MCI", "at_risk", "cognitively_normal_amyloid_status_unresolved", "unresolved", "other"]
+
+
+class SpeciesMapping(BaseModel):
+    status: Literal[MappingStatus, "pending", "source_unavailable"]
+    genusId: str | None
+    genusName: str | None
+    reason: str
+
+
+class SpeciesMappingResponse(BaseModel):
+    referenceRevision: str
+    items: dict[str, SpeciesMapping]
 
 
 class ReferenceSource(BaseModel):

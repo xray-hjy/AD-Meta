@@ -296,6 +296,8 @@ def test_pcoa_handles_an_empty_positive_eigenspectrum_explicitly() -> None:
     assert payload["eigenDiagnostics"]["interpretationStatus"] == (
         "not_interpretable_no_positive_eigenvalues"
     )
+    assert payload["ordinationDimensions"] == 0
+    assert payload["points"] == payload["ellipses"] == []
     assert payload["permdisp"] is None
     assert payload["permdispStatus"] == "not_applicable_no_positive_pcoa_axes"
 

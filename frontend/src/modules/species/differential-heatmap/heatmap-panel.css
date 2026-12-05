@@ -1,0 +1,30 @@
+.heatmap-panel {
+  min-width: 0;
+  padding: 0 0 var(--space-4);
+}
+
+.heatmap-panel__toolbar {
+  min-height: 42px;
+  margin-bottom: 10px;
+  padding: 4px 10px;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 6px;
+  background: #f8fafc;
+}
+
+.heatmap-panel__toolbar-title { min-width: 0; }
+.heatmap-panel__toolbar-title h3 { margin: 0; color: #24364b; font-size: 12px; font-weight: 750; }
+.heatmap-panel__toolbar-title span { display: block; margin-top: 2px; color: #64748b; font-size: 11px; }
+
+.heatmap-panel > .chart-data-table {
+  margin-top: var(--chart-disclosure-gap, var(--space-3));
+}
+
+.heatmap-panel + .heatmap-panel {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.heatmap-panel--compact {
+  padding-bottom: var(--space-3);
+}

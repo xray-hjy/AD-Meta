@@ -176,6 +176,35 @@ def test_scoped_review_and_evidence_integrity_drive_status_without_granting_repl
     assert ledger.project_record(data, "PRJTEST1", None)["capabilities"]["scientificReview"]["status"] == "pending"
 
 
+@pytest.mark.parametrize("view", ["summary", "resources"])
+def test_reuses_source_checks_only_within_that_request(registered, monkeypatch, view):
+    data, path, payload = v2_registry(registered)
+    path.write_text(json.dumps(payload))
+    verify = ledger._verify_sources
+    calls = []
+
+    def counted(*args):
+        calls.append(1)
+        return verify(*args)
+
+    monkeypatch.setattr(ledger, "_verify_sources", counted)
+    def request():
+        if view == "summary":
+            return evaluation.evidence_summary(data, "NCBI:816")
+        response = TestClient(app).get("/api/references/gmrepo/resources", params={"revision": data.fingerprint})
+        assert response.status_code == 200
+        return response.json()
+
+    first = request()
+    assert first["researchLedger"]["sourceChecks"][0]["availability"] == "verified"
+    assert len(calls) == 1
+
+    (data.root / "identity.json").write_bytes(b"changed")
+    second = request()
+    assert second["researchLedger"]["sourceChecks"][0]["availability"] == "integrity_error"
+    assert len(calls) == 2
+
+
 def test_supersession_recovers_only_its_purpose_and_retains_history(registered):
     data, path, payload = v2_registry(registered)
     payload["reviews"] = [signed_review(data, "hold", "adjusted", "hold")]

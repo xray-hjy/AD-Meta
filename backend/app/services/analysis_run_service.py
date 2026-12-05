@@ -8,6 +8,7 @@ from typing import Any
 from app.core.database import connect, utcnow
 from app.domain.analysis_manifest import AnalysisRunManifest, canonical_manifest_json, load_analysis_manifest
 from app.services.analysis_run_presentation import present_analysis_runs
+from app.services.dataset_service import REVISION_FEATURE_COUNT_SQL
 
 
 class AnalysisManifestConflict(ValueError):
@@ -284,6 +285,7 @@ def sync_analysis_runs_from_manifest(manifest_path: Path) -> list[dict[str, Any]
 
 def _artifact_payload(row, run_sample_count: int) -> dict[str, Any]:
     metadata = _loads(row["metadata_json"], {})
+    validation = _loads(row["validation_json"], {})
     sample_count = int(row["sample_count"] or 0)
     return {
         "key": row["artifact_key"],
@@ -292,6 +294,8 @@ def _artifact_payload(row, run_sample_count: int) -> dict[str, Any]:
         "datasetRevision": row["revision_key"] or metadata.get("revisionKey"),
         "featureKind": row["feature_kind"] or metadata.get("featureKind"),
         "featureLabel": row["feature_label"] or metadata.get("featureLabel"),
+        "featureCount": row["feature_count"],
+        "importedFeatureCount": validation.get("featureCount") if isinstance(validation, dict) else None,
         "abundanceScale": row["abundance_scale"] or metadata.get("abundanceScale") or "unknown",
         "normalization": row["normalization"] or metadata.get("normalization") or "unknown",
         "sampleCount": sample_count,
@@ -338,7 +342,9 @@ def _load_analysis_runs(run_key: str | None = None) -> list[dict[str, Any]]:
             f"""
             SELECT analysis_artifacts.*, datasets.slug AS dataset_slug,
                    datasets.feature_kind, datasets.feature_label,
+                   {REVISION_FEATURE_COUNT_SQL} AS feature_count,
                    dataset_revisions.revision_key,
+                   dataset_revisions.validation_json,
                    dataset_revisions.abundance_scale,
                    dataset_revisions.normalization
             FROM analysis_artifacts

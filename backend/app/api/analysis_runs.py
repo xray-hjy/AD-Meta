@@ -5,6 +5,7 @@ import re
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
 
+from app.api.gmrepo_models import GmrepoErrorResponse
 from app.api.models import (
     AbundanceProjectionResponse,
     AnalysisFeaturePageResponse,
@@ -234,7 +235,8 @@ def scoped_analysis_samples(
 @router.post(
     "/{run_key}/artifacts/{artifact_key}/features/query",
     response_model=AnalysisFeaturePageResponse,
-    response_model_exclude_none=True,
+    response_model_exclude_unset=True,
+    responses={503: {"model": GmrepoErrorResponse}},
 )
 def scoped_analysis_features(
     run_key: str,

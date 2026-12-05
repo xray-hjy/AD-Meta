@@ -18,6 +18,7 @@ GMrepo 是独立外部参考模块，提供样本、队列、菌属和质量记�
 - 页面 `/reference/gmrepo/evidence`：接收固定主物种/MAG 对象和版本；无对象时要求明确选择。`/reference/gmrepo/evidence/:genusId` 可直接查看参考属，旧 `view=genus` 链接兼容跳转。
 - `GET /api/references/gmrepo/resources`：接入协议、研究登记、官方发现清单、来源文件可用性；检索未完成部分明确标为 partial。
 - `GET /api/references/gmrepo/resolve-subject`：`subjectType`、`subjectId`、`sourceRevision` 和可选 `datasetSlug/runKey/artifactKey`；解析固定对象，失败不默认代入菌属。
+- `POST /api/references/gmrepo/species-mappings` 按分析运行、分析产物和源版本核对一批物种 ID，返回所安装参考快照的指纹和逐物种映射状态。
 - `GET /api/references/gmrepo/evidence-summary`：`genus`、参考 `revision` 和可选主物种 `sourceRevision/datasetSlug`；跨队列逐行汇总，不合并统计或重复计票。
 - `GET /api/references/gmrepo/report`：上述版本与对象、来源范围生成 Markdown 报告；主对象必须与报告属可靠对应。
 - `GET /api/references/gmrepo/catalog`：版本、来源、队列及筛选目录。
@@ -98,6 +99,18 @@ python backend/app/cli/install_gmrepo.py --destination "ADMetaData/reference/gmr
 后端自动安装只作用于默认数据目录。配置 `AD_META_GMREPO_DATA_ROOT` 为自定义路径时，启动过程保留该配置；部署者应提供该路径的数据，或显式运行 `npm run setup:gmrepo -- --destination <自定义目录>` 安装当前固定版本。相对路径以仓库根目录解析。
 
 安装后的数据目录、原科研快照和运行缓存仍被 Git 忽略；仓库中只有经核验的运行 ZIP、交付清单和来源说明。这个运行包足以使用现有 GMrepo 功能，不能代替完整原快照来重跑科研处理管道。
+
+### 对象映射索引
+
+物种和代表 MAG 的映射索引以源发布版本、GMrepo 快照指纹和规则版本分开保存。数据发布提交后生成对应索引，API 启动时补齐已发布版本的缺失索引。同一组合可以安全重复执行。参考数据或索引暂不可用时，已发布的主分析仍可使用，入口显示待核查或读取错误。
+
+数据库迁移完成后，可从仓库根目录执行全量补齐，也可明确指定单个已发布版本。切换 GMrepo 数据包后，可重启 API 或运行补齐命令。历史映射仍按原快照保存，打开证据需要对应快照可用。
+
+```powershell
+node scripts/backend-python.mjs -m app.cli.refresh_gmrepo_mappings
+node scripts/backend-python.mjs -m app.cli.refresh_gmrepo_mappings --source-kind species --source-revision '<物种版本键>'
+node scripts/backend-python.mjs -m app.cli.refresh_gmrepo_mappings --source-kind mag --source-revision '<MAG 发布版本键>'
+```
 
 ## 科学口径
 

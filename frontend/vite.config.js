@@ -42,14 +42,14 @@ export default defineConfig(({ mode }) => {
   test: {
     environment: 'jsdom',
     globals: true,
-    setupFiles: './src/setupTests.js',
+    setupFiles: './src/test/setupTests.js',
     include: ['src/**/*.test.{js,jsx}'],
     css: true,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json-summary'],
       include: ['src/**/*.{js,jsx}'],
-      exclude: ['src/**/*.test.{js,jsx}', 'src/api/generated.ts', 'src/index.jsx'],
+      exclude: ['src/**/*.test.{js,jsx}', 'src/shared/api/generated.ts', 'src/index.jsx'],
       thresholds: {
         statements: 70,
         branches: 60,

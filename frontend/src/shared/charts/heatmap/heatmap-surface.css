@@ -1,0 +1,22 @@
+.heatmap-surface {
+  position: relative;
+  min-width: 0;
+}
+
+.heatmap-tooltip {
+  position: absolute;
+  z-index: 3;
+  max-width: min(360px, 90%);
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  background: #fff;
+  color: #1e293b;
+  box-shadow: 0 4px 16px #0002;
+  font-size: 11px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.heatmap-tooltip strong { display: block; }

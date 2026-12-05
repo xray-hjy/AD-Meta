@@ -577,7 +577,6 @@ def import_dataset(
             started=started,
             artifact_bytes=total_artifact_bytes,
         )
-        return dataset_id
     except Exception as exc:
         _log_import_event(
             slug=slug,
@@ -616,6 +615,12 @@ def import_dataset(
         except FileNotFoundError:
             pass
         raise
+
+    if summary.get("featureKind", "taxonomy") in {"species", "taxonomy"}:
+        from app.services.gmrepo_mapping_jobs import refresh_mappings_if_available
+
+        refresh_mappings_if_available(source_kind="species", source_revision=revision_key)
+    return dataset_id
 
 
 def main() -> None:  # pragma: no cover - exercised through the packaged CLI

@@ -11,7 +11,8 @@ from typing import Any
 from app.core import database
 from app.core.config import CACHE_ROOT
 from app.core.database import connect
-from app.domain.analysis_scope import AbundanceProjectionRequest, AnalysisScope
+from app.domain.analysis_scope import AbundanceProjectionRequest, AnalysisScope, FeatureSelection, RankedDisplayPage
+from app.services.dataset_service import count_revision_features
 from app.services.projection_file_cache import read_json as read_cached_json
 from app.services.projection_file_cache import write_json as write_cached_json
 
@@ -60,7 +61,7 @@ def _read_aggregate_cache(path: Path | None) -> list[dict[str, Any]] | None:
 def _write_aggregate_cache(path: Path | None, rows: list[dict[str, Any]]) -> None:
     if path is None:
         return
-    write_cached_json(path, {"schemaVersion": "1.0", "rows": rows})
+    write_cached_json(path, {"schemaVersion": "2.0", "rows": rows})
 
 
 def _resolve_run(conn, run_key: str):
@@ -79,7 +80,7 @@ def _resolve_artifact(conn, run_id: int, artifact_key: str):
         SELECT analysis_artifacts.id, analysis_artifacts.artifact_key,
                analysis_artifacts.artifact_type, analysis_artifacts.dataset_id,
                analysis_artifacts.dataset_revision_id, analysis_artifacts.metadata_json,
-               datasets.slug AS dataset_slug, datasets.feature_count,
+               datasets.slug AS dataset_slug,
                datasets.feature_kind, datasets.feature_label,
                dataset_revisions.revision_key,
                dataset_revisions.abundance_scale,
@@ -353,7 +354,7 @@ def _abundance_aggregates(
                 values = matrix.loc[list(sample_ids)]
                 totals = values.sum(axis=0)
                 squares = (values * values).sum(axis=0)
-                rows.extend({"feature": feature, "full_name": feature, "series_key": series_key,
+                rows.extend({"feature_id": feature, "feature": feature, "full_name": feature, "series_key": series_key,
                              "total": float(totals[feature]), "sum_squares": float(squares[feature])}
                             for feature in matrix.columns)
             return rows
@@ -368,7 +369,8 @@ def _abundance_aggregates(
         if artifact["feature_kind"] == "taxonomy":
             result = conn.execute(
                 f"""
-                SELECT taxon_anno.canonical_name AS feature,
+                SELECT revision_species_abundance.taxon_id AS feature_id,
+                       taxon_anno.canonical_name AS feature,
                        taxon_anno.full_taxonomy AS full_name,
                        ? AS series_key,
                        SUM(revision_species_abundance.abundance) AS total,
@@ -393,7 +395,8 @@ def _abundance_aggregates(
             ko_index_hint = "FORCE INDEX (uk_revision_ko_abundance)" if database.is_mysql() else ""
             result = conn.execute(
                 f"""
-                SELECT revision_ko_abundance.ko_id AS feature,
+                SELECT revision_ko_abundance.ko_id AS feature_id,
+                       revision_ko_abundance.ko_id AS feature,
                        revision_ko_abundance.ko_id AS full_name,
                        ? AS series_key,
                        SUM(revision_ko_abundance.abundance) AS total,
@@ -463,6 +466,9 @@ def _compute_abundance_projection(
     sample_codes: tuple[str, ...],
     top_n: int,
     ranking: str,
+    explicit_ids: tuple[str, ...] = (),
+    ranked_display_json: str = "",
+    rank_only: bool = False,
 ) -> dict[str, Any]:
     scope = AnalysisScope(mode=mode, groups=list(groups), sampleCodes=list(sample_codes))
     with connect() as conn:
@@ -472,9 +478,10 @@ def _compute_abundance_projection(
         selected = _select_scope_samples(available, scope)
         selected_codes = tuple(str(sample["sample_code"]) for sample in selected)
         series_sample_ids = _revision_series_sample_ids(conn, artifact, selected, scope)
+        revision_feature_count = count_revision_features(conn, artifact["dataset_revision_id"])
         cache_path = _aggregate_cache_path(
             {
-                "schemaVersion": "1.0",
+                "schemaVersion": "2.0",
                 "runKey": run_key,
                 "artifactKey": artifact_key,
                 "revision": artifact["revision_key"],
@@ -492,6 +499,29 @@ def _compute_abundance_projection(
                 for row in _abundance_aggregates(conn, artifact, series_sample_ids)
             ]
             _write_aggregate_cache(cache_path, rows)
+        # Sparse scoped aggregates omit objects with zero abundance in that
+        # scope. Validate those against the same complete revision catalog used
+        # by the picker before creating their zero-valued chart entries.
+        existing_ids = {str(row["feature_id"]) for row in rows}
+        scoped_zero_ids = [feature_id for feature_id in explicit_ids if feature_id not in existing_ids]
+        zero_items: dict[str, tuple[str, str]] = {}
+        if scoped_zero_ids:
+            from app.services.chart_projection_service import _revision_matrix
+
+            snapshot = _revision_matrix(artifact)
+            names_by_id = dict(zip(snapshot.feature_ids, snapshot.features, strict=True))
+            missing_ids = [feature_id for feature_id in scoped_zero_ids if feature_id not in names_by_id]
+            if missing_ids:
+                preview = ", ".join(missing_ids[:5])
+                raise AnalysisScopeError(f"Selected feature IDs are unavailable in this artifact: {preview}")
+            if artifact["feature_kind"] == "taxonomy":
+                placeholders = ", ".join("?" for _ in scoped_zero_ids)
+                labels = conn.execute(f"SELECT taxon_id, canonical_name FROM taxon_anno WHERE taxon_id IN ({placeholders})",
+                    tuple(scoped_zero_ids)).fetchall()
+                label_by_id = {str(row["taxon_id"]): str(row["canonical_name"]) for row in labels}
+            else:
+                label_by_id = names_by_id
+            zero_items = {feature_id: (label_by_id[feature_id], names_by_id[feature_id]) for feature_id in scoped_zero_ids}
 
     series = _series_for_scope(selected, scope)
     series_keys = [item["key"] for item in series]
@@ -506,10 +536,12 @@ def _compute_abundance_projection(
 
     features: dict[str, dict[str, Any]] = {}
     for row in rows:
+        feature_id = str(row["feature_id"])
         feature = str(row["feature"])
         item = features.setdefault(
-            feature,
+            feature_id,
             {
+                "featureId": feature_id,
                 "feature": feature,
                 "fullName": str(row["full_name"] or feature),
                 "aggregates": defaultdict(lambda: [0.0, 0.0]),
@@ -519,6 +551,9 @@ def _compute_abundance_projection(
         item["aggregates"][key][0] = float(row["total"] or 0.0)
         item["aggregates"][key][1] = float(row["sum_squares"] or 0.0)
 
+    nonzero_feature_count = len(features)
+    for feature_id, (label, full_name) in zero_items.items():
+        features[feature_id] = {"featureId": feature_id, "feature": label, "fullName": full_name, "aggregates": {}}
     projected_items = []
     for item in features.values():
         values = {}
@@ -535,6 +570,7 @@ def _compute_abundance_projection(
             }
         projected_items.append(
             {
+                "featureId": item["featureId"],
                 "feature": item["feature"],
                 "fullName": item["fullName"],
                 "rankValue": score,
@@ -542,21 +578,36 @@ def _compute_abundance_projection(
             }
         )
 
-    projected_items.sort(key=lambda item: (-item["rankValue"], item["feature"]))
-    source_feature_count = int(artifact["feature_count"] or len(projected_items))
-    returned = projected_items[:top_n]
+    projected_items.sort(key=lambda item: (-item["rankValue"], item["feature"], item["featureId"]))
+    if rank_only:
+        return {item["featureId"]: index for index, item in enumerate(projected_items, start=1)}
+    for index, item in enumerate(projected_items, start=1):
+        item["rank"] = index
+    source_feature_count = max(revision_feature_count or 0, len(projected_items))
+    selected_ids = set(explicit_ids)
+    returned = [item for item in projected_items if item["featureId"] in selected_ids] if explicit_ids else projected_items[:top_n]
+    ranked_display = RankedDisplayPage.model_validate_json(ranked_display_json) if ranked_display_json else None
+    display = ranked_display.bounds(len(projected_items)) if ranked_display else None
+    if display:
+        offset = display["offset"]
+        returned = projected_items[offset:min(offset + display["pageSize"], display["selectedCount"])]
     projection_identity = {
         "runKey": run_key,
         "artifactKey": artifact_key,
         "revision": artifact["revision_key"],
+        "sourceFeatureCount": source_feature_count,
         "scope": scope.model_dump(),
         "topN": top_n,
         "ranking": ranking,
     }
+    if explicit_ids:
+        projection_identity["selection"] = list(explicit_ids)
+    if ranked_display:
+        projection_identity["rankedDisplay"] = ranked_display.model_dump()
     projection_key = hashlib.sha256(
         json.dumps(projection_identity, ensure_ascii=False, sort_keys=True).encode("utf-8")
     ).hexdigest()
-    return {
+    result = {
         "projectionKey": projection_key,
         "runKey": run_key,
         "artifactKey": artifact_key,
@@ -578,7 +629,7 @@ def _compute_abundance_projection(
             "sampleCount": len(selected),
             "groupCounts": dict(sorted(group_counts.items())),
             "sourceFeatureCount": source_feature_count,
-            "nonzeroFeatureCount": len(projected_items),
+            "nonzeroFeatureCount": nonzero_feature_count,
             "returnedFeatureCount": len(returned),
             "truncatedFeatureCount": max(0, source_feature_count - len(returned)),
             "mergedFeatureCount": 0,
@@ -587,12 +638,29 @@ def _compute_abundance_projection(
             "isComplete": len(returned) >= source_feature_count,
         },
     }
+    if explicit_ids:
+        result["projection"]["featureSelection"] = {
+            "mode": "explicit", "requestedCount": len(explicit_ids), "selectedCount": len(returned),
+            "unavailableCount": 0, "featureIds": [item["featureId"] for item in returned],
+        }
+        result["projectionRequest"] = {
+            "scope": scope.model_dump(), "topN": top_n, "ranking": ranking,
+            "selection": FeatureSelection(mode="explicit", limit=len(explicit_ids), featureIds=list(explicit_ids)).model_dump(),
+        }
+    if ranked_display:
+        result["projection"]["rankedDisplay"] = display
+        result["projectionRequest"] = {"scope": scope.model_dump(), "topN": top_n, "ranking": ranking,
+                                       "rankedDisplay": ranked_display.model_dump()}
+    return result
 
 
 def project_abundance(
     run_key: str, artifact_key: str, request: AbundanceProjectionRequest
 ) -> dict[str, Any]:
     scope = request.scope
+    explicit_ids = tuple(request.selection.featureIds) if request.selection and request.selection.mode == "explicit" else ()
+    if len(explicit_ids) > 500:
+        raise AnalysisScopeError("丰度对比一次最多绘制 500 个对象。")
     return _compute_abundance_projection(
         run_key,
         artifact_key,
@@ -601,4 +669,13 @@ def project_abundance(
         tuple(scope.sampleCodes),
         request.topN,
         request.ranking,
+        explicit_ids,
+        request.rankedDisplay.model_dump_json() if request.rankedDisplay and not explicit_ids else "",
+    )
+
+
+def abundance_ranks(run_key: str, artifact_key: str, scope: AnalysisScope) -> dict[str, int]:
+    return _compute_abundance_projection(
+        run_key, artifact_key, scope.mode, tuple(scope.groups), tuple(scope.sampleCodes),
+        20, "mean_abundance", rank_only=True,
     )

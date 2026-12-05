@@ -29,7 +29,7 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "npm run test:e2e:prepare && playwright test",
     "test:e2e:prepare": "node scripts/prepare-e2e.mjs",
-    "openapi:types": "openapi-typescript ../backend/openapi.json -o src/api/generated.ts",
+    "openapi:types": "openapi-typescript ../backend/openapi.json -o src/shared/api/generated.ts",
     "openapi:types:check": "node scripts/check-openapi-types.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "preview:checked": "node scripts/preview.mjs",

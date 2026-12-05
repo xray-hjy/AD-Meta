@@ -1,0 +1,68 @@
+.chart-plain--ordination {
+  container-type: inline-size;
+}
+.result-section__bar:has(.ordination-header-controls) {
+  position: relative;
+  z-index: 4;
+}
+.ordination-header-controls {
+  position: relative;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.ordination-chart-style { min-width: 0; }
+.ordination-chart-style .chart-style-toolbar {
+  position: static;
+  margin: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.ordination-chart-style .chart-style-select > input[type=text] {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 26px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 3px 6px;
+  background: var(--color-bg-panel);
+  color: inherit;
+  font: inherit;
+}
+.ordination-viewport-bar,
+.ordination-viewport-bar__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.ordination-viewport-bar {
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.ordination-viewport-bar__actions { justify-content: flex-end; margin-inline-start: auto; min-width: 0; }
+.ordination-viewport-bar__actions .chart-zoom-toolbar-row { max-width: 100%; padding: 0; }
+.ordination-viewport-bar__actions .chart-zoom-toolbar__scale { min-width: 180px; }
+.ordination-viewport-bar__actions .chart-zoom-slider { min-width: 42px; }
+.ordination-viewport-bar__actions > .analysis-button { min-height: 32px; }
+.ordination-viewport-bar p,
+.ordination-viewport-message { margin: 0; font-size: 11px; line-height: 1.6; color: var(--color-text-muted); }
+
+.chart-plain--ordination:fullscreen { background: var(--color-bg-panel); padding: 20px; overflow: auto; }
+.chart-plain--ordination:fullscreen .chart-viewport { height: calc(100dvh - 150px); }
+.chart-plain--ordination:fullscreen .ordination-header-controls { z-index: 4; margin-bottom: 8px; }
+
+@container (max-width: 390px) {
+  .ordination-viewport-bar__actions { width: 100%; }
+}
+
+@container (max-width: 620px) {
+  .ordination-chart-style .chart-palette-select { position: static; }
+  .ordination-chart-style .chart-palette-select__panel {
+    box-sizing: border-box;
+    width: min(240px, 100cqw);
+  }
+}

@@ -25,6 +25,7 @@ class BoxplotReviewMismatch(ValueError):
 def get_boxplot_review_data(run_key: str, artifact_key: str, request: BoxplotReviewRequest) -> dict[str, Any]:
     projection = project_chart(run_key, artifact_key, "boxplot", ChartProjectionRequest(
         scope=request.scope, topN=request.topN, parameters=request.parameters, selection=request.selection,
+        rankedDisplay=request.rankedDisplay,
     ))
     if projection["projectionKey"] != request.projectionKey:
         raise BoxplotReviewMismatch("图表与导出参数不一致，请等待图表更新后重新导出。")

@@ -1,5 +1,5 @@
 """Additive MAG API contract; does not change existing dataset projections."""
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -105,6 +105,15 @@ class MagFeaturePageResponse(BaseModel):
     query: str
     sortBy: str
     direction: str
+    rankedIds: list[str] | None = None
+
+
+class MagSelectedIds(BaseModel):
+    magIds: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(min_length=1, max_length=10000)
+
+
+class MagHeatmapIds(BaseModel):
+    heatmapIds: str = Field(max_length=200000)
 
 
 class MagSample(BaseModel):
@@ -189,6 +198,8 @@ class MagTaxonomyResponse(BaseModel):
     rank: Literal["domain", "phylum", "class", "order", "family", "genus", "species"]
     topN: int
     items: list[MagTaxonomySummaryItem]
+    chartItemCount: int
+    otherMagCount: int
     totalMagCount: int
     distinctTaxonCount: int
     resolvedMagCount: int

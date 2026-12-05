@@ -1,0 +1,4 @@
+.echart-data-zoom-viewport { container-type: inline-size; min-width: 0; }
+.echart-data-zoom-viewport__layout { position: relative; }
+.echart-data-zoom-viewport__layout[data-navigation-placement="collapsed"] { padding-block-end: 52px; }
+.echart-data-zoom-viewport__range { margin: 4px 12px 0; text-align: right; color: var(--color-text-muted); font-size: 11px; }

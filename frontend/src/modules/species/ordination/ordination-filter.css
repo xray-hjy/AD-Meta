@@ -1,0 +1,66 @@
+.ordination-filter {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  color: var(--color-text-main);
+  font-size: 12px;
+}
+.ordination-filter__fields,
+.ordination-filter__footer,
+.ordination-filter__metrics,
+.ordination-filter__details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.ordination-filter__fields { align-items: flex-end; }
+.ordination-filter__fields > :is(label, .projection-controls__group) {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  color: var(--color-text-muted);
+}
+.ordination-filter__fields .projection-controls__label { color: inherit; font-size: inherit; font-weight: 400; }
+.ordination-filter__fields .projection-segments { flex-wrap: wrap; }
+.ordination-filter__fields .styled-select-trigger { min-width: min(196px, 100%); }
+.ordination-filter__fields .styled-select-trigger,
+.ordination-filter__fields input {
+  max-width: 100%;
+  min-height: 34px;
+}
+.ordination-filter__fields input {
+  width: 110px;
+  padding: 5px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg-panel);
+  color: var(--color-text-main);
+  font: inherit;
+}
+.ordination-filter__footer { border-top: 1px solid var(--color-border-soft); padding-top: 9px; }
+.ordination-filter .analysis-button--primary:disabled { opacity: .55; }
+.ordination-filter__help,
+.ordination-filter__status,
+.ordination-filter__details p { margin: 0; line-height: 1.6; color: var(--color-text-muted); }
+.ordination-filter__status[data-pending] { color: var(--workspace-ink); }
+.ordination-filter__metrics {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ordination-filter__metrics strong { color: var(--color-text-main); }
+.ordination-filter__details { align-items: flex-start; }
+.ordination-filter__details details[open] { flex-basis: 100%; min-width: 0; }
+.ordination-filter__details summary { cursor: pointer; padding-block: 3px; color: var(--workspace-accent); }
+.ordination-filter__table {
+  overflow: auto;
+  max-height: 320px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg-panel);
+}
+.ordination-filter table { border-collapse: collapse; font-size: 12px; width: 100%; }
+.ordination-filter th, .ordination-filter td { padding: 7px 9px; text-align: left; border-bottom: 1px solid var(--color-border-soft); }

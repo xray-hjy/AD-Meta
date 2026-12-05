@@ -1,0 +1,11 @@
+.joint-linked-sample {
+  padding: 3px 7px;
+  border-radius: var(--radius-sm);
+  background: var(--workspace-accent-soft);
+  color: var(--workspace-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.joint-linked-sample-row > :is(th, td) { background: var(--workspace-accent-soft); }
+.joint-linked-sample-row > th { box-shadow: inset 3px 0 var(--workspace-accent); }
+.joint-linked-sample-label { margin-inline-start: 6px; color: var(--workspace-accent); font-size: 11px; }

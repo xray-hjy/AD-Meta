@@ -1,0 +1,64 @@
+.function-exploration {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.function-exploration__controls,
+.function-exploration__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.function-exploration__settings,
+.function-exploration__detail {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.function-exploration__settings { align-items: flex-end; padding: 10px 12px; background: var(--workspace-surface); }
+.function-exploration__detail { scroll-margin-block-start: 72px; }
+.function-exploration__settings > .chart-toolbar-popover { margin-inline-start: auto; }
+.function-exploration__settings label { display: grid; gap: 4px; min-width: 0; color: var(--color-text-muted); }
+.function-exploration__settings label:has(input[type="checkbox"]) { display: flex; align-items: center; min-height: 32px; }
+.function-exploration__settings input:not([type="checkbox"]) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg-panel);
+  color: var(--color-text-main);
+  font: inherit;
+}
+.function-exploration__segments { flex-wrap: wrap; }
+.function-exploration__segments > button {
+  position: relative;
+  z-index: 1;
+  min-height: 30px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  font: inherit;
+}
+.function-exploration__segments > button[aria-pressed="true"] { color: var(--workspace-accent); font-weight: 600; }
+.function-exploration__plot-head {
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: inherit;
+  background: var(--workspace-header-background);
+}
+.function-exploration__plot-head .chart-style-toolbar { margin: 0; }
+.function-exploration__plot-head h4 { margin: 0; overflow-wrap: anywhere; }
+.function-exploration__detail-body { display: grid; gap: var(--space-3); min-width: 0; padding: 12px; }
+.function-exploration__canvas { width: 100%; min-width: 0; overflow: hidden; }
+.function-exploration__status { justify-content: space-between; color: var(--color-text-muted); }

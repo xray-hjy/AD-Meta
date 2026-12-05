@@ -10,6 +10,21 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src/api/generated.ts", "src/api/*.js", "src/utils/*.js"],
-  "exclude": ["src/api/*.test.js"]
+  "include": [
+    "src/shared/api/*.ts",
+    "src/shared/api/*.js",
+    "src/shared/lib/tooltipHtml.js",
+    "src/modules/*/api/*.js",
+    "src/modules/mag/releases/magReleaseApi.js",
+    "src/modules/species/boxplot/boxplotReviewApi.js",
+    "src/analysis/datasets/datasets.js",
+    "src/analysis/cohorts/magCatalog.js",
+    "src/analysis/evidence-links/referenceApi.js",
+    "src/analysis/session/runs/runCatalog.js",
+    "src/analysis/session/scope/scopeApi.js",
+    "src/analysis/session/projections/projectionApi.js",
+    "src/analysis/session/results/projectionAuditApi.js",
+    "src/analysis/session/results/completeResults.js"
+  ],
+  "exclude": ["src/**/*.test.js"]
 }

@@ -1,0 +1,10 @@
+.boxplot-feature-status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+.boxplot-feature-status[data-state=shown] { --status-lamp-color: #1b9b62; }
+.boxplot-feature-status[data-state=pooled] { --status-lamp-color: #d07818; }

@@ -1,8 +1,8 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { vi } from 'vitest';
-import App from './App';
-import { fetchJson } from './api/client';
-import { queryClient } from './api/queryClient';
+import App from './app/App';
+import { fetchJson } from './shared/api/client';
+import { queryClient } from './shared/api/queryClient';
 
 // jsdom cannot parse Swiper 14's native CSS nesting; retain its real JS.
 // Vendor styles and motion geometry are checked in the browser.
@@ -10,39 +10,39 @@ vi.mock('swiper/css', () => ({}));
 vi.mock('swiper/css/effect-coverflow', () => ({}));
 vi.mock('swiper/css/free-mode', () => ({}));
 
-vi.mock('./api/client', async importOriginal => ({
+vi.mock('./shared/api/client', async importOriginal => ({
   ...await importOriginal(), fetchJson: vi.fn(),
 }));
 
-vi.mock('./components/Charts/BarChart', () => ({
+vi.mock('./analysis/abundance/BarChart', () => ({
   default: () => <div data-testid="bar-chart" />,
 }));
 
-vi.mock('./components/Charts/PhylumChart', () => ({
+vi.mock('./modules/species/abundance/phylum/PhylumChart', () => ({
   default: ({ featureKind, featureLabel }) => (
     <div data-testid="phylum-chart" data-feature-kind={featureKind} data-feature-label={featureLabel} />
   ),
 }));
 
-vi.mock('./components/Charts/KoContributionChart', () => ({
+vi.mock('./modules/function/ko/contribution/KoContributionChart', () => ({
   default: ({ data }) => (
     <div data-testid="ko-contribution-chart" data-item-count={data?.items?.length || 0} />
   ),
 }));
 
-vi.mock('./components/Charts/BoxPlot', () => ({ default: () => <div data-testid="boxplot-chart" /> }));
+vi.mock('./modules/species/boxplot/BoxPlot', () => ({ default: () => <div data-testid="boxplot-chart" /> }));
 
-vi.mock('./components/Charts/Heatmap', () => ({ default: () => <div data-testid="heatmap-chart" /> }));
+vi.mock('./modules/species/differential-heatmap/Heatmap', () => ({ default: () => <div data-testid="heatmap-chart" /> }));
 
-vi.mock('./components/Charts/DetectionHeatmap', () => ({ default: () => <div data-testid="detection-chart" /> }));
+vi.mock('./modules/function/ko/detection/DetectionHeatmap', () => ({ default: () => <div data-testid="detection-chart" /> }));
 
-vi.mock('./components/Charts/KoLdaBarChart', () => ({ default: () => <div data-testid="lda-chart" /> }));
+vi.mock('./modules/function/ko/differential/KoLdaBarChart', () => ({ default: () => <div data-testid="lda-chart" /> }));
 
-vi.mock('./components/Charts/TaxonomyChart', () => ({ default: () => <div data-testid="taxonomy-chart" /> }));
+vi.mock('./modules/species/taxonomy/TaxonomyChart', () => ({ default: () => <div data-testid="taxonomy-chart" /> }));
 
-vi.mock('./components/Charts/PCAPlot', () => ({ default: () => <div data-testid="pca-chart" /> }));
+vi.mock('./modules/species/ordination/PCAPlot', () => ({ default: () => <div data-testid="pca-chart" /> }));
 
-vi.mock('./components/Charts/PCoAPlot', () => ({ default: () => <div data-testid="pcoa-chart" /> }));
+vi.mock('./modules/species/ordination/PCoAPlot', () => ({ default: () => <div data-testid="pcoa-chart" /> }));
 
 let datasets;
 let summaries;
@@ -70,6 +70,8 @@ beforeEach(() => {
   analysisRuns = [{
     key: 'ad-nc-baseline',
     name: 'AD/NC 群落分析基线',
+    isDefault: true,
+    versionStatus: 'current',
     sampleCount: 4,
     artifacts: [{
       key: 'ko-abundance',
@@ -137,6 +139,84 @@ afterEach(() => {
   queryClient.clear();
 });
 
+test.each([
+  ['taxonomy', '物种'],
+  ['ko', 'KO'],
+])('keeps the optimized abundance layout mounted during %s loading', async (featureKind, featureLabel) => {
+  const dataset = datasets[0];
+  dataset.featureKind = featureKind;
+  summaries[dataset.slug].featureKind = featureKind;
+  summaries[dataset.slug].featureLabel = featureLabel;
+  const baselineFetch = fetchJson.getMockImplementation();
+  let releaseCatalog;
+  let releaseChart;
+  const catalog = new Promise(resolve => { releaseCatalog = resolve; });
+  const chart = new Promise(resolve => { releaseChart = resolve; });
+  fetchJson.mockImplementation(async (url, options) => {
+    if (url === '/api/analysis-runs') await catalog;
+    if (url.endsWith('/projections/abundance')) await chart;
+    return baselineFetch(url, options);
+  });
+
+  render(<App />);
+  const title = await screen.findByRole('heading', { name: `Top N ${featureLabel}丰度对比`, level: 2 }, { timeout: 10000 });
+  const frame = title.closest('.chart-frame');
+  const scope = screen.getByRole('group', { name: '分析范围' });
+  const allSamples = within(scope).getByRole('button', { name: '全部样本' });
+  const count = within(frame).getByRole('button', { name: `Top N ${featureLabel}` });
+  const context = within(frame).getByRole('button', { name: '范围与口径' });
+  const version = screen.getByRole('combobox', { name: '选择分析版本' });
+  expect(version).toHaveTextContent('正在读取版本…');
+  expect(allSamples).toBeDisabled();
+  expect(count).toBeDisabled();
+  expect(within(frame).getByText('等待展示结果')).toBeVisible();
+  expect(frame.querySelector('.dataset-semantics-notice')).toBeNull();
+
+  await act(async () => releaseCatalog());
+  await waitFor(() => expect(allSamples).toBeEnabled());
+  expect(count).toBeEnabled();
+  expect(within(frame).getByText('等待展示结果')).toBeVisible();
+  expect(within(frame).queryByTestId('bar-chart')).not.toBeInTheDocument();
+
+  await act(async () => releaseChart());
+  expect(await within(frame).findByTestId('bar-chart')).toBeVisible();
+  expect(within(frame).getByRole('button', { name: '范围与口径' })).toBe(context);
+  expect(within(frame).getByText('基于 4 个样本')).toBeVisible();
+}, 15000);
+
+test('switches chart types without showing the previous projection in the new layout', async () => {
+  datasets[0].featureKind = 'taxonomy';
+  summaries[datasets[0].slug].featureKind = 'taxonomy';
+  summaries[datasets[0].slug].featureLabel = '物种';
+  const baselineFetch = fetchJson.getMockImplementation();
+  let releaseComposition;
+  const composition = new Promise(resolve => { releaseComposition = resolve; });
+  fetchJson.mockImplementation(async (url, options) => {
+    if (url.endsWith('/projections/abundance')) {
+      return {
+        ...await baselineFetch(url, options),
+        runKey: analysisRuns[0].key,
+        artifactKey: analysisRuns[0].artifacts[0].key,
+        payload: { items: [] },
+      };
+    }
+    if (url.endsWith('/projections/composition')) {
+      await composition;
+      return { payload: { items: [] }, projection: { sampleCount: 2, projectionUnit: 'categories' } };
+    }
+    return baselineFetch(url, options);
+  });
+
+  render(<App />);
+  await screen.findByTestId('bar-chart');
+  fireEvent.click(screen.getByRole('button', { name: /^门级组成/ }));
+  const chart = await screen.findByRole('region', { name: /门级组成.*图表区域/ });
+  expect(within(chart).getByText('等待展示结果')).toBeVisible();
+  expect(within(chart).queryByTestId('phylum-chart')).toBeNull();
+  await act(async () => releaseComposition());
+  expect(await within(chart).findByTestId('phylum-chart')).toBeVisible();
+});
+
 test('bootstrap failure is not an empty dataset and retry restores both catalogs', async () => {
   const normal = fetchJson.getMockImplementation();
   let unavailable = true;
@@ -201,6 +281,9 @@ test('shows the four supported chart tabs for KO datasets', async () => {
   expect(screen.getByText('高丰度 KO')).toBeTruthy();
   expect(screen.getByText('KO 检出率探索')).toBeTruthy();
   expect(screen.getByText('KO 差异特征')).toBeTruthy();
+  const navigation = within(screen.getByRole('navigation', { name: '图表导航' }));
+  expect(navigation.getByRole('link', { name: 'GMrepo 参考菌属' })).toHaveAttribute('href', '/reference/gmrepo?section=genera');
+  expect(screen.queryByText(/群落功能当前支持/)).not.toBeInTheDocument();
   expect(screen.queryByText('差异热图')).toBeNull();
   expect(screen.queryByText('丰度箱线图')).toBeNull();
   expect(screen.queryByText('分类层级图')).toBeNull();
@@ -280,6 +363,7 @@ test('loads the selected revision facts without showing another dataset name', a
 test('stores the selected scientific scope in the URL and requests a group projection', async () => {
   render(<App />);
   const ncButton = await screen.findByRole('button', { name: 'NC 组' });
+  await waitFor(() => expect(ncButton).toBeEnabled());
 
   fireEvent.click(ncButton);
 
@@ -301,17 +385,31 @@ test('stores the selected scientific scope in the URL and requests a group proje
   });
 });
 
-test('describes the selected analysis run and current artifact sample coverage', async () => {
+test('shows the cohort, selected analysis version, and artifact sample coverage', async () => {
   render(<App />);
 
   await waitFor(() => {
-    expect(screen.getByRole('combobox', { name: '选择分析运行' })).toHaveTextContent('AD/NC 群落分析基线');
+    expect(screen.getByRole('combobox', { name: '选择分析版本' })).toHaveTextContent('AD/NC 群落分析基线（当前）');
     expect(screen.getByText('运行 4 样本 · 当前结果覆盖 4')).toBeTruthy();
   });
 
-  expect(screen.getByText('分析运行')).toBeTruthy();
-  expect(screen.getByLabelText('选择分析运行')).toBeTruthy();
+  expect(screen.getByText('分析版本')).toBeTruthy();
+  expect(screen.getByText('AD/NC 队列')).toBeTruthy();
   expect(screen.queryByText('预计算数据')).toBeNull();
+});
+
+test('keeps an explicitly linked historical analysis version and its artifact', async () => {
+  const previous = analysisRuns[0];
+  analysisRuns.push({ ...previous, key: 'ad-nc-historical', isDefault: false, versionStatus: 'historical',
+    artifacts: [{ ...previous.artifacts[0], key: 'historical-ko' }] });
+  window.history.pushState({}, '', '/analysis/abundance?run=ad-nc-historical&dataset=ad-nc-ko-abundance');
+  render(<App />);
+
+  await waitFor(() => {
+    expect(screen.getByRole('combobox', { name: '选择分析版本' })).toHaveTextContent('AD/NC 群落分析基线（历史）');
+    expect(fetchJson).toHaveBeenCalledWith('/api/analysis-runs/ad-nc-historical/artifacts/historical-ko/projections/abundance', expect.anything());
+  });
+  expect(new URLSearchParams(window.location.search).get('run')).toBe('ad-nc-historical');
 });
 
 test('reports a missing analysis run without misreporting insufficient samples', async () => {
@@ -409,19 +507,21 @@ test('switches MAG inside the analysis workspace and synchronizes its navigation
   render(<App />);
 
   // Wait for bootstrap selection and its URL normalization before navigating.
-  await screen.findByTestId('bar-chart');
+  await screen.findByTestId('bar-chart', {}, { timeout: 10000 });
   await waitFor(() => {
     expect(screen.getByRole('button', { name: /群落功能/ })).toBeTruthy();
+    expect(new URLSearchParams(window.location.search).get('run')).toBe('ad-nc-baseline');
+    expect(new URLSearchParams(window.location.search).get('dataset')).toBe('ad-nc-ko-abundance');
   });
 
-  expect(screen.getByRole('button', { name: /物种-功能联合/ }).disabled).toBe(true);
+  expect(screen.getByRole('button', { name: /物种-功能联合/ })).toBeEnabled();
   const magButton = screen.getByRole('button', { name: /MAG 解析/ });
   expect(screen.queryByRole('link', { name: /MAG 解析/ })).toBeNull();
 
   fireEvent.click(magButton);
 
   // The MAG route loads a large lazy module on its first navigation.
-  expect(await screen.findByLabelText('MAG 模块数据就绪度', {}, { timeout: 5000 })).toBeTruthy();
+  expect(await screen.findByLabelText('MAG 模块数据就绪度', {}, { timeout: 10000 })).toBeTruthy();
   expect(document.querySelector('.app-subtitle')?.textContent).toBe('MAG 解析');
   expect(screen.getByRole('navigation', { name: '图表导航' })).toBeTruthy();
   expect(window.location.pathname).toBe('/analysis/abundance');
@@ -533,7 +633,8 @@ test('restores dataset and chart selection from a shareable deep link', async ()
   });
 
   render(<App />);
+  await screen.findByRole('navigation', { name: '图表导航' }, { timeout: 10_000 });
   await waitFor(() => expect(screen.getByTestId('lda-chart')).toBeTruthy(), { timeout: 3000 });
   expect(new URLSearchParams(window.location.search).get('dataset')).toBe('ad-nc-ko-abundance');
   expect(new URLSearchParams(window.location.search).get('chart')).toBe('differential_ko');
-});
+}, 15_000);

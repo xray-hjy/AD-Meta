@@ -55,9 +55,13 @@ def _name(value: str) -> str:
 def _taxonomy(revision_id: int, source_sha: str) -> tuple[dict, ...]:
     with connect() as conn:
         rows = conn.execute(
-            """SELECT DISTINCT t.taxon_id, t.kingdom, t.genus, t.species, t.full_taxonomy
-               FROM revision_species_abundance a JOIN taxon_anno t ON t.taxon_id = a.taxon_id
-               WHERE a.revision_id = ? ORDER BY t.taxon_id""", (revision_id,),
+            """SELECT t.taxon_id, t.kingdom, t.genus, t.species, t.full_taxonomy
+               FROM taxon_anno t
+               WHERE EXISTS (
+                   SELECT 1 FROM revision_species_abundance a
+                   WHERE a.revision_id = ? AND a.taxon_id = t.taxon_id
+               )
+               ORDER BY t.taxon_id""", (revision_id,),
         ).fetchall()
     return tuple(dict(r) for r in rows)
 

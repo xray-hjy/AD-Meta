@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 from scipy.spatial.distance import pdist
 
-from app.compute.charts.ordination import compute_pca, compute_pcoa, prepare_pca_input, prepare_pcoa_input
+from app.compute.charts.ordination import _permanova, compute_pca, compute_pcoa, prepare_pca_input, prepare_pcoa_input
 from app.domain.projection_policy import PROJECTION_POLICIES
 
 
@@ -60,3 +60,37 @@ def test_custom_thresholds_fail_closed(value):
         prepare_pcoa_input(frame(), ["dominant", "boundary"], "custom", value, 0.1)
     with pytest.raises(ValueError):
         PROJECTION_POLICIES["pca"].resolve_parameters({"minimumRelativeAbundance": value})
+
+
+@pytest.mark.parametrize("compute", [compute_pca, compute_pcoa])
+def test_rank_one_uses_only_the_first_axis(compute):
+    result = compute(frame(), ["dominant", "boundary"], filter_preset="unfiltered")
+    assert result["ordinationDimensions"] == 1
+    assert len(result["points"]) == 3
+    assert {point["y"] for point in result["points"]} == {0.0}
+    assert result["axisViews"] == result["ellipses"] == []
+
+
+@pytest.mark.parametrize("compute", [compute_pca, compute_pcoa])
+def test_filter_that_removes_a_third_sample_keeps_exclusion_in_audit(compute):
+    df = pd.DataFrame({"Sample": ["a", "b", "c"], "Group": ["AD", "AD", "NC"],
+        "f1": [0.6, 0.8, 0], "f2": [0.4, 0.2, 0], "f3": [0, 0, 1.0]})
+    result = compute(df, ["f1", "f2", "f3"], filter_preset="custom", minimum_prevalence=0.5)
+    assert result["ordinationDimensions"] == 0
+    assert result["points"] == []
+    assert result["sampleFiltering"]["selectedSampleCount"] == 2
+    assert result["sampleFiltering"]["excludedZeroAfterFilterSamples"] == ["c"]
+
+
+def test_permanova_counts_extreme_permutation_with_zero_within_group_variation(monkeypatch):
+    groups = np.array(["AD", "NC", "AD", "NC"])
+    distance = np.abs(np.subtract.outer([0.0, 0.0, 1.0, 1.0], [0.0, 0.0, 1.0, 1.0]))
+
+    class FixedPermutation:
+        def permutation(self, labels):
+            return np.sort(labels)
+
+    monkeypatch.setattr(np.random, "default_rng", lambda seed: FixedPermutation())
+    result = _permanova(distance, groups, n_perm=1)
+    assert result["fStat"] == 0
+    assert result["pValue"] == 1

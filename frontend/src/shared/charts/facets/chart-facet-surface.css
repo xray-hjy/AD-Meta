@@ -1,0 +1,59 @@
+.chart-facet-surface { position: relative; }
+.chart-facet-layer { position: absolute; inset: 0; pointer-events: none; }
+.chart-facet-card { position: absolute; box-sizing: border-box; border: 5px solid transparent; }
+.chart-facet-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.chart-facet-card[data-hovered]::before {
+  border-color: color-mix(in srgb, var(--workspace-accent) 60%, transparent);
+  box-shadow: inset 0 0 0 2px var(--workspace-accent-soft);
+}
+@media (prefers-reduced-motion: reduce) {
+  .chart-facet-card::before { transition: none; }
+}
+
+.chart-facet-expand {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: grid;
+  place-items: center;
+  width: 33px;
+  height: 33px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--workspace-accent) 32%, transparent);
+  border-radius: 8px;
+  background: linear-gradient(145deg, var(--color-bg-panel, white), var(--workspace-accent-soft));
+  color: var(--workspace-accent);
+  box-shadow: 0 3px 10px #17233b12;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 170ms ease, transform 170ms ease, border-color 170ms ease;
+  pointer-events: none;
+  cursor: zoom-in;
+}
+.chart-facet-card[data-hovered] .chart-facet-expand,
+.chart-facet-expand:focus-visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+.chart-facet-expand:is(:hover, :focus-visible) { border-color: var(--workspace-accent); }
+.chart-facet-expand svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+@media (hover: none) {
+  .chart-facet-expand { opacity: 1; transform: none; pointer-events: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chart-facet-expand { transition: none; }
+}

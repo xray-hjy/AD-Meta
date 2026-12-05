@@ -201,6 +201,23 @@ def _resolve_context(conn, run_key: str, artifact_key: str):
     return run, artifact, definition
 
 
+def species_result_dataset(run_key: str, artifact_key: str, revision: str, feature_id: str) -> str | None:
+    """Find a species in the fixed artifact's stored rows without paging its results."""
+    if str(int(feature_id)) != feature_id:
+        return None
+    with connect() as conn:
+        run, artifact, definition = _resolve_context(conn, run_key, artifact_key)
+        if definition["kind"] != "species" or artifact["revision_key"] != revision:
+            return None
+        row = conn.execute(
+            f"""SELECT 1 FROM {definition['from']}
+                WHERE {definition['revision_column']} = ? AND {definition['feature_id']} = ?
+                LIMIT 1""",
+            (run["id"], artifact["id"], artifact["dataset_revision_id"], feature_id),
+        ).fetchone()
+        return artifact["dataset_slug"] if row is not None else None
+
+
 def query_complete_results(
     run_key: str,
     artifact_key: str,

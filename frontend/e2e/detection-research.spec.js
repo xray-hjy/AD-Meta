@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { downloadImage } from './chartExports';
 
 test('real KO detection Top 50/200, manual pool, shared views and exports preserve denominators', async ({page}) => {
   test.skip(!process.env.AD_META_E2E_DITING_ROOT,'Requires isolated real KO source');test.setTimeout(120000);
@@ -20,10 +21,11 @@ test('real KO detection Top 50/200, manual pool, shared views and exports preser
   await panel.getByLabel('批量检出 KO 编号').fill('K00368,K15864,K99999');await panel.getByRole('button',{name:'加入对象池',exact:true}).click();
   await expect(panel).toContainText('对象池 2');await expect(panel).toContainText('未知编号 K99999');
   await panel.getByRole('button',{name:'双组哑铃比较',exact:true}).click();await panel.screenshot({path:test.info().outputPath('opt009-dumbbell.png')});
-  const csvEvent=page.waitForEvent('download');await panel.getByRole('button',{name:'下载对象池 CSV',exact:true}).click();
+  await panel.getByRole('button',{name:'下载检出数据',exact:true}).click();
+  const csvEvent=page.waitForEvent('download');await page.getByRole('dialog',{name:'下载检出数据',exact:true}).getByRole('button',{name:'下载对象池 CSV',exact:true}).click();
   const csv=await readFile(await(await csvEvent).path(),'utf8');expect(csv.trim().split('\r\n')).toHaveLength(3);expect(csv).toContain('"K00368","58","122"');expect(csv).toContain('"41","63"');
   await panel.getByRole('button',{name:'检出率差值',exact:true}).click();await expect(panel.getByRole('img',{name:'KO 检出率比较图'})).toBeVisible();
-  const svgEvent=page.waitForEvent('download');await panel.getByRole('button',{name:'导出当前视图 SVG',exact:true}).click();expect(await readFile(await(await svgEvent).path(),'utf8')).toContain('<svg');
+  const svg=await downloadImage(page,'导出检出率图形','SVG',panel);expect(await readFile(await svg.path(),'utf8')).toContain('<svg');
   await panel.getByRole('button',{name:'全量双组散点',exact:true}).click();await expect(panel).toContainText('总览匹配 9537');
   await panel.getByLabel('搜索检出 KO').fill('K00368');await expect(panel).toContainText('总览匹配 1');
   await panel.getByRole('button',{name:'启用矩形框选加入对象池'}).click();
@@ -35,6 +37,9 @@ test('real KO detection Top 50/200, manual pool, shared views and exports preser
   await expect(panel).toContainText('AD 58/122（47.54%），NC 41/63（65.08%）');
   await page.setViewportSize({width:390,height:844});await expect.poll(()=>panel.locator('canvas').first().evaluate(c=>c.clientWidth)).toBeLessThan(350);await page.screenshot({path:test.info().outputPath('opt009-mobile.png')});
   await panel.getByRole('button',{name:'查看 K00368 样本原值与统计证据',exact:true}).click();
-  await expect(page.getByRole('region',{name:'功能对象样本证据'})).toContainText('AD：n=122，检出 58/122');
+  await expect(page).toHaveURL(/chart=differential_ko/);
+  const evidence = page.getByRole('region', { name: '功能对象样本证据' });
+  await expect(evidence.getByRole('row', { name: /AD 122 58\/122/ })).toBeVisible({ timeout: 60_000 });
+  await expect(evidence).toBeInViewport();
   expect(errors).toEqual([]);
 });

@@ -29,5 +29,6 @@ def test_tree_and_sankey_other_members_retain_exact_values_without_mutating_sour
     roots = [node for node in sankey['nodes'] if node['depth'] == 0]
     assert sum(node['value'] for node in roots) == pytest.approx(3)
     assert check(sankey['nodes']) > 0
-    assert any(node.get('aggregationKind') == 'sankey_layout_compression' for node in sankey['nodes'])
+    assert any(node.get('aggregationKind') == 'taxonomy_long_tail' for node in sankey['nodes'])
+    assert not any(node.get('aggregationKind') == 'sankey_layout_compression' for node in sankey['nodes'])
     assert all(node.get('fullPath') for node in sankey['nodes'])

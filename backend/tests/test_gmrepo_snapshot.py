@@ -60,13 +60,20 @@ def test_json_number_normalization_survives_browser_reserialization():
 
 
 def test_updated_registry_marks_history_without_rewriting_results(frozen):
-    data, path, payload, _, package = frozen
+    data, path, payload, record, package = frozen
     assert snapshots.current_status(package, data)["status"] == "current"
     payload["purpose"] = "new documented scope"
     path.write_text(json.dumps(payload))
     status = snapshots.current_status(package, data)
     assert status["status"] == "historical" and status["currentUse"] == "requires_reevaluation"
     assert snapshots.load(package["evaluationId"]) == package
+    report = TestClient(app).get("/api/references/gmrepo/report", params={
+        "genus": "NCBI:816", "evaluationId": package["evaluationId"],
+    })
+    assert report.status_code == 200
+    assert "历史评估" in report.text and "北京时间" in report.text and package["evaluationId"] in report.text
+    display_time = evaluation.markdown_report({**record, "generatedAt": "2026-11-30T00:15:32+00:00"})
+    assert "2026-11-30 08:15:32（北京时间）" in display_time
 
 
 def test_fixed_api_report_and_package_reject_missing_or_mismatched_objects(frozen):
@@ -82,6 +89,32 @@ def test_fixed_api_report_and_package_reject_missing_or_mismatched_objects(froze
     assert client.get("/api/references/gmrepo/report", params={"genus": "NCBI:570", "evaluationId": key}).status_code == 422
     assert client.get("/api/references/gmrepo/report", params={"genus": "NCBI:816", "evaluationId": "0" * 64}).status_code == 422
     assert package["payload"]["evaluation"]["claims"][1]["kind"] == "direction_conflict"
+
+
+def test_fresh_evaluation_resolves_subject_once_and_fixed_package_rechecks_it(frozen, monkeypatch):
+    data, _, _, _, _ = frozen
+    subject = {"subjectType": "species", "subjectId": "1", "sourceRevision": "fixed", "datasetSlug": "ad-nc-species",
+               "runKey": "run", "artifactKey": "species", "status": "mapped", "genus": data.genera["NCBI:816"]}
+    calls = []
+
+    def resolve(*_args):
+        calls.append(1)
+        return subject if len(calls) == 1 else {**subject, "status": "source_unavailable", "genus": None}
+
+    monkeypatch.setattr(evaluation, "resolve_subject", resolve)
+    client = TestClient(app)
+    response = client.get("/api/references/gmrepo/evidence-summary", params={
+        "genus": "NCBI:816", "revision": data.fingerprint, "subjectType": "species", "subjectId": "1",
+        "sourceRevision": "fixed", "runKey": "run", "artifactKey": "species",
+    })
+    assert response.status_code == 200
+    assert response.json()["snapshotStatus"]["status"] == "current"
+    assert len(calls) == 1
+
+    fixed = client.get("/api/references/gmrepo/evaluation-package", params={"evaluationId": response.json()["evaluationId"]})
+    assert fixed.status_code == 200
+    assert fixed.json()["currentStatus"]["currentUse"] == "blocked"
+    assert len(calls) == 2
 
 
 def test_identity_revocation_blocks_current_use_but_preserves_historical_q(frozen):

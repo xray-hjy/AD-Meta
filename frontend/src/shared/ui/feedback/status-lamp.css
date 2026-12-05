@@ -1,0 +1,10 @@
+.status-lamp::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-inline: 2px;
+  border-radius: 50%;
+  background: var(--status-lamp-color, #8190a2);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--status-lamp-color, #8190a2) 18%, transparent);
+}

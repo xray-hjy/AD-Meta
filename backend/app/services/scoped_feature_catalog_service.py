@@ -288,6 +288,7 @@ def search_scoped_feature_catalog(
             for priority in (
                 _search_priority(entry.display_name, query),
                 _search_priority(entry.full_name, query),
+                _search_priority(entry.feature_id, query),
             )
             if priority is not None
         ]

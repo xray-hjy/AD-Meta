@@ -1,0 +1,67 @@
+.detection-research {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  font-size: 12px;
+}
+.detection-research > .result-section + .result-section { margin-block-start: 0; }
+.detection-controls,
+.detection-plot__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.detection-controls--settings,
+.detection-plot {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-panel);
+}
+.detection-controls--settings {
+  align-items: flex-end;
+  padding: 10px 12px;
+  background: var(--workspace-surface);
+}
+.detection-controls > label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--color-text-muted);
+}
+.detection-controls input,
+.detection-controls textarea {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg-panel);
+  color: var(--color-text-main);
+  font: inherit;
+}
+.detection-controls input[type=number] { width: 68px; }
+.detection-pool { max-height: 180px; overflow: auto; display: flex; gap: 5px; flex-wrap: wrap; margin-top: 8px; }
+.detection-plot__header { padding: 4px 12px; background: var(--workspace-header-background); border-radius: inherit; }
+.detection-plot__controls { justify-content: space-between; padding: 6px 12px; border-block-start: 1px solid var(--color-border-soft); color: var(--color-text-muted); }
+.detection-plot__controls nav > label { display: inline-flex; flex-wrap: wrap; align-items: center; }
+.detection-plot__controls [role=status] { color: var(--workspace-ink); }
+.detection-plot__canvas { width: 100%; min-width: 0; overflow: hidden; }
+.detection-segments { flex-wrap: wrap; }
+.detection-segments > button {
+  position: relative;
+  z-index: 1;
+  min-height: 30px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  font: inherit;
+}
+.detection-segments > button[aria-pressed="true"] { color: var(--workspace-accent); font-weight: 600; }

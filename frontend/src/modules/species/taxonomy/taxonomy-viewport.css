@@ -1,0 +1,255 @@
+.chart-plain--taxonomy {
+  min-height: 620px;
+}
+
+.chart-plain--taxonomy {
+  display: grid;
+  place-items: center;
+  min-height: calc(100vh - 180px);
+}
+
+.chart-plain--radialtree {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+  min-height: calc(100vh - 180px);
+}
+
+.chart-plain--taxonomy.chart-plain--sankey {
+  display: block;
+  place-items: initial;
+  overflow: visible;
+}
+
+.chart-plain--taxonomy.chart-plain--treemap {
+  display: block;
+  place-items: initial;
+  min-height: calc(100vh - 180px);
+}
+
+.taxonomy-chart-surface {
+  width: min(100%, 1320px);
+}
+
+.taxonomy-sankey-scroll {
+  width: 100%;
+  min-height: calc(100vh - 180px);
+  padding: 8px 12px 18px;
+  box-sizing: border-box;
+  overflow-x: auto;
+  overflow-y: visible;
+}
+
+.taxonomy-chart-surface--sankey {
+  max-width: none;
+}
+
+.taxonomy-treemap-panel {
+  width: 100%;
+  height: clamp(780px, calc(100vh - 156px), 1040px);
+  padding: 8px 12px 14px;
+}
+
+.taxonomy-chart-surface--treemap {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+
+.taxonomy-sunburst-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+  gap: 36px;
+  align-items: center;
+  width: 100%;
+}
+
+.taxonomy-sunburst-visual {
+  min-width: 0;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  overflow: visible;
+}
+
+.taxonomy-phylum-panel {
+  align-self: center;
+  min-width: 0;
+  padding: 12px 0;
+}
+
+.taxonomy-phylum-panel__header {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: 10px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+}
+
+.taxonomy-phylum-list {
+  display: grid;
+  gap: 9px;
+}
+
+.taxonomy-phylum-row {
+  display: grid;
+  grid-template-columns: 10px minmax(84px, 1fr) minmax(72px, 108px) 46px;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+}
+
+.taxonomy-phylum-row--depth-1 {
+  grid-template-columns: 10px minmax(70px, 1fr) minmax(72px, 108px) 46px;
+  padding-left: 18px;
+}
+
+.taxonomy-phylum-row--depth-1 .taxonomy-phylum-row__swatch {
+  width: 8px;
+  height: 8px;
+}
+
+.taxonomy-phylum-row--depth-1 .taxonomy-phylum-row__name {
+  color: var(--color-text-muted);
+}
+
+.taxonomy-phylum-row__swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.taxonomy-phylum-row__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.taxonomy-phylum-row__bar {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #eef2f7;
+}
+
+.taxonomy-phylum-row__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.taxonomy-phylum-row__value {
+  color: var(--color-text-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.taxonomy-phylum-note {
+  margin-top: 12px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+}
+
+.chart-plain--radialtree .taxonomy-chart-surface {
+  flex: 0 0 auto;
+}
+
+/* Shared responsive viewport for taxonomy hierarchy projections. */
+.taxonomy-viewport {
+  width: 100%;
+  height: var(--taxonomy-viewport-height, 760px);
+  min-width: 0;
+  min-height: 620px;
+  overflow: hidden;
+  container-name: taxonomy-viewport;
+  container-type: inline-size;
+}
+
+.taxonomy-viewport > .chart-plain--taxonomy {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.chart-frame__body:has(.taxonomy-viewport) {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.taxonomy-viewport--sunburst .taxonomy-sunburst-layout {
+  height: 100%;
+}
+
+.taxonomy-viewport--sunburst {
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.taxonomy-viewport--sunburst .taxonomy-sunburst-visual {
+  min-height: 0;
+  align-items: center;
+}
+
+.taxonomy-viewport--sunburst .taxonomy-sunburst-visual .taxonomy-chart-surface {
+  flex: 0 0 auto;
+}
+
+.taxonomy-viewport--sunburst .taxonomy-phylum-panel {
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.taxonomy-viewport--treemap .taxonomy-treemap-panel {
+  height: 100%;
+  min-height: 0;
+  margin-inline: auto;
+  padding: 6px 8px 10px;
+}
+
+.taxonomy-viewport--sankey .chart-plain--sankey {
+  height: 100%;
+  overflow: hidden;
+}
+
+.taxonomy-viewport--sankey .taxonomy-sankey-scroll {
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.taxonomy-viewport--radialtree .chart-plain--radialtree {
+  height: 100%;
+  min-height: 0;
+  align-items: safe center;
+  justify-content: safe center;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+@container taxonomy-viewport (max-width: 1100px) {
+  .taxonomy-sunburst-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .taxonomy-phylum-panel {
+    width: min(100%, 640px);
+  }
+
+  .taxonomy-viewport--sunburst {
+    height: auto;
+    min-height: var(--taxonomy-viewport-height, 760px);
+    overflow: visible;
+  }
+
+  .taxonomy-viewport--sunburst .taxonomy-sunburst-layout {
+    height: auto;
+  }
+}

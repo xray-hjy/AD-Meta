@@ -1,0 +1,21 @@
+.joint-cohorts,
+.joint-cohorts__chart-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.joint-cohorts__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.joint-cohorts__sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 248px), 1fr));
+  gap: 10px;
+}
+.joint-cohorts__source {
+  min-width: 0;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 8px;
+  background: var(--color-bg-panel);
+  padding: 12px;
+}
+.joint-cohorts__source h4 { font-size: 13px; margin: 0 0 7px; }
+.joint-cohorts__source dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 10px; margin: 0; font-size: 12px; }
+.joint-cohorts__source dt, .joint-cohorts__footer p { color: var(--color-text-muted); }
+.joint-cohorts__source dd { margin: 0; overflow-wrap: anywhere; }
+.joint-cohorts__footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.joint-cohorts__footer p { font-size: 12px; margin: 0; }

@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.api.gmrepo_models import SpeciesMappingResponse
 
 
 class ProvenanceResponse(BaseModel):
@@ -138,6 +140,8 @@ class AnalysisArtifactResponse(BaseModel):
     datasetRevision: str | None = None
     featureKind: str | None = None
     featureLabel: str | None = None
+    featureCount: int | None = None
+    importedFeatureCount: int | None = None
     abundanceScale: str = "unknown"
     normalization: str = "unknown"
     sampleCount: int
@@ -153,6 +157,7 @@ class AnalysisRunResponse(BaseModel):
     name: str
     selectorVisible: bool = True
     isDefault: bool = False
+    versionStatus: Literal["current", "historical"] | None = None
     description: str = ""
     status: str
     manifestVersion: str
@@ -213,6 +218,7 @@ class AnalysisFeaturePageResponse(BaseModel):
     offset: int
     query: str = ""
     sourceFeatureCount: int
+    gmrepoMappings: SpeciesMappingResponse | None = None
 
 
 class AbundanceProjectionResponse(BaseModel):

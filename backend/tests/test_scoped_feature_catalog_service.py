@@ -82,6 +82,7 @@ def test_catalog_search_orders_exact_prefix_token_prefix_then_contains() -> None
         "Beta_alpha",
         "Zalpha",
     ]
+    assert [entry.full_name for entry in search_scoped_feature_catalog(catalog, query="feature-2")] == ["Beta_alpha"]
 
 
 def test_catalog_rejects_misaligned_feature_metadata() -> None:

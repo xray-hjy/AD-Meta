@@ -1,3 +1,4 @@
+import { downloadImage, openImageExport } from './chartExports';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { HOME_MOTION } from '../src/pages/home/motion/motionConfig.js';
@@ -5,10 +6,99 @@ import { HOME_MOTION } from '../src/pages/home/motion/motionConfig.js';
 const SPECIES_DATASET = 'ad-nc-species';
 const KO_DATASET = 'ad-nc-ko-abundance';
 
+test('species abundance export stays accessible when the viewport narrows', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/analysis/abundance?dataset=${SPECIES_DATASET}&chart=species`);
+  const panel = await openImageExport(page, '导出图像');
+  await page.setViewportSize({ width: 390, height: 740 });
+  await expect(panel.getByRole('button', { name: /^PNG / })).toBeInViewport();
+  await panel.getByRole('button', { name: /^PNG / }).click();
+  await panel.getByRole('combobox', { name: '导出尺寸' }).click();
+  await page.getByRole('option', { name: '自定义尺寸', exact: true }).click();
+  await panel.getByRole('spinbutton', { name: '宽度（px）' }).fill('860');
+  await panel.getByRole('spinbutton', { name: '高度（px）' }).fill('550');
+  const event = page.waitForEvent('download');
+  await panel.getByRole('button', { name: '下载 PNG 图像', exact: true }).click();
+  expect((await event).suggestedFilename()).toMatch(/\.png$/);
+});
+
 // Accessibility checks inspect settled content, rather than a translucent frame
 // in the scroll/intro animation. Motion-specific cases opt back in below.
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
+});
+
+test('species abundance applies an object outside Top N and restores ranked display', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/analysis/abundance?dataset=${SPECIES_DATASET}&chart=species&topN=1`);
+  const rankedTitle = page.getByRole('heading', { name: 'Top N 物种丰度对比', level: 2 });
+  await expect(rankedTitle).toBeVisible();
+  const workspace = page.getByRole('complementary', { name: '研究对象工作区' });
+  const rankedChart = workspace.getByText(/对象池 \d+ 个 · 当前图表 1 个/);
+  await expect(rankedChart).toBeVisible();
+
+  await page.getByRole('button', { name: '查找物种', exact: true }).click();
+  const lookup = page.getByRole('dialog', { name: '查找物种', exact: true });
+  await lookup.getByRole('combobox', { name: '展示状态', exact: true }).click();
+  await page.getByRole('option', { name: '未展示', exact: true }).click();
+  const row = lookup.getByRole('listitem').first();
+  await expect(row.getByText('未展示', { exact: true })).toBeVisible();
+  const name = await row.locator('strong').innerText();
+  await row.getByRole('button', { name: `快捷加入对象池 ${name}` }).click();
+  await lookup.getByRole('button', { name: '关闭物种查询' }).click();
+  await expect(rankedChart).toBeVisible();
+
+  const selectedProjection = page.waitForResponse(response => response.ok()
+    && response.url().endsWith('/projections/abundance')
+    && response.request().postDataJSON().selection?.mode === 'explicit');
+  await page.getByRole('button', { name: '应用选择', exact: true }).click();
+  const projection = await (await selectedProjection).json();
+  expect(projection.items).toHaveLength(2);
+  expect(projection.items.some(item => item.feature === name || item.feature.endsWith(`s__${name}`))).toBe(true);
+  await expect(page.getByRole('heading', { name: '自选物种丰度对比', level: 2 })).toBeVisible();
+  await expect(workspace.getByText(/对象池 \d+ 个 · 当前图表 2 个/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Top N 物种', exact: true }).click();
+  const topN = page.getByRole('dialog', { name: '物种显示数量' });
+  await topN.getByRole('textbox', { name: '自定义 Top N 物种' }).fill('1');
+  await topN.getByRole('button', { name: '应用', exact: true }).click();
+  await expect(rankedTitle).toBeVisible();
+  await expect(rankedChart).toBeVisible();
+  await expect(workspace.getByRole('listitem').filter({ hasText: name })).toBeVisible();
+});
+
+test('ranked browsing synchronizes toolbar and research panel and preserves global ranks', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto(`/analysis/abundance?dataset=${SPECIES_DATASET}&chart=species&topN=1`);
+  const toolbar = page.getByRole('button', { name: 'Top N 物种', exact: true });
+  const sidebar = page.getByRole('button', { name: '对象面板 Top N 物种', exact: true });
+  await expect(sidebar).toHaveText(/Top 1/);
+  await toolbar.click();
+  const settings = page.getByRole('dialog', { name: '物种显示数量' });
+  await settings.getByRole('button', { name: '全部匹配' }).click();
+  await settings.getByRole('button', { name: '应用', exact: true }).click();
+  await expect(sidebar).toHaveText(/全部匹配/);
+  await expect(page.getByText(/全部匹配 · 当前显示第 1–\d+ 项/)).toBeVisible();
+
+  await page.getByRole('button', { name: '查找物种', exact: true }).click();
+  const lookup = page.getByRole('dialog', { name: '查找物种', exact: true });
+  const ranked = lookup.getByRole('listitem').filter({ has: page.getByText('Top 2', { exact: true }) });
+  await expect(ranked).toBeVisible();
+  const name = await ranked.locator('strong').innerText();
+  const search = page.waitForResponse(response => response.ok() && response.url().endsWith('/features/query')
+    && response.request().postDataJSON()?.query === name);
+  await lookup.getByRole('searchbox', { name: '搜索物种' }).fill(name);
+  const results = await (await search).json();
+  expect(results.items[0]).toMatchObject({ shortName: name, rank: 2 });
+  await expect(ranked).toBeVisible();
+  await lookup.getByRole('button', { name: '关闭物种查询' }).click();
+
+  await sidebar.click();
+  await settings.getByRole('button', { name: 'Top N', exact: true }).click();
+  await settings.getByRole('textbox', { name: '自定义 Top N 物种' }).fill('1');
+  await settings.getByRole('button', { name: '应用', exact: true }).click();
+  await expect(toolbar).toHaveText(/Top 1/);
+  await expect(page.getByRole('heading', { name: 'Top N 物种丰度对比', level: 2 })).toBeVisible();
 });
 
 async function expectNoBlockingAccessibilityViolations(page) {
@@ -146,8 +236,7 @@ test('heatmap reports the current result and supports interaction when candidate
   await expect(page.getByLabel('当前缩放比例')).toHaveText('120%');
   await page.getByRole('button', { name: '关闭' }).click();
 
-  const downloadPromise = page.waitForEvent('download');
-  await page.getByRole('button', { name: '导出AD 组丰度热图', exact: true }).click();
+  const downloadPromise = downloadImage(page, '导出AD 组丰度热图', 'PNG', page);
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^heatmap_AD-abundance_.*\.png$/);
 });

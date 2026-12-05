@@ -30,6 +30,8 @@ function home() {
 test('renders the accepted copy and routes each real analysis entry to its dataset', () => {
   home();
   expect(screen.getByRole('link', { name: HOME_COPY.header.reference })).toHaveAttribute('href', '/reference/gmrepo');
+  expect(screen.getByRole('link', { name: '物种-功能联合' }))
+    .toHaveAttribute('href', '/analysis/abundance?domain=joint');
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(HOME_COPY.hero.title.join(''));
   for (const chapter of HOME_CHAPTERS) {
     expect(screen.getByRole('link', { name: chapter.action })).toHaveAttribute('href', chapter.route);

@@ -3,6 +3,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from copy import deepcopy
 from pathlib import Path
 
 from app.core.config import BACKEND_ROOT
@@ -13,6 +17,17 @@ REGISTRY_PATH = BACKEND_ROOT / "metadata/gmrepo_research_registry.json"
 DISCOVERY_PATH = BACKEND_ROOT / "metadata/gmrepo_discovery_registry.json"
 PROTOCOL_PATH = BACKEND_ROOT / "metadata/gmrepo_evidence_protocol.json"
 LEGACY_REVIEW_PATH = BACKEND_ROOT / "metadata/gmrepo_inference_review.json"
+_SOURCE_CHECKS: ContextVar[dict[tuple, list[dict]] | None] = ContextVar("gmrepo_source_checks", default=None)
+
+
+@contextmanager
+def reuse_source_checks() -> Iterator[None]:
+    """Reuse verification inside one summary, with fresh checks on the next request."""
+    token = _SOURCE_CHECKS.set({})
+    try:
+        yield
+    finally:
+        _SOURCE_CHECKS.reset(token)
 
 
 def run_set_digest(samples: list[dict]) -> str:
@@ -92,6 +107,17 @@ def comparison_digest(data: reference.ReferenceDataset, project: str) -> str:
 
 
 def source_checks(data: reference.ReferenceDataset, record: ResearchRegistry) -> list[dict]:
+    scoped = _SOURCE_CHECKS.get()
+    if scoped is None:
+        return _verify_sources(data, record)
+
+    key = (data.fingerprint, data.root, tuple(source.model_dump_json() for source in record.sources))
+    if key not in scoped:
+        scoped[key] = _verify_sources(data, record)
+    return deepcopy(scoped[key])
+
+
+def _verify_sources(data: reference.ReferenceDataset, record: ResearchRegistry) -> list[dict]:
     checks = []
     for source in record.sources:
         base = data.root if source.origin == "sealed_package" else BACKEND_ROOT.parent

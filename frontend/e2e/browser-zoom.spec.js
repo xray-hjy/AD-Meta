@@ -1,3 +1,4 @@
+import { downloadImage } from './chartExports';
 import { chromium, expect, test as base } from '@playwright/test';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -48,6 +49,8 @@ async function geometry(page) {
     return { ready: true, viewport: innerWidth, dpr: devicePixelRatio, available, domWidth: element.clientWidth,
       chartWidth: chart.getWidth(), chartHeight: chart.getHeight(), domHeight: element.clientHeight,
       canvasWidth: element.querySelector('canvas')?.width, canvasHeight: element.querySelector('canvas')?.height,
+      radialPlotWidth: series.layout === 'radial' ? chart.getWidth() - series.left - series.right : undefined,
+      radialPlotHeight: series.layout === 'radial' ? chart.getHeight() - series.top - series.bottom : undefined,
       values: series.data.map(node => node.value), links: series.links?.map(link => link.value) };
   });
 }
@@ -111,8 +114,7 @@ test('native page zoom relayouts the complete Sankey across 100%, 80%, 125% and 
   }
   await page.getByRole('button', { name: '隐藏标签', exact: true }).click();
   await page.getByRole('button', { name: '显示标签', exact: true }).click();
-  const downloadEvent = page.waitForEvent('download');
-  await page.getByRole('button', { name: '导出完整桑基图 PNG', exact: true }).click();
+  const downloadEvent = downloadImage(page, '导出完整桑基图', 'PNG');
   const png = await readFile(await (await downloadEvent).path());
   expect(png.subarray(1, 4).toString()).toBe('PNG');
   expect(png.readUInt32BE(16) * png.readUInt32BE(20)).toBeLessThanOrEqual(32_000_000);
@@ -132,6 +134,11 @@ for (const mode of ['sunburst', 'treemap', 'radialtree']) {
       const state = await geometry(page);
       expect(state.values).toEqual(original.values);
       if (mode === 'treemap') await expect.poll(() => page.locator('.taxonomy-treemap-panel').evaluate(el => el.clientWidth / el.parentElement.clientWidth)).toBeGreaterThan(.98);
+      else if (mode === 'radialtree') {
+        // The canvas reserves extra horizontal space for leaf labels.
+        expect(state.radialPlotWidth).toBeGreaterThan(0);
+        expect(state.radialPlotWidth).toBeCloseTo(state.radialPlotHeight, 0);
+      }
       else expect(Math.abs(state.chartWidth - state.chartHeight)).toBeLessThan(2);
     }
     await page.getByRole('button', { name: '隐藏标签', exact: true }).click();
@@ -164,10 +171,10 @@ for (const mode of ['pca', 'pcoa']) {
       await expect.poll(async () => (await measure()).ratio).toBeCloseTo(1, 3);
       expect((await measure()).points).toEqual(original.points);
     }
-    await page.getByRole('button', { name: '全图 / 重置视野' }).click();
-    await page.locator('.ordination-tools summary').click();
+    await page.getByRole('button', { name: '适应视口' }).click();
+    await page.getByRole('button', { name: '导出与复现', exact: true }).click();
     const downloadEvent = page.waitForEvent('download');
-    await page.getByRole('button', { name: '导出完整分析图', exact: true }).click();
+    await page.getByRole('button', { name: '下载 SVG 图像', exact: true }).click();
     expect(await readFile(await (await downloadEvent).path(), 'utf8')).toContain('<svg');
     expect(errors).toEqual([]);
   });

@@ -114,6 +114,11 @@ def test_http_contracts_and_csv_use_the_same_pinned_values(data):
         assert response.json()['annotationRevision'] == 'tiny-annotation'
         response = client.get('/api/mag/functions/carriers', params={'featureId': 'K00929'})
         assert response.status_code == 200 and response.json()['total'] == 1
+        response = client.get('/api/mag/functions/annotation-coverage', params={'revision': 'tiny-release'})
+        assert response.status_code == 200
+        assert response.json()['annotationRevision'] == 'tiny-annotation'
+        assert response.json()['carrierCounts'] == {'K00929': 1, 'K01580': 1}
+        assert client.get('/api/mag/functions/carriers', params={'featureId': 'K28813'}).json()['total'] == 0
         response = client.get('/api/mag/functions/genes', params={'magId': 'M1', 'featureId': 'K00929', 'namespace': 'kofam_ko'})
         assert response.status_code == 200 and response.json()['total'] == 2
         response = client.get('/api/mag/functions/download/matrix', params={'featureIds': 'K00929,K01580', 'magIds': 'M1,M2'})
