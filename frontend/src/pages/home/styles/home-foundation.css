@@ -115,7 +115,7 @@
 .admeta-home .foundation-pipeline li > div > span { display: block; color: var(--muted); margin-top: 4px; font-size: 11px; line-height: 1.6; }
 .admeta-home .foundation-pipeline__arrow { position: absolute; right: 5px; top: calc(50% - 9px); color: #7e91ac; }
 .admeta-home .foundation-branch-hint { margin: 0 0 14px; font-size: 13px; color: var(--muted); line-height: 1.8; }
-.admeta-home .foundation-branches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 16px; overflow-anchor: none; }
+.admeta-home .foundation-branches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 16px; overflow-anchor: none; }
 
 .admeta-home .foundation-branch {
   order: 0;
@@ -205,6 +205,12 @@
   .admeta-home .foundation-branch { padding: 18px; }
   .admeta-home .foundation-branch__title { font-size: 16px; }
   .admeta-home .final-cta { flex-direction: column; align-items: flex-start; }
+}
+
+@media (760px < width <= 1100px) {
+  .admeta-home .foundation-branches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admeta-home .foundation-branch:nth-child(n+5) { order: 2; margin-top: 16px; }
+  .admeta-home .foundation-detail:nth-child(n+6) { order: 3; }
 }
 
 @media (max-width: 760px) {

@@ -101,7 +101,7 @@ test('native scrolling selects chapters, preserves the short boundary gap, and r
   expect(timelines[1].start - (timelines[0].start + timelines[0].hold + 3 * timelines[0].step)).toBe(HOME_MOTION.chapterGap);
   window.scrollTo({ top: timelines[2].start + timelines[2].hold });
   vi.advanceTimersByTime(20);
-  expect(controller.state().key).toBe('mag');
+  expect(controller.state().key).toBe('joint');
   controller.goto('species');
   expect(controller.state().swiper).toBe(firstSwiper);
   expect(page.querySelectorAll('.stage-carousel:not(.is-parked)')).toHaveLength(1);

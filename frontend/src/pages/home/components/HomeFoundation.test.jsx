@@ -34,7 +34,9 @@ test('supports branch keyboard navigation and restores focus when closing eviden
   trigger('species').focus();
   fireEvent.keyDown(trigger('species'), { key: 'ArrowRight' });
   expect(trigger('function')).toHaveFocus();
-  fireEvent.keyDown(trigger('function'), { key: 'End' });
+  fireEvent.keyDown(trigger('function'), { key: 'ArrowRight' });
+  expect(trigger('joint')).toHaveFocus();
+  fireEvent.keyDown(trigger('joint'), { key: 'ArrowRight' });
   expect(trigger('mag')).toHaveFocus();
   fireEvent.click(trigger('mag'));
   const link = within(screen.getByRole('region', { name: copy.detailLabel(branch('mag').label) })).getByRole('link');

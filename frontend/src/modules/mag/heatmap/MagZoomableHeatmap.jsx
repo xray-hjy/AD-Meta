@@ -18,6 +18,9 @@ import './mag-heatmap.css';
 
 const number = value => value == null || !Number.isFinite(value) ? '缺失' : Number(value).toLocaleString('en-US', { maximumSignificantDigits: 4 });
 const shortMag = id => id.replace(/__(CRR\d+)_cleanbin_/, ' · ');
+const ROW_LABEL_MAX_WIDTH = 248;
+const ROW_LABEL_GAP = 8;
+const LEFT_PADDING = 4;
 
 export function heatmapRenderModel(data, preferences) {
   const style = { ...HEATMAP_STYLE_DEFAULTS, ...preferences };
@@ -36,7 +39,7 @@ export function heatmapRenderModel(data, preferences) {
     annotations: option.yAxis[1]?.data || [], annotationCells: option.series[1]?.data || [] };
 }
 
-const HeatmapSurface = memo(function HeatmapSurface({ model, transposed, image, camera, plot, dimensions, visible, panMode, onSelect }) {
+const HeatmapSurface = memo(function HeatmapSurface({ model, transposed, rowAxis, image, camera, plot, dimensions, visible, panMode, onSelect }) {
   const uid = useId().replace(/:/g, '');
   const [hover, setHover] = useState(null);
   const surfaceRef = useRef(null), matrixRef = useRef(null), movingRef = useRef(false);
@@ -68,7 +71,7 @@ const HeatmapSurface = memo(function HeatmapSurface({ model, transposed, image, 
     yEdges: cellHeight >= 2 ? Array.from({ length: Math.max(0, yEnd - yStart - 1) }, (_, index) => camera.y + (yStart + index + 1) * cellHeight) : [],
     snap: true,
   }) : '';
-  const fontSize = { small: 9, standard: 11, large: 13 }[style.font] || 11;
+  const { fontSize, labels: rowLabels, measure, annotationWidth } = rowAxis;
   const columnMetrics = useMemo(() => chartTextMetrics(fontSize - 1), [fontSize]);
   const rowStep = heatmapLabelStep(cellHeight, fontSize + 4);
   const columnStep = heatmapLabelStep(cellWidth, 68);
@@ -93,11 +96,7 @@ const HeatmapSurface = memo(function HeatmapSurface({ model, transposed, image, 
   const matrixLeft = Math.max(plot.left, camera.x);
   const matrixTop = Math.max(plot.top, camera.y);
   const headerOffset = matrixTop - plot.top;
-  const annotationWidth = transposed && model.annotations.length ? model.annotations.length * 14 + 8 : 0;
-  const rowLabelX = matrixLeft - annotationWidth - (trees.left.length ? TREE_SPACE : 0) - 8;
-  // At least the original label allowance; centered, narrow matrices leave
-  // extra space that can reveal more of the taxonomy and MAG identifier.
-  const maxLabelChars = Math.max(8, Math.floor((rowLabelX - 4) / (fontSize * .6)));
+  const rowLabelX = matrixLeft - annotationWidth - (trees.left.length ? TREE_SPACE : 0) - ROW_LABEL_GAP;
   const axisBottom = Math.min(plot.top + plot.height, camera.y + yCount * CELL_H * camera.k);
   const columnLabelBottom = Math.min(axisBottom + 90, dimensions.height - 8);
   const view = useMemo(() => ({ data, transposed, image, camera: { x: camera.x, y: camera.y, k: camera.k }, plot, dimensions,
@@ -166,9 +165,9 @@ const HeatmapSurface = memo(function HeatmapSurface({ model, transposed, image, 
           width={CELL_W * camera.k} height={CELL_H * camera.k} fill="none" stroke="var(--color-text-main)" />}
       </g>
       {style.labels && <><g className="mag-heatmap-row-labels" clipPath={`url(#${uid}-rows)`}>{rows.map(y => {
-        const full = transposed ? data.samples[y].sampleId : magLabel(y);
+        const full = rowLabels[y];
         return <text key={y} x={rowLabelX} y={camera.y + (y + .5) * CELL_H * camera.k} dominantBaseline="middle" textAnchor="end" fill="currentColor" fontSize={fontSize}>
-          <title>{full}</title>{full.length > maxLabelChars ? `${full.slice(0, maxLabelChars - 1)}…` : full}</text>;
+          <title>{full}</title>{shortenChartLabel(full, rowLabelX - LEFT_PADDING, measure)}</text>;
       })}</g><g className="mag-heatmap-column-labels">{columns.map(x => {
         const px = camera.x + (x + .5) * CELL_W * camera.k, py = axisBottom + 15;
         if (px < plot.left || px > plot.left + plot.width) return null;
@@ -204,11 +203,23 @@ export default function MagZoomableHeatmap({ data, heatmapStyle, exportConfig, o
   const preview = previews[transposed ? 1 : 0];
   const world = useMemo(() => ({ width: (transposed ? data.magIds.length : data.samples.length) * CELL_W,
     height: (transposed ? data.samples.length : data.magIds.length) * CELL_H }), [data.samples.length, data.magIds.length, transposed]);
-  const insets = useMemo(() => {
+  const rowAxis = useMemo(() => {
     const trees = heatmapTrees(data, { ...model.style, transposed });
-    return { left: (model.style.labels ? 260 : 65) + (transposed && model.annotations.length ? model.annotations.length * 14 + 8 : 0) + (trees.left.length ? TREE_SPACE : 0),
-      top: (transposed ? 61 : 61 + model.annotations.length * 14) + (trees.top.length ? TREE_SPACE : 0) };
-  }, [data, model.style, model.annotations.length, transposed]);
+    const fontSize = { small: 9, standard: 11, large: 13 }[font] || 11;
+    const { measure } = chartTextMetrics(fontSize);
+    const rowLabels = transposed ? data.samples.map(sample => sample.sampleId) : data.magIds.map(id => {
+      const taxonomy = model.features.get(id)?.taxonomyName;
+      return taxonomy ? `${taxonomy} · ${shortMag(id)}` : shortMag(id);
+    });
+    const labelWidth = labels ? Math.min(ROW_LABEL_MAX_WIDTH, Math.max(0, ...rowLabels.map(measure))) : 0;
+    const annotationWidth = transposed && model.annotations.length ? model.annotations.length * 14 + 8 : 0;
+    const headingWidth = !transposed && model.annotations.length
+      ? Math.max(...model.annotations.map(chartTextMetrics(9).measure)) + ROW_LABEL_GAP : 0;
+    return { fontSize, labels: rowLabels, measure, annotationWidth, insets: {
+      left: Math.ceil(LEFT_PADDING + Math.max(headingWidth, labelWidth + ROW_LABEL_GAP + annotationWidth + (trees.left.length ? TREE_SPACE : 0))),
+      top: (transposed ? 61 : 61 + model.annotations.length * 14) + (trees.top.length ? TREE_SPACE : 0),
+    } };
+  }, [data, model, font, labels, transposed]);
   const actions = useMemo(() => [{ id: 'export', icon: 'export', label: exportConfig.title, disabled: exporting,
     onClick: () => runExport(() => {
       // Supply the full sample axis to the shared export size calculation, independently of the camera.
@@ -221,9 +232,9 @@ export default function MagZoomableHeatmap({ data, heatmapStyle, exportConfig, o
   return <>
     {exportStatus && <p className="mag-muted" role="status">{exportStatus}</p>}
     <NumericHeatmapViewport palette={model.z ? divergingPalette : palette} grid={borders}
-      world={world} resetKey={resetKey} preview={preview.url} insets={insets} toolbarTarget={toolbarTarget}
+      world={world} resetKey={resetKey} preview={preview.url} insets={rowAxis.insets} toolbarTarget={toolbarTarget}
       transposed={transposed} ariaLabel="MAG 热图">
-      {viewport => <HeatmapSurface {...viewport} model={model} transposed={transposed} image={preview.image} onSelect={onSelect} />}
+      {viewport => <HeatmapSurface {...viewport} model={model} transposed={transposed} rowAxis={rowAxis} image={preview.image} onSelect={onSelect} />}
     </NumericHeatmapViewport>
   </>;
 }

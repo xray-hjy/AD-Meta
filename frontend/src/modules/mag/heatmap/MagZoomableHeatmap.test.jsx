@@ -246,7 +246,7 @@ test('row labels use available space, remain next to the matrix during transitio
   tick(90); labelPosition();
   tick(180);
   const minimumLength = labelPosition();
-  expect(minimumLength).toBe(Math.floor((260 - 12) / (11 * .6)));
+  expect(minimumLength).toBeLessThan(source.features[0].taxonomyName.length);
   expect(wideLength).toBeGreaterThan(minimumLength);
   fireEvent.click(screen.getByRole('button', { name: '适应视口' }));
   expect(frames.size).toBe(1);

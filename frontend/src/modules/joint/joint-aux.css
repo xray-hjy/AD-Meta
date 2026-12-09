@@ -235,7 +235,6 @@
 .joint-ordination__plots {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 324px), 1fr));
-  align-items: start;
   gap: 12px;
 }
 .joint-ordination__plots > .result-section + .result-section,
@@ -244,9 +243,38 @@
 }
 .joint-ordination__plot > .result-section__bar { background: var(--workspace-surface); }
 .joint-ordination__plot > .result-section__body { padding: 0 8px 6px; }
-.joint-ordination__combined { container-type: inline-size; }
+.joint-ordination__canvas { display: flex; flex: 1; flex-direction: column; }
+.joint-ordination__combined {
+  --joint-ordination-height: 382px;
+  container-type: inline-size;
+}
 @container (max-width: 639px) {
-  .joint-ordination__combined > [role='img'] { --joint-ordination-combined-height: 660px; }
+  .joint-ordination__combined > [role='img'] { --joint-ordination-height: 660px; }
+}
+
+@media (min-width: 1101px) {
+  .joint-workspace:has(> .chart-frame .joint-ordination__result > .result-section__body:not([hidden])) {
+    min-height: 100%;
+    grid-template-rows: auto 1fr;
+  }
+
+  .joint-workspace > .chart-frame:has(.joint-ordination__result) > .chart-frame__body,
+  .chart-frame__content:has(> .joint-ordination__result),
+  .joint-ordination__result,
+  .joint-ordination__result > .result-section__body:not([hidden]),
+  .joint-ordination,
+  .joint-ordination__plot,
+  .joint-ordination__plot > .result-section__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+
+  .joint-ordination__plots { flex: 1; }
+  .joint-ordination__canvas > [role='img'] {
+    flex: 1 0 0px;
+    min-height: var(--joint-ordination-height, 338px);
+  }
 }
 .joint-ordination__plot .analysis-button[aria-pressed='true'] {
   border-color: var(--workspace-accent);

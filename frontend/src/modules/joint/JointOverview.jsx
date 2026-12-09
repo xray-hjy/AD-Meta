@@ -78,12 +78,12 @@ function MatchedPlot({ id, panel, secondaryPanel, runKey, style, brushing, onSta
 
   return <CollapsibleResultSection title={title} collapsible={false} className="joint-ordination__plot" actions={<button type="button" className="analysis-button" aria-pressed={brushing}
     onClick={() => onStartBrush(id)} aria-label={`在${title}框选样本`}>框选样本</button>}>
-    <div className={combined ? 'joint-ordination__combined' : undefined}>
+    <div className={combined ? 'joint-ordination__canvas joint-ordination__combined' : 'joint-ordination__canvas'}>
       {/* ECharts also applies replaceMerge to layout-only media options. */}
       <CartesianEChart ref={chart} option={option} notMerge={combined} replaceMerge={combined ? undefined : ['series']}
         frameActions onEvents={events} exportConfig={exportConfig}
         ariaLabel={combined ? '物种与 KO PCA 合图' : `${title}配对样本散点图`} showDataTable={false}
-        style={{ height: combined ? 'var(--joint-ordination-combined-height, 382px)' : 338 }} />
+        style={{ height: 'var(--joint-ordination-height, 338px)' }} />
     </div>
   </CollapsibleResultSection>;
 }

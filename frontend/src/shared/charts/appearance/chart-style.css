@@ -58,36 +58,46 @@
 .chart-frame__action-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 4px 6px; min-width: 0; max-width: 100%; }
 .chart-frame__context-bar, .chart-toolbar-container { container: result-toolbar / inline-size; }
 .chart-frame__action-strip--fill:has(.chart-style-toolbar):not(:has(.chart-zoom-toolbar)) { flex-grow: 1; }
-.chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) > :is(.chart-style-toolbar, .chart-frame__style-slot:has(.chart-style-toolbar)) {
+.chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) > :is(.chart-style-toolbar, .chart-frame__style-slot:has(> .chart-style-toolbar)) {
   flex-grow: 1;
 }
 .chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) > .chart-frame__style-slot > .chart-style-toolbar { width: 100%; }
-.chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) .chart-style-toolbar {
+
+/* Stretch fields only in toolbars that directly participate in the strip. */
+:is(.chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) > .chart-style-toolbar,
+    .chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) > .chart-frame__style-slot > .chart-style-toolbar) {
   justify-content: flex-start;
   gap: 4px 8px;
 }
-.chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) .chart-style-toolbar > .chart-palette-select { flex: 1.35 1 min(168px, 100%); }
-.chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) .chart-style-toolbar > :is(.chart-style-toolbar__field, .chart-style-select:has(> .styled-select-trigger)) {
-  flex: 1 1 min(114px, 100%);
+:is(.chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) > .chart-style-toolbar,
+    .chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) > .chart-frame__style-slot > .chart-style-toolbar) > .chart-palette-select { flex: 1.35 1 min(var(--chart-palette-basis, 168px), 100%); }
+:is(.chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) > .chart-style-toolbar,
+    .chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) > .chart-frame__style-slot > .chart-style-toolbar) > :is(.chart-style-toolbar__field, .chart-style-select:has(> .styled-select-trigger)) {
+  flex: 1 1 min(var(--chart-style-field-basis, 114px), 100%);
 }
-.chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) .chart-style-toolbar > :is(.chart-palette-select, .chart-style-select) > :is(.chart-palette-select__trigger, .styled-select-trigger) {
+:is(.chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) > .chart-style-toolbar,
+    .chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) > .chart-frame__style-slot > .chart-style-toolbar) > :is(.chart-palette-select, .chart-style-select) > :is(.chart-palette-select__trigger, .styled-select-trigger) {
   flex: 1 1 auto;
   min-width: 0;
   padding-inline: 8px;
 }
-.chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) .chart-style-toolbar > .chart-style-toolbar__field > .chart-style-toolbar__trigger {
+:is(.chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) > .chart-style-toolbar,
+    .chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) > .chart-frame__style-slot > .chart-style-toolbar) > .chart-style-toolbar__field > .chart-style-toolbar__trigger {
   width: 100%;
   padding-inline: 8px;
 }
-.chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) .chart-style-toolbar :is(.chart-palette-select__trigger > :last-child, .chart-style-toolbar__value) {
+:is(.chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) > .chart-style-toolbar,
+    .chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) > .chart-frame__style-slot > .chart-style-toolbar) :is(.chart-palette-select__trigger > :last-child, .chart-style-toolbar__value) {
   margin-inline-start: auto;
 }
-.chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) .chart-style-toolbar .chart-palette-select__swatch {
+:is(.chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) > .chart-style-toolbar,
+    .chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) > .chart-frame__style-slot > .chart-style-toolbar) .chart-palette-select__swatch {
   flex: 1 1 36px;
   min-width: 36px;
   max-width: 100px;
 }
-.chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) .chart-style-toolbar > .chart-style-toolbar__reset { margin-inline-start: auto; }
+:is(.chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) > .chart-style-toolbar,
+    .chart-frame__action-strip--fill:not(:has(.chart-zoom-toolbar)) > .chart-frame__style-slot > .chart-style-toolbar) > .chart-style-toolbar__reset { margin-inline-start: auto; }
 @container result-toolbar (max-width: 560px) {
   .result-section__bar--toolbar > .chart-frame__action-strip--stack-style:not(:has(.chart-zoom-toolbar)) { display: contents; }
   .chart-frame__action-strip--stack-style:not(:has(.chart-zoom-toolbar)) > .chart-style-toolbar { order: 1; flex-basis: 100%; }
