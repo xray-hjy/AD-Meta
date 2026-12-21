@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import SegmentedControl from '../../../shared/ui/selection/SegmentedControl';
 import StyledSelect from '../../../shared/ui/selection/StyledSelect';
 import CartesianEChart from '../../../shared/charts/echarts/CartesianEChart';
+import useEChartContainerResize from '../../../shared/charts/echarts/useEChartContainerResize';
 import ChartViewport from '../../../shared/charts/viewport/ChartViewport';
 import ChartEvidencePicker from '../../../analysis/evidence-links/ChartEvidencePicker';
 import PaginationControls from '../../../shared/data-display/PaginationControls';
@@ -109,6 +110,7 @@ function BoxPlot({ data, featureLabel = '物种', featureSelectionConfig = {}, g
   const normalized = useMemo(() => normalizeBoxplot(data), [data]);
   const available = normalized.items;
   const [transformKey, setTransformKey] = useState(normalized.defaultTransform);
+  const resize = useEChartContainerResize();
   const [width, setWidth] = useState(1100);
   const [view, setView] = useState('facets');
   const [axisMode, setAxisMode] = useState('independent');
@@ -350,6 +352,7 @@ function BoxPlot({ data, featureLabel = '物种', featureSelectionConfig = {}, g
         <BoxplotFacetSurface items={overview ? [] : pageItems} width={width} columns={columns} onOpen={openFacet}>
           <ChartViewport variant="data" minHeight={chartHeight} preferredHeight={chartHeight} maxHeight={chartHeight}>
             <CartesianEChart
+              {...resize}
               ref={chartRef}
               option={option}
               ariaLabel={`${featureLabel}箱线图，${overview ? '共享纵轴总览' : `第 ${page} 页分面`}，${activeTransform.label}，${focus ? '主体分布放大，有视野外数据时请查看明细' : '完整范围'}`}

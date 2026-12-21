@@ -79,7 +79,7 @@ export default function JointCorrelationComparison({ scopeData, rankData, overvi
         <button type="button" className="analysis-button" onClick={() => onRetryRanking()}>重试</button>
       </div> : !rankData ? <p className="joint-correlation-comparison__status" role="status">正在读取当前色格的配对…</p> : <>
       <div className="joint-correlation-comparison__status">
-        <span>{activeBin ? '格内配对' : '配对'}按 |Δρ| 从大到小排列。可连续滚动浏览，或输入名次定位。</span>
+        <span>{activeBin ? '格内配对' : '配对'}按 |Δρ| 从大到小排列。可滚动浏览当前区间，或输入名次定位。</span>
         {selected && <div className="joint-correlation-comparison__selection" role="group" aria-label="当前高亮配对">
           <span>{selectedSpecies?.name || selected.speciesId} × {selected.koId}</span>
           <button type="button" className="analysis-button" onClick={() => onOpenPair(selected)}>查看样本明细</button>

@@ -66,7 +66,7 @@ export default function DetectionHeatmap({ data, projection, ranking, onInspectK
   const focus = byId.get(focused);
   const option = useMemo(() => {
     const colors = adNcGroupColors(groupPalette);
-    const tooltip = { trigger: 'item', formatter: p => p.data?.row ? detectionTooltip(p.data.row) : '' };
+    const tooltip = { confine: true, trigger: 'item', formatter: p => p.data?.row ? detectionTooltip(p.data.row) : '' };
     const common = { animation: false, tooltip, grid: { left: view === 'scatter' ? 60 : 90, right: 40, top: 45, bottom: 70 }, ...(view === 'dumbbell' ? { legend: { data: ['AD', 'NC'], top: 5 } } : {}) };
     if (view === 'scatter') return { ...common, brush: { toolbox: ['rect', 'clear'], xAxisIndex: 0, yAxisIndex: 0 },
       xAxis: { type: 'value', min: 0, max: 100, name: 'NC 检出率 %', nameLocation: 'middle', nameGap: 30 }, yAxis: { type: 'value', min: 0, max: 100, name: 'AD 检出率 %' },
@@ -76,7 +76,7 @@ export default function DetectionHeatmap({ data, projection, ranking, onInspectK
     const yAxis = { type: 'category', inverse: true, data: shown.map(r => r.koId), axisLabel: { interval: 0, fontSize: 11 } };
     if (view === 'heatmap') return numericHeatmapOption({ ...common, grid: { ...common.grid, top: 62, bottom: 48 },
       xAxis: { type: 'category', data: ['AD', 'NC'] }, yAxis,
-      visualMap: { min: 0, max: 1, dimension: 2, calculable: false, left: 90, top: 12,
+      visualMap: { min: 0, max: 1, dimension: 2, calculable: false, left: 'center', top: 12, itemHeight: Math.min(140, Math.max(60, plotWidth - 130)),
         text: ['100% 检出率', '0%'], inRange: { color: ratePalette.colors } },
       series: [{ type: 'heatmap', data: shown.flatMap((r,i) => [{ value: [0,i,r.adDetectionRate], row: r }, { value: [1,i,r.ncDetectionRate], row: r }]),
         label: { show: shown.length <= 25 && plotWidth >= 600, color: '#111827', textBorderColor: '#fff', textBorderWidth: 2,

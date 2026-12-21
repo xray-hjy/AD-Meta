@@ -8,6 +8,14 @@ export function safeAnalysisReturn(value) {
     && !value.includes('\\') ? value : '/analysis/abundance';
 }
 
+export function ReferenceLink({ section, children, ...props }) {
+  const { pathname, search } = useLocation();
+  const query = new URLSearchParams();
+  if (section) query.set('section', section);
+  query.set('returnTo', safeAnalysisReturn(pathname + search));
+  return <Link {...props} to={`/reference/gmrepo?${query}`}>{children}</Link>;
+}
+
 function RoutedEvidenceLink({ subjectType = 'species', subjectId, sourceRevision, referenceRevision, datasetSlug,
   runKey, artifactKey, context, children, onOpen, title, className = 'analysis-button evidence-entry' }) {
   const location = useLocation();

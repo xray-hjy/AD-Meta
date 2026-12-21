@@ -66,7 +66,7 @@ function detectionOption({ rows, states, percent, composition, palette, style, p
     },
     xAxis: { type: 'value', min: 0, max: percent ? 100 : undefined, minInterval: percent ? undefined : 1,
       name: percent ? '占该分层的样本比例（%）' : '样本数', nameLocation: 'middle', nameGap: 30,
-      axisLabel: { formatter: value => percent ? `${value}%` : value }, splitLine: { show: style.grid } },
+      axisLabel: { hideOverlap: true, formatter: value => percent ? `${value}%` : value }, splitLine: { show: style.grid } },
     yAxis: { type: 'category', inverse: true, data: rows.map(row => row.id), axisTick: { show: false },
       axisLabel: { interval: 0, width: 135, overflow: 'truncate', formatter: id => rowLabels.get(id) } },
     tooltip: { trigger: 'item', confine: true, renderMode: 'richText', formatter: ({ data, seriesName }) =>
@@ -96,9 +96,10 @@ function detectionOption({ rows, states, percent, composition, palette, style, p
       };
     }),
     media: [{ query: { maxWidth: 520 }, option: {
-      grid: { left: 111, right: 17, ...(composition && { top: exporting ? 121 : 55 }) },
+      xAxis: { splitNumber: 2, name: percent ? '样本比例（%）' : '样本数' },
+      grid: { left: 100, right: 20, ...(composition && { top: exporting ? 121 : 55 }) },
       ...(showLegend && { legend: { itemGap: 8, itemWidth: 16, textStyle: { fontSize: 10 } } }),
-      yAxis: { axisLabel: { width: 101, fontSize: 10 } },
+      yAxis: { axisLabel: { width: 90, fontSize: 10 } },
     } }],
   };
 }

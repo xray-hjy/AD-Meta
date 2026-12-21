@@ -4,6 +4,7 @@ import EChart from '../../../shared/charts/echarts/HeatmapEChart';
 import '../../../shared/charts/echarts/CartesianEChart';
 import '../../../shared/charts/echarts/TreeEChart';
 import { NumericHeatmapSurface, StateHeatmapSurface } from '../../../shared/charts/heatmap/HeatmapSurface';
+import ChartViewport from '../../../shared/charts/viewport/ChartViewport';
 import ZoomableChartViewport from '../../../shared/charts/viewport/ZoomableChartViewport';
 import ChartStyleToolbar from '../../../shared/charts/appearance/ChartStyleToolbar';
 import ChartContextBar from '../../../shared/charts/frame/ChartContextBar';
@@ -51,7 +52,8 @@ export default function MagFunctionalChart({ kind, data, buildOption, onSelect, 
   const grouped = ['coverage', 'signals', 'community-ko', 'comparison-distribution', 'coverage-sensitivity'].includes(kind);
   const style = useMemo(() => ({ ...DEFAULTS, discretePalette: categorical ? 'brewer-paired' : grouped ? 'current-groups' : 'mag-accent', ...preferences.values }), [preferences.values, categorical, grouped]);
   const target = useChartFrameToolbarTarget();
-  const host = useRef(null), [containerWidth, setContainerWidth] = useState(800);
+  const host = useRef(null), [width, setContainerWidth] = useState(800);
+  const containerWidth = Math.max(520, width);
   useEffect(() => {
     const measure = () => { if (host.current?.clientWidth) setContainerWidth(host.current.clientWidth); };
     measure();
@@ -141,12 +143,14 @@ export default function MagFunctionalChart({ kind, data, buildOption, onSelect, 
       {kind === 'matrix' && <p>点击功能标题查看携带者，点击单元格查询基因。判断低完整度 MAG 的功能缺失还需独立证据。</p>}
     </ChartContextBar><MatrixSurface grid={style.borders} palette={binary ? style.presencePalette : style.palette}>
       <ZoomableChartViewport world={world} resetKey={`${data.projectionFingerprint}:${style.transposed}`} preview={preview}
-        initialScale={1} initialNavigationOpen={false} previewStretch
-        insets={{ left: option.grid.left, top: option.grid.top }} extraRight={binary ? 140 : 80}
+        minimumViewportWidth={option.grid.left + 380} initialScale={1} initialNavigationOpen={false} previewStretch
+        insets={{ left: option.grid.left, minLeft: option.grid.left, top: option.grid.top }} extraRight={binary ? 140 : 80}
         viewportHeight={`min(${geometry.viewportHeight}px, 78vh)`} ariaLabel={label}>
         {viewport => <CameraSurface {...viewport} world={world} option={option} onEvents={events} label={label} chartRef={chart} />}
       </ZoomableChartViewport>
-    </MatrixSurface></> : <EChart ref={chart} option={option} replaceMerge={['series', 'visualMap', 'dataZoom', 'xAxis', 'yAxis', 'grid']}
-      opts={{ renderer: 'svg', width: containerWidth, height: actualHeight }} style={{ height: actualHeight }} frameActions showDataTable={false} ariaLabel={label} onEvents={events} />}
+    </MatrixSurface></> : <ChartViewport variant="natural" minWidth={520} minHeight={actualHeight} ariaLabel={`${label}，可横向滚动`}>
+      <EChart ref={chart} option={option} replaceMerge={['series', 'visualMap', 'dataZoom', 'xAxis', 'yAxis', 'grid']}
+      opts={{ renderer: 'svg', width: containerWidth, height: actualHeight }} style={{ height: actualHeight }} frameActions showDataTable={false} ariaLabel={label} onEvents={events} />
+    </ChartViewport>}
   </div>;
 }

@@ -1,6 +1,7 @@
 import { getAnalysisDataForFeatureKind } from '../catalog/analysisDomains';
 import { useColorVision } from '../../shared/accessibility/ColorVisionContext';
 import { Link } from 'react-router-dom';
+import { ReferenceLink } from '../evidence-links/EvidenceLink';
 import AnalysisRunSelect from '../session/runs/AnalysisRunSelect';
 import BrandMark from '../../shared/brand/BrandMark';
 import SidebarToggle from '../../shared/layout/SidebarToggle';
@@ -15,13 +16,16 @@ export default function TopBar({
   runsLoading = false,
   runsError = null,
   resultsLoading = false,
+  resultError = null,
+  resultUnavailable = false,
   activeRun,
   activeArtifact,
   onRunChange,
 }) {
   const { colorBlindFriendly, setColorBlindFriendly } = useColorVision();
   const currentAnalysisData = getAnalysisDataForFeatureKind(featureKind);
-  const loading = !runsError && (runsLoading || (activeRun && (!summary || resultsLoading)));
+  const failed = Boolean(runsError || resultError);
+  const loading = !failed && (runsLoading || resultsLoading || (activeRun && !summary && !resultUnavailable));
   let sampleScope = '样本范围加载中';
   let resultStatus = '正在加载';
   if (runsError) {
@@ -36,6 +40,15 @@ export default function TopBar({
     sampleScope = `运行 ${activeRun.sampleCount} 样本 · 当前结果覆盖 ${activeArtifact?.sampleCount ?? summary.totalSamples}`;
     if (!resultsLoading) resultStatus = '结果已就绪';
   }
+
+  if (resultError) {
+    resultStatus = '结果加载失败';
+    if (!summary) sampleScope = '样本范围暂不可用';
+  } else if (!runsError && resultUnavailable && !loading) {
+    resultStatus = '暂无可用结果';
+    if (!summary) sampleScope = '样本范围暂不可用';
+  }
+  const ready = resultStatus === '结果已就绪';
 
   return (
     <header className="app-topbar">
@@ -63,7 +76,7 @@ export default function TopBar({
             placeholder={runsLoading ? '正在读取版本…' : runsError ? '版本读取失败' : '暂无版本'}
           />
         </div>
-        <span className="topbar-status">
+        <span className="topbar-status" role="status" data-state={failed ? 'error' : ready ? 'ready' : 'waiting'}>
           {loading ? <LoadingState variant="inline" message={resultStatus} /> : <><i aria-hidden="true" />{resultStatus}</>}
         </span>
         <span
@@ -87,7 +100,7 @@ export default function TopBar({
           <span className="colorblind-toggle__label">色盲友好</span>
         </label>
         <Link className="topbar-home-link" to="/">首页</Link>
-        <Link className="topbar-home-link" to="/reference/gmrepo">外部证据评估</Link>
+        <ReferenceLink className="topbar-home-link">外部队列参考</ReferenceLink>
       </div>
     </header>
   );

@@ -170,9 +170,8 @@ export default function GmrepoPage() {
     return <Navigate replace to={`/reference/gmrepo/evidence?${next}`} />;
   }
   return <div className="gmrepo-page reference-workspace">
-    <a className="gmrepo-skip" href="#gmrepo-content">跳转到参考资源</a>
     <EvidenceHeader />
-    <main id="gmrepo-content" className="gmrepo-main">
+    <main tabIndex={-1} id="gmrepo-content" className="gmrepo-main">
       <div className="gmrepo-title reference-workspace-title"><div><h1>GMrepo 参考资源</h1><p>浏览外部研究、菌属分布和数据来源。</p></div>
         {version && resourceView !== 'wgs' ? <span className="gmrepo-version">快照 {version}</span> : null}</div>
       <ReferenceSubjectContext params={params} revision={revision} />

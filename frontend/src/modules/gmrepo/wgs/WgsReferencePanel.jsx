@@ -1,6 +1,7 @@
 import { lazy, Suspense, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
+import ChartViewport from '../../../shared/charts/viewport/ChartViewport';
 import { fetchJson } from '../../../shared/api/client';
 import LoadingState from '../../../shared/ui/feedback/LoadingState';
 import ErrorState from '../../../shared/ui/feedback/ErrorState';
@@ -23,7 +24,7 @@ function Distribution({ data }) {
       itemStyle: { color: (colorBlindFriendly ? ['#d55e00', '#0072b2'] : ['#ee8f40', '#3986c4'])[index], opacity: .65 },
       data: group.points.map(point => [index, point.value]) })),
   }), [data, colorBlindFriendly]);
-  return <><Suspense fallback={<LoadingState message="正在加载 WGS 相对丰度分布图…" />}><CartesianEChart option={option} notMerge showDataTable={false} ariaLabel={`${data.feature.name} 临床前阶段 WGS 相对丰度分布`} style={{ height: 320 }} /></Suspense>
+  return <><ChartViewport variant="natural" minWidth={340} minHeight={320} ariaLabel="WGS 分布图，可横向滚动"><Suspense fallback={<LoadingState message="正在加载 WGS 相对丰度分布图…" />}><CartesianEChart option={option} notMerge showDataTable={false} ariaLabel={`${data.feature.name} 临床前阶段 WGS 相对丰度分布`} style={{ height: 320 }} /></Suspense></ChartViewport>
     <div className="gmrepo-table-scroll"><table><thead><tr><th scope="col">原研究分组</th><th scope="col">参与人数</th><th scope="col">检出人数</th><th scope="col">中位相对丰度</th></tr></thead><tbody>{data.groups.map(group => <tr key={group.group}><th scope="row">{names[group.group]}</th><td>{group.count}</td><td>{group.detected}</td><td>{group.median.toLocaleString('zh-CN', { maximumSignificantDigits: 4 })}%</td></tr>)}</tbody></table></div>
     <p className="gmrepo-note">每个点代表一名参与者，相同丰度的点会重叠。中位数包含零值。</p></>;
 }

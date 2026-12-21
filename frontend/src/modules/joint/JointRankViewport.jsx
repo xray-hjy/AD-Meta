@@ -178,6 +178,7 @@ export function JointRankNavigation({ children, leadingControls, data, runKey, r
           onKeyDown={event => {
             if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
             if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+            if (event.key === 'ArrowUp' ? !canPan.up : !canPan.down) return;
             event.preventDefault();
             navigate(offset + (event.key === 'ArrowUp' ? -1 : 1) * Math.max(1, Math.round(span / 10)), span);
           }}>{children}</div>{dock}

@@ -1,5 +1,6 @@
 .joint-cohorts,
-.joint-cohorts__chart-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.joint-cohorts__chart-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--chart-disclosure-gap, var(--space-3)); min-width: 0; }
+.joint-cohorts > .result-section + .result-section { margin-block-start: 0; }
 .joint-cohorts__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .joint-cohorts__sources {
   display: grid;

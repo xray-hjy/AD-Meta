@@ -71,13 +71,15 @@ function coverageOption({ rows, view, percent, colors, values, linkedBatch, titl
       `${escapeTooltipText(data.label)} · ${seriesName}<br>${formatCount(data.count)} / ${formatCount(data.total)} 个样本（${formatShare(data.count, data.total)}）` },
     xAxis: { type: 'value', min: 0, max: percent ? 100 : undefined, minInterval: 1,
       name: percent ? '样本比例' : '样本数', nameLocation: 'middle', nameGap: 30,
-      axisLabel: { showMaxLabel: true, formatter: value => percent ? `${value}%` : value } },
+      axisLabel: { hideOverlap: true, showMaxLabel: true, formatter: value => percent ? `${value}%` : value } },
+    media: [{ query: { maxWidth: 360 }, option: { xAxis: { splitNumber: 2 } } }],
     yAxis: { type: 'category', inverse: true, data: rows.map(row => row.label), axisTick: { show: false },
       axisLabel: { width: 92, overflow: 'truncate',
         rich: { linkedBatch: { color: '#845b16', fontWeight: 'bold' } },
         formatter: label => label === linkedBatch ? `{linkedBatch|${label}}` : label } },
     series: view.names.map((name, index) => ({
       name, type: 'bar', stack: 'sample-coverage', barMaxWidth: 27, itemStyle: { color: colors[index] },
+      labelLayout: { hideOverlap: true },
       label: { show: values, position: 'inside', color: '#111827', backgroundColor: 'rgba(255,255,255,.93)',
         borderRadius: 3, padding: [2, 4], formatter: ({ data }) => data.count && data.count / data.total >= .12
           ? (percent ? formatShare(data.count, data.total) : formatCount(data.count)) : '' },

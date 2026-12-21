@@ -16,6 +16,7 @@ import BoxStyleToolbar from '../boxplot/BoxStyleToolbar';
 import useChartStylePreferences from '../appearance/useChartStylePreferences';
 import { applyBarStyle } from '../bars/barStyle';
 import { applyBoxStyle } from '../boxplot/boxStyle';
+import { preservePageScroll } from './chartWheel';
 
 echarts.use([AriaComponent, CanvasRenderer, SVGRenderer]);
 
@@ -299,6 +300,8 @@ const EChartBase = forwardRef(function EChartBase(
     };
   }, [style?.height]);
 
+  const hasWheelZoom = [renderedOption.dataZoom].flat().some(zoom => zoom?.type === 'inside' && !zoom.disabled)
+    || [renderedOption.series].flat().some(series => series?.roam === true || series?.roam === 'scale');
   const chart = (
     <div
       className={hasDataTable ? 'echart-layout__canvas' : undefined}
@@ -307,6 +310,7 @@ const EChartBase = forwardRef(function EChartBase(
       tabIndex={0}
       style={containerStyle}
       data-colorblind-friendly={colorBlindFriendly}
+      onWheelCapture={hasWheelZoom ? preservePageScroll : undefined}
     >
       <ReactEChartsCore
         ref={assignChartRef}

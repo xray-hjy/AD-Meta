@@ -22,7 +22,7 @@ import ResearchChartSurface from '../../../shared/charts/surfaces/ResearchChartS
 import { NumericHeatmapSurface } from '../../../shared/charts/heatmap/HeatmapSurface';
 import DitingPathwayFacetDialog from './DitingPathwayFacetDialog';
 import { PathwayChartTypeControl, PathwayGroupControl, PathwaySampleControl, PathwayTransformControl } from './DitingPathwayDisplayControls';
-import { buildPathwayOption, HEAT_PALETTES, PATHWAY_ABUNDANCE_PALETTES, PATHWAY_VIEWS, pathwayFacetBounds, prepareHeatmap } from './ditingPathwayOptions';
+import { buildPathwayOption, HEAT_PALETTES, PATHWAY_ABUNDANCE_PALETTES, PATHWAY_VIEWS, pathwayFacetBounds, pathwayFacetHeight, prepareHeatmap } from './ditingPathwayOptions';
 import { distributionStatus, formatPathwayValue as fmt, formatProbability as prob } from './ditingPathwayMath';
 import ProjectionLoadingState from '../../../analysis/session/projections/ProjectionLoadingState';
 import StyledSelect from '../../../shared/ui/selection/StyledSelect';
@@ -127,7 +127,7 @@ export default function DitingPathwayChart({ slug, revision, mode = 'overview' }
   const heatSamples = useMemo(() => samples.filter(sample => group === 'all' || sample.group === group), [samples, group]);
   const heatmapModel = useMemo(() => view === 'heatmap' ? prepareHeatmap(items, heatSamples, style.clustering, style.heatScale) : null, [view, items, heatSamples, style.clustering, style.heatScale]);
   const facet = mode === 'distribution' && view !== 'ridge' && items.length > 1;
-  const chartHeight = facet ? Math.ceil(items.length / 2) * 360 : 620;
+  const chartHeight = facet ? pathwayFacetHeight(items.length, 1200) : 620;
   const getFacets = useCallback(({ width, height }) => items.map((item, index) => ({
     id: item.id, label: item.name, item, bounds: pathwayFacetBounds(index, items.length, width, height),
   })), [items]);
@@ -153,6 +153,7 @@ export default function DitingPathwayChart({ slug, revision, mode = 'overview' }
   const exportSpec = useMemo(() => ({ fileName: `diting-${view}-${revision?.slice(0, 8)}-page${page + 1}`,
     suggestedSize: { width: view === 'heatmap' ? Math.max(1600, (style.transposed ? items.length : heatSamples.length) * 9 + 580) : 1600,
       height: ['forest', 'dumbbell', 'heatmap'].includes(view) ? Math.max(700, (view === 'heatmap' && style.transposed ? heatSamples.length : items.length) * 36 + 150) : Math.max(700, chartHeight) },
+    displayHeight: width => pathwayFacetHeight(items.length, width),
     displayOption: size => buildPathwayOption({ ...model, ...size }),
     buildOption: ({ width, height }) => {
       const built = buildPathwayOption({ ...model, style: { ...style, fullNames: true }, width, height: height - 45 });
@@ -340,19 +341,17 @@ export default function DitingPathwayChart({ slug, revision, mode = 'overview' }
         </div>}
       </div>
       {distributionNotes.length === 1 && <p className="diting-data-note">{distributionNotes[0].name}：{distributionNotes[0].note}</p>}
-      {distributionNotes.length > 1 && <details className="diting-plot-note">
-        <summary>{distributionNotes.length} 项分布提示</summary>
+      {distributionNotes.length > 1 && <ResultDisclosure className="diting-plot-note" title={`${distributionNotes.length} 项分布提示`}>
         <ul>{distributionNotes.map(({ id, name, note }) => <li key={id}>{name}：{note}</li>)}</ul>
-      </details>}
+      </ResultDisclosure>}
       {exportStatus && <p className="diting-data-note" role="status">{exportStatus}</p>}
       {chartBody}
-      <details className="diting-plot-note">
-        <summary>读图说明</summary>
+      <ResultDisclosure className="diting-plot-note" title="读图说明">
         <p>{captions[view]}{view === 'heatmap' && (style.heatScale === 'z'
           ? ' 数值先 log10(x + 1)，再按通路计算全队列 Z，颜色截断 ±3。转置保留标准化方向。组内聚类用于查看组内模式，组间分离需经独立检验。'
           : ' 颜色为 log10(x + 1)，以单项上游丰度为输入。')}</p>
         {mode === 'distribution' && <p>每页最多 {PAGE_SIZE} 项。单项分面使用独立丰度轴，山脊图共用丰度轴。</p>}
-      </details>
+      </ResultDisclosure>
     </section>
 
     {ready && selected && <section className="diting-focused-summary" aria-label="聚焦通路统计摘要">

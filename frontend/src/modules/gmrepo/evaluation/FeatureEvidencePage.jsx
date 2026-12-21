@@ -89,7 +89,7 @@ export default function FeatureEvidencePage() {
   };
   return <div className="gmrepo-page evaluation-page">
     <EvidenceHeader detail returnTo={safeAnalysisReturn(params.get('returnTo'))} comparisonSubject={fixedSubject} />
-    <main className="gmrepo-main evaluation-main">
+    <main id="gmrepo-content" tabIndex={-1} className="gmrepo-main evaluation-main">
       <div className="evaluation-wayfinding"><Link to={referenceHref(referenceParams(params, id ? { subjectType: type, subjectId: id } : {}))}>GMrepo 参考资源</Link><span aria-hidden="true">/</span><span>{id ? '对象评估' : '菌属检索'}</span></div>
       {(fixedId ? fixed.isPending : catalog.isPending) ? <LoadingState message={fixedId ? '正在读取归档评估…' : '正在读取 GMrepo 参考数据目录…'} /> : error ? <ErrorState title="评估数据暂不可用" message={error.message} onRetry={() => { if (fixedId) fixed.refetch(); else { catalog.refetch(); if (resolved.error) resolved.refetch(); } }} /> : <>
         <section id="evaluation-subject" className="evaluation-subject community-scope-card">

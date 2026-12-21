@@ -46,6 +46,7 @@
 }
 .detection-controls input[type=number] { width: 68px; }
 .detection-pool { max-height: 180px; overflow: auto; display: flex; gap: 5px; flex-wrap: wrap; margin-top: 8px; }
+.detection-pool .ranked-result-badge { line-height: 18px; }
 .detection-plot__header { padding: 4px 12px; background: var(--workspace-header-background); border-radius: inherit; }
 .detection-plot__controls { justify-content: space-between; padding: 6px 12px; border-block-start: 1px solid var(--color-border-soft); color: var(--color-text-muted); }
 .detection-plot__controls nav > label { display: inline-flex; flex-wrap: wrap; align-items: center; }

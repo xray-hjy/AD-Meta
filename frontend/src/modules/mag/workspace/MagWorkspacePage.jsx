@@ -110,7 +110,7 @@ export default function MagWorkspacePage({ datasets = [], onDatasetChange, onDom
       {cohorts.error && <p role="alert">{cohorts.error.message}</p>}
       <DatasetSummary summary={summary} />
     </section>
-    <section className="sidebar-section"><div className="sidebar-section__header"><h3 className="sidebar-heading">分析模块</h3><span className="sidebar-section__status">稳定入口</span></div>
+    <section className="sidebar-section"><div className="sidebar-section__header"><h3 className="sidebar-heading">分析模块</h3></div>
       <AnalysisDomainNav datasets={cohortDatasets} featureKind="mag" activeDomainKey="mag"
         onDatasetChange={slug => onDatasetChange?.(slug, linkedResults.find(result => result.datasetSlug === slug))} onDomainChange={onDomainChange} />
     </section>

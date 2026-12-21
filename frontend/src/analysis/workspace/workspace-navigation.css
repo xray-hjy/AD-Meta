@@ -114,10 +114,6 @@
   gap: var(--space-1);
 }
 
-.mobile-result-jump {
-  display: none;
-}
-
 .analysis-domain-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

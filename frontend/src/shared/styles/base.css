@@ -67,3 +67,18 @@ button {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* First tab stop, kept clear of fixed headers. */
+.skip-link {
+  position: fixed;
+  top: 10px;
+  left: 12px;
+  z-index: 1000;
+  transform: translateY(calc(-100% - 18px));
+  background: #fff;
+  color: #153f79;
+  border-radius: 6px;
+  padding: 10px 16px;
+  font-weight: 700;
+}
+.skip-link:focus { transform: none; }

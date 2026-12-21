@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { ReferenceLink } from '../evidence-links/EvidenceLink';
 import { getNavigationSections } from '../catalog/analysisDomains';
 
 function groupCharts(charts) {
@@ -67,15 +67,16 @@ export default function ChartNav({ charts, activeChart, featureKind, onChange, o
   );
   const [expandedGroups, setExpandedGroups] = useState(() => new Set(activeGroup ? [activeGroup.key] : []));
 
+  const activeGroupKey = activeGroup?.key;
   useEffect(() => {
-    if (!activeGroup) return;
+    if (!activeGroupKey) return;
     setExpandedGroups(current => {
-      if (current.has(activeGroup.key)) return current;
+      if (current.has(activeGroupKey)) return current;
       const next = new Set(current);
-      next.add(activeGroup.key);
+      next.add(activeGroupKey);
       return next;
     });
-  }, [activeGroup]);
+  }, [activeGroupKey]);
 
   function toggleGroup(key) {
     setExpandedGroups(current => {
@@ -104,7 +105,7 @@ export default function ChartNav({ charts, activeChart, featureKind, onChange, o
           onFocus={() => onPrefetch?.(chart.key)}
         >
           <ChartLabel chart={chart} />
-          <span className="nav-item-hint">{chart.subtitle}</span>
+          <span className="nav-item-hint">{chartIsDisabled(chart) && chart.requirement ? chart.requirement : chart.subtitle}</span>
         </button>
       );
     }
@@ -140,7 +141,7 @@ export default function ChartNav({ charts, activeChart, featureKind, onChange, o
                 onFocus={() => onPrefetch?.(chart.key)}
               >
                 <ChartLabel chart={chart} />
-                <span className="nav-item-hint">{chart.subtitle}</span>
+                <span className="nav-item-hint">{chartIsDisabled(chart) && chart.requirement ? chart.requirement : chart.subtitle}</span>
               </button>
             ))}
           </div>
@@ -151,7 +152,6 @@ export default function ChartNav({ charts, activeChart, featureKind, onChange, o
 
   return (
     <nav className="nav-list" aria-label="图表导航">
-      <a className="mobile-result-jump" href="#analysis-results">跳到当前分析结果</a>
       {navigationSections.map(section => {
         const entries = sectionEntries(groupedCharts, section);
         if (entries.length === 0) return null;
@@ -167,9 +167,9 @@ export default function ChartNav({ charts, activeChart, featureKind, onChange, o
       {featureKind === 'ko' && (
         <section className="analysis-nav-section">
           <h4 className="analysis-nav-section__title">参考资源</h4>
-          <Link className="nav-item" to="/reference/gmrepo?section=genera">
+          <ReferenceLink className="nav-item" section="genera">
             <span className="nav-item-label">GMrepo 参考菌属</span>
-          </Link>
+          </ReferenceLink>
         </section>
       )}
     </nav>

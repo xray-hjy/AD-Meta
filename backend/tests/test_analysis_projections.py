@@ -661,10 +661,21 @@ def test_taxonomy_projection_preserves_tree_array_payload() -> None:
                 "taxonomy",
                 ChartProjectionRequest(scope=AnalysisScope()),
             )
+            audit = get_projection_audit(
+                "run-projection",
+                "species",
+                "taxonomy",
+                ProjectionAuditRequest(
+                    projectionKey=result["projectionKey"], section="hierarchy_aggregation", limit=1,
+                ),
+            )
             database.dispose_engine()
             _compute_chart_projection.cache_clear()
 
     assert isinstance(result["payload"], list)
+    assert audit["total"] == 2
+    assert len(audit["items"]) == 1
+    assert audit["projectionKey"] == result["projectionKey"]
     assert result["projection"]["analysisFamily"] == "taxonomy_hierarchy"
     assert result["projection"]["topNRole"] == "not_applicable"
     assert result["projection"]["featureSelection"] is None

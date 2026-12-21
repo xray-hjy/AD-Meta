@@ -251,7 +251,7 @@ export default function JointWorkspace({ datasets, onDatasetChange, onDomainChan
             </button>}
         </div>
         {(matrixView || activeView === 'summary' || pairAnalysisView) && !invalidScope && !fixedTestView &&
-          <AnalysisScopeToolbar scope={scope} topN={20} samples={samples} supportedScopes={SCOPES}
+          <AnalysisScopeToolbar scopeContext={runKey} scope={scope} topN={20} samples={samples} supportedScopes={SCOPES}
             featureLabel="联合特征" showTopN={false} onChange={changeScope}
             scopeDescription={linkedPairSample ? '图表按当前分析范围统计。联动样本用于筛选候选、定位和查看明细。' : undefined} />}
       </section>

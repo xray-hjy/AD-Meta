@@ -17,7 +17,7 @@ export function distributionChartOption(data, transform, colors) {
       return `${point.group} · ${point.runId}\n原丰度 ${number(point.value)}%\n待解析 ${number(point.unresolvedPercent)}%\n年龄 ${point.ageYears ?? point.ageRaw ?? '未知'}\n性别 ${{ female: '女', male: '男', unknown: '未知' }[point.sex] || '未知'}${point.sourceSexCode ? `（原码 ${point.sourceSexCode}）` : ''}\n参与者 ${point.participantId || '待核对'}\n读取数 ${point.readCount == null ? '未知' : number(point.readCount)} · 来源 QC ${point.qcStatus || '未知'}`;
     } },
     xAxis: [
-      { type: 'category', data: ['AD', 'NC'], axisTick: { show: false }, axisLabel: { formatter: value => `${value}\n(n=${data.boxes.find(b => b.group === value)?.count || 0} Run)` } },
+      { type: 'category', data: ['AD', 'NC'], axisTick: { show: false }, axisLabel: { lineHeight: 18, formatter: value => `${value}\n(n=${data.boxes.find(b => b.group === value)?.count || 0} Run)` } },
       { type: 'value', min: -.5, max: 1.5, show: false },
     ],
     yAxis: { type: 'value', min: 0, name: log ? 'log10(丰度 % + 1)' : '相对丰度（%）', nameLocation: 'end',

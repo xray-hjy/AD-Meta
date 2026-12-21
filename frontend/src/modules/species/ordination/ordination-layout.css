@@ -8,13 +8,11 @@
 }
 
 .ordination-resources {
-  margin-top: var(--space-4);
-  display: grid;
-  gap: var(--space-2);
+  min-width: 0;
 }
 
 .ordination-resources h4 {
-  margin: 0;
+  margin: 0 0 var(--space-2);
   font-size: var(--font-size-sm);
 }
 

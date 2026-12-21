@@ -42,7 +42,7 @@ export function buildEffectOption({ rows, candidates, adjusted, colors, style, w
       { text: footnote, left: 24, bottom: 5, textStyle: { fontSize: 10, fontWeight: 'normal', color: '#607087', width: width - 48, overflow: 'break' } }],
     grid: { left: 210, right: 55, top: matrix ? 86 : 65, bottom: 100 },
     tooltip: { show: style.hover, trigger: 'item', formatter: p => tip(p.data), confine: true },
-    xAxis: matrix ? { type: 'category', data: columns, axisLabel: { rotate: columns.length > 4 ? 25 : 0 } }
+    xAxis: matrix ? { type: 'category', data: columns, axisLabel: { rotate: columns.length > 4 ? 40 : 0, hideOverlap: true } }
       : { type: 'value', min: adjusted ? undefined : -1, max: adjusted ? undefined : 1, name: adjusted ? 'AD − NC · 百分位秩点差' : 'AD 偏低 ← 秩二列相关 → AD 偏高', nameLocation: 'middle', nameGap: 35, splitLine: { show: style.grid, lineStyle: { color: '#edf2f7' } } },
     yAxis: { type: 'category', inverse: true, data: labels, axisTick: { show: false }, axisLabel: { width: 190, overflow: style.fullNames ? 'break' : 'truncate', interval: 0 }, splitArea: { show: matrix, areaStyle: { color: ['#f5f7fa', '#fafbfc'] } } },
   };
@@ -84,6 +84,7 @@ export default function EvidenceEffectChart({ record, candidates, onSelect }) {
   const exportSpec = { fileName: candidates ? 'gmrepo-candidate-effects' : 'gmrepo-main-external-effects', suggestedSize: { width: 1600, height: world.height },
     buildOption: size => buildEffectOption({ rows, candidates, adjusted, colors, style, title: `${title}\n${record.evaluationId ? `评估 ${record.evaluationId}` : '当前选择（未冻结）'}`, footnote, ...size }) };
   const chart = <ResearchChartSurface option={option} world={world} resetKey={`${record.evaluationId || record.provenance.fingerprint}:${adjusted}:${candidates?.map(r => r.candidateId).join(',') || record.genus.featureId}`}
+    minimumPlotWidth={candidates && style.labels ? (rows.length + 1) * Number(style.fontSize) * 7 : undefined}
     label={title} onSelect={onSelect} exportSpec={exportSpec} exportLabel="导出证据图形" height={world.height} zoomInPlot />;
   return <div className="gmrepo-effect-chart"><ChartFrame title={title} sectioned subtitle={footnote} styleControls={<ChartStyleToolbar fields={[
       { key: 'model', label: '效应模型', options: [{ value: 'raw', label: '未调整' }, { value: 'adjusted', label: '年龄 / 性别调整' }] },

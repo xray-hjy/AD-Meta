@@ -83,7 +83,8 @@ describe('MAG phylogeny surface', () => {
     expect(ref.current.querySelectorAll('[tabindex="0"]')).toHaveLength(1);
     fireEvent.keyDown(leaf('M1'), { key: 'ArrowRight' });
     expect(document.activeElement).toBe(leaf('M2'));
-    fireEvent.keyDown(leaf('M2'), { key: 'ArrowDown' });
+    expect(fireEvent.keyDown(leaf('M2'), { key: 'ArrowUp' })).toBe(true);
+    expect(fireEvent.keyDown(leaf('M2'), { key: 'ArrowDown' })).toBe(false);
     expect(document.activeElement).toHaveAttribute('data-track-index', '0');
     fireEvent.keyDown(leaf('M2'), { key: 'Enter' });
     expect(onSelect).toHaveBeenLastCalledWith({ magId: 'M2', role: 'leaf' });

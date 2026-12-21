@@ -42,23 +42,14 @@ export function createIntroController(page, reducedMotion) {
     for (const animation of animations) animation.cancel();
     animations.clear(); logo.classList.remove('is-assembling');
   }
-  async function run() {
-    cancel();
-    if (reducedMotion || location.hash || scrollY > 3) { finish(); return; }
-    const current = token;
-    page.dataset.intro = 'staged'; page.dataset.introSkipped = 'false';
-    pause(6000).then(() => { if (!disposed && current === token) finish(); });
-    await pause(175);
-    if (current !== token || disposed) return;
-    page.dataset.intro = 'headline';
-    await assemble(current);
-    if (current !== token || disposed) return;
-    page.dataset.intro = 'collapsing';
-    await pause(1176);
-    if (current !== token || disposed) return;
+  function run() {
+    // Keep the title, tabs and links available while the logo assembles.
     finish(false);
+    if (!reducedMotion && !location.hash && scrollY <= 3) assemble(token);
   }
-  window.addEventListener('scroll', () => { if (page.dataset.intro !== 'full' && scrollY > 3) finish(); }, { passive: true, signal: events.signal });
+  window.addEventListener('scroll', () => {
+    if (animations.size && scrollY > 3) finish();
+  }, { passive: true, signal: events.signal });
   run();
   return {
     finish,

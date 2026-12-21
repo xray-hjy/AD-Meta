@@ -109,7 +109,9 @@
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-sm);
   background: var(--color-bg-panel);
-  overscroll-behavior: contain;
+  /* A fully expanded table has no vertical range. Let the page take over
+     there and at either end of a scrollable table. */
+  overscroll-behavior-x: contain;
   scrollbar-gutter: stable;
 }
 

@@ -52,7 +52,11 @@ test('supports keyboard domain selection and a scoped chapter jump', () => {
   expect(screen.getByRole('tab', { name: HOME_CHAPTERS[1].label })).toHaveAttribute('aria-selected', 'true');
   const jump = vi.fn();
   document.getElementById(HOME_CHAPTERS[1].id).scrollIntoView = jump;
-  fireEvent.click(within(screen.getByRole('tabpanel')).getByRole('link'));
+  const panel = within(screen.getByRole('tabpanel'));
+  const chapter = HOME_CHAPTERS[1];
+  expect(panel.getByRole('link', { name: chapter.entry.direct })).toHaveAttribute('href', chapter.route);
+  fireEvent.click(panel.getByRole('link', { name: chapter.entry.action }));
+  expect(document.getElementById(chapter.id)).toHaveFocus();
   expect(jump).toHaveBeenCalledWith({ behavior: 'instant', block: 'start' });
 });
 
@@ -94,4 +98,19 @@ test('desktop initializes after the parent ref, survives StrictMode, and dispose
   const wheel = new WheelEvent('wheel', { deltaY: 120, cancelable: true });
   window.dispatchEvent(wheel);
   expect(wheel.defaultPrevented).toBe(false);
+});
+
+test('static browsing survives a reload and can be turned off again', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  const view = home();
+  const toggle = () => screen.getByRole('button', { name: HOME_COPY.hero.staticMode });
+  fireEvent.click(toggle());
+  expect(toggle()).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.queryByRole('button', { name: HOME_COPY.brand.replayLogo })).toBeNull();
+  view.unmount();
+  home();
+  expect(toggle()).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(toggle());
+  expect(toggle()).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.getByRole('button', { name: HOME_COPY.brand.replayLogo })).toBeVisible();
 });

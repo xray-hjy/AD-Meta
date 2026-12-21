@@ -635,3 +635,65 @@
 .projection-disclosure__updating {
   color: #047857;
 }
+
+.projection-scope-status, .projection-subset-picker__empty {
+  display: flex;
+  align-items: center;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+.projection-scope-status[data-pending="true"] {
+  padding: 8px 12px;
+  background: #fff7e6;
+  color: #78400d;
+  border-inline-start: 3px solid #bf7414;
+  border-radius: 6px;
+}
+.projection-subset-picker__empty { margin-top: 12px; }
+.projection-subset-picker__header { flex-wrap: wrap; }
+.projection-subset-picker__header .projection-subset-picker__filter {
+  background: #fff;
+  border-color: var(--color-border);
+  color: var(--color-text-main);
+}
+.projection-subset-picker__header .projection-subset-picker__filter[aria-pressed="true"] {
+  border-color: var(--workspace-accent);
+  background: var(--workspace-accent-soft);
+  color: var(--workspace-accent);
+}
+.projection-subset-picker__header .projection-subset-picker__filter[aria-pressed="true"]::before { content: '✓ '; }
+.projection-subset-picker__list label {
+  cursor: pointer;
+  min-height: 34px;
+  border-radius: 5px;
+  font-size: 12px;
+}
+.projection-subset-picker__list label:is(:hover, :focus-within, :has(:checked)) { background: var(--workspace-accent-soft); }
+.projection-subset-picker__list input { margin: 0; width: 16px; height: 16px; accent-color: var(--workspace-accent); }
+.projection-subset-picker__list span { white-space: normal; overflow-wrap: anywhere; }
+.projection-subset-picker__header :is(span, button, label), .projection-subset-picker__validation,
+.projection-controls__group .projection-controls__label, .projection-controls__group .projection-segments button { font-size: 12px; }
+.projection-subset-picker__header :is(button, input), .projection-controls__group .projection-segments button { min-height: 34px; }
+.projection-controls__group .projection-segments { flex-wrap: wrap; max-width: 100%; }
+.projection-controls__group .projection-segments button:focus-visible { outline-offset: -2px; }
+.projection-sample-picker { flex-wrap: wrap; }
+.projection-sample-picker .entity-autocomplete { max-width: 100%; min-width: 0; }
+@media (max-width: 700px) {
+  .projection-subset-picker__header input { width: 100%; min-width: 0; }
+  .projection-controls__group .projection-segments button, .projection-subset-picker__header :is(button,input),
+  .projection-subset-picker__list label { min-height: 40px; }
+}
+.subset-list-skip:not(:focus) { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+.subset-list-skip:focus { margin: 8px 4px; padding: 6px 12px; }
+@media (max-width: 700px) {
+  .projection-controls__group .projection-segments:has([data-mode="sample"]):has([data-mode="subset"]) {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .projection-controls__group .projection-segments [data-mode] { flex: 1 1 30%; }
+  .projection-subset-picker__header { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .projection-subset-picker__header :is(label, input, span) { grid-column: 1 / -1; }
+}

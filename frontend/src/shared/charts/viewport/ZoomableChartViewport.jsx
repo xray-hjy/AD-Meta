@@ -1,15 +1,37 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { select, zoom, zoomIdentity } from 'd3';
+import ChartViewport from './ChartViewport';
 import ChartViewportControls from './ChartViewportControls';
 import { constrainCamera, fitCamera, visibleWorld, zoomCamera, rangeCamera, resizeCamera } from './chartCamera';
 import { chartNavigationLayout, CHART_NAVIGATION_GAP, CHART_NAVIGATION_PANEL_HEIGHT } from './navigation/chartNavigationLayout';
 import './chart-zoom.css';
 
-const PANEL_STACK_SPACE = 64;
+const PANEL_STACK_SPACE = 20;
 const MIN_PLOT_HEIGHT = 100;
 
+// D3 cancels every touchmove once a gesture starts. Let a single finger
+// swiping out of a vertical boundary start a native page scroll instead.
+function allowTouchScrollAtEdges(surface, cameraRef, world, plot, navigationAxis) {
+  const move = surface.on('touchmove.zoom');
+  if (!move) return;
+  let start, pageScroll;
+  surface.on('touchstart.edge', event => {
+    start = event.touches.length === 1 ? event.touches[0] : null;
+    pageScroll = undefined;
+  }, { capture: true, passive: true });
+  surface.on('touchmove.zoom', function (event) {
+    if (start && pageScroll === undefined && event.touches.length === 1 && cameraRef.current) {
+      const dy = event.touches[0].clientY - start.clientY;
+      const dx = event.touches[0].clientX - start.clientX;
+      const { y, height } = visibleWorld(cameraRef.current, world, plot, navigationAxis);
+      pageScroll = Math.abs(dy) > Math.abs(dx) && (dy > 0 ? y < .001 : y + height > world.height - .001);
+    }
+    if (!pageScroll) move.call(this, event);
+  }, { passive: false });
+}
+
 // Chart adapters draw in these coordinates; labels and tooltips are not CSS-scaled.
-export default function ZoomableChartViewport({ world, resetKey, preview, insets, children, toolbarTarget, coordinateKey, remapCamera, viewportHeight, minimumViewportHeight, navigationAxis = 'both', navigationUnit = 1, initialScale, initialNavigationOpen = true, showNavigation = true, showZoomToolbar = true, overlayZoomToolbar = false, fitTopPadding = 0, previewStretch = false, renderFooter: Footer, footerProps, extraBottom = 0, extraRight = 0, navigationDockBottom, navigationBottomInset = 95, navigationActions, nativeWheel = false, wheelZoom = true, touchPan = false, interactionLocked = false, ariaLabel = '可缩放图表' }) {
+export default function ZoomableChartViewport({ world, resetKey, preview, insets, children, toolbarTarget, coordinateKey, remapCamera, viewportHeight, minimumViewportWidth, minimumPlotWidth, minimumViewportHeight, navigationAxis = 'both', navigationUnit = 1, initialScale, initialNavigationOpen = true, showNavigation = true, showZoomToolbar = true, overlayZoomToolbar = false, fitTopPadding = 0, previewStretch = false, renderFooter: Footer, footerProps, extraBottom = 0, extraRight = 0, navigationDockBottom, navigationBottomInset = 95, navigationActions, nativeWheel = false, wheelZoom = true, touchPan = false, interactionLocked = false, ariaLabel = '可缩放图表' }) {
   const initialLeft = initialScale == null ? 0 : insets.left, initialTop = initialScale == null ? 0 : insets.top;
   const hostRef = useRef(null), behaviorRef = useRef(null), cameraRef = useRef(initialScale == null ? null : { k: initialScale, x: initialLeft, y: initialTop }), modeRef = useRef(initialScale == null ? 'fit' : 'manual');
   const [dimensions, setDimensions] = useState({ width: 1000, height: 560 });
@@ -44,12 +66,12 @@ export default function ZoomableChartViewport({ world, resetKey, preview, insets
     window.addEventListener('resize', measure);
     return () => { observer?.disconnect(); window.removeEventListener('resize', measure); };
   }, []);
-  const plotLeft = Math.min(insets.left, dimensions.width * .35);
+  const plotLeft = Math.min(insets.left, Math.max(insets.minLeft || 0, dimensions.width * .35));
   const availableWidth = dimensions.width - plotLeft - extraRight;
-  const { panelWidth, placement, reserveRight } = chartNavigationLayout({ width: dimensions.width, left: plotLeft, right: extraRight });
+  const { panelWidth, placement, reserveRight } = chartNavigationLayout({ width: dimensions.width, left: plotLeft, right: extraRight, minPlotWidth: minimumPlotWidth });
   const stackedNavigation = navigationOpen && placement === 'bottom';
   const navigationRight = navigationOpen && placement === 'side' ? reserveRight : CHART_NAVIGATION_GAP;
-  const navigationBottom = stackedNavigation ? Math.max(navigationBottomInset, navigationHeight + PANEL_STACK_SPACE) : navigationBottomInset;
+  const navigationBottom = stackedNavigation ? navigationBottomInset + navigationHeight + PANEL_STACK_SPACE : navigationBottomInset;
   const plot = useMemo(() => ({ left: plotLeft, top: insets.top,
     width: Math.max(80, availableWidth - navigationRight),
     height: Math.max(MIN_PLOT_HEIGHT, dimensions.height - insets.top - navigationBottom - extraBottom) }),
@@ -138,7 +160,8 @@ export default function ZoomableChartViewport({ world, resetKey, preview, insets
         if (event.target.closest?.('[data-native-zoom-control]')) return false;
         const bounds = host.getBoundingClientRect(), x = event.clientX - bounds.left, y = event.clientY - bounds.top;
         if (x < plot.left || x > plot.left + plot.width || y < plot.top || y > plot.top + plot.height) return false;
-        return event.type === 'wheel' ? event.altKey && !event.ctrlKey : (panMode || event.altKey) && !event.button && event.type !== 'dblclick';
+        return event.type === 'wheel' ? event.altKey && !event.ctrlKey && !event.metaKey && event.deltaY !== 0
+          : (panMode || event.altKey) && !event.button && event.type !== 'dblclick';
       }).on('zoom', event => {
         if (event.sourceEvent) { cancelCameraMotion(); modeRef.current = 'manual'; }
         const next = { x: event.transform.x, y: event.transform.y, k: event.transform.k };
@@ -146,9 +169,10 @@ export default function ZoomableChartViewport({ world, resetKey, preview, insets
         setManualCamera(modeRef.current === 'fit' ? null : next);
       });
     behaviorRef.current = behavior;
-    select(host).call(behavior).on('dblclick.zoom', null);
+    const surface = select(host).call(behavior).on('dblclick.zoom', null);
+    if (touchPan) allowTouchScrollAtEdges(surface, cameraRef, world, plot, navigationAxis);
     apply(modeRef.current === 'fit' ? fitted : constrainCamera(cameraRef.current || fitted, world, plot, navigationAxis), modeRef.current);
-    return () => { cancelCameraMotion(); select(host).on('.zoom', null); behaviorRef.current = null; };
+    return () => { cancelCameraMotion(); surface.on('.zoom', null).on('.edge', null); behaviorRef.current = null; };
   }, [world, plot, fitted, minScale, maxScale, panMode, apply, resetKey, cancelCameraMotion, navigationAxis, nativeWheel, wheelZoom, touchPan, interactionLocked]);
   const scaleTo = useCallback((k, animate = true) => apply(zoomCamera(cameraRef.current || fitted, Math.min(maxScale, Math.max(minScale, k)), world, plot, undefined, navigationAxis), 'manual', animate),
     [apply, fitted, minScale, maxScale, world, plot, navigationAxis]);
@@ -187,25 +211,38 @@ export default function ZoomableChartViewport({ world, resetKey, preview, insets
     preview, actions: navigationActions, hint: wheelZoom ? undefined : "Alt + 拖动平移", stretch: previewStretch || navigationAxis !== 'both', ariaLabel: `${ariaLabel}全局预览`,
     onNavigate: (x, y) => apply(constrainCamera({ ...camera,
       x: plot.left - x * camera.k, y: plot.top - y * camera.k }, world, plot, navigationAxis)) } : null;
+  const wrapViewport = (content, dock) => minimumViewportWidth
+    ? <div className="zoomable-chart__scroll-layout">
+      <ChartViewport variant="natural" minHeight={0} minWidth={minimumViewportWidth} ariaLabel={`${ariaLabel}，可横向滚动`}>{content}</ChartViewport>
+      {dock}
+    </div>
+    : content;
   return <section className={overlayZoomToolbar ? 'zoomable-chart zoomable-chart--overlay-toolbar' : 'zoomable-chart'} aria-label={ariaLabel}>
     <ChartViewportControls toolbarTarget={toolbarTarget} zoom={zoomControls} navigation={navigation}>
-      {dock => <div ref={hostRef} className={`zoomable-chart__viewport${panMode ? ' is-panning' : ''}${canTouchPan ? ' is-touch-pannable' : ''}`} tabIndex={0} role="group"
+      {dock => wrapViewport(<div ref={hostRef} className={`zoomable-chart__viewport${panMode ? ' is-panning' : ''}${canTouchPan ? ' is-touch-pannable' : ''}`} tabIndex={0} role="group"
         style={{ height: stackHeight ? `calc(${baseHeight} + ${stackHeight}px)` : baseHeight,
           minHeight: stackedNavigation ? insets.top + navigationBottom + extraBottom + MIN_PLOT_HEIGHT : undefined }}
         aria-label={`${ariaLabel}视口；方向键平移，加减键缩放，Home 查看全图`} data-scale={camera.k}
         data-navigation-placement={navigationOpen ? placement : undefined}
         onKeyDown={event => {
           if (event.target !== event.currentTarget || event.ctrlKey || event.metaKey || event.altKey) return;
-          const delta = { ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80] }[event.key];
-          if (delta) { event.preventDefault(); apply(constrainCamera({ ...camera, x: camera.x + delta[0], y: camera.y + delta[1] }, world, plot, navigationAxis)); }
+          const delta = {
+            ArrowLeft: canPan.left && [-80, 0], ArrowRight: canPan.right && [80, 0],
+            ArrowUp: canPan.up && [0, -80], ArrowDown: canPan.down && [0, 80],
+          }[event.key];
+          if (delta) {
+            if (event.shiftKey) return;
+            event.preventDefault();
+            panBy(delta[0], delta[1]);
+          }
           else if (event.key === '+' || event.key === '=') { event.preventDefault(); scaleTo(camera.k * 1.35); }
           else if (event.key === '-') { event.preventDefault(); scaleTo(camera.k / 1.35); }
           else if (event.key === 'Home') { event.preventDefault(); apply(fitted, 'fit', true); }
         }}>
         {children({ camera, plot, dimensions, visible, panMode, onRange, onFit: () => apply(fitted, 'fit'),
           navigationPlacement: navigationOpen ? placement : null })}
-        {dock}
-      </div>}
+        {!minimumViewportWidth && dock}
+      </div>, dock)}
     </ChartViewportControls>
     {Footer && <Footer {...footerProps} visible={visible} onRange={onRange} />}
   </section>;

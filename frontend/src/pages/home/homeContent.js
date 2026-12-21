@@ -84,6 +84,7 @@ export const HOME_CHAPTERS = [
       title: '比较菌群组成，定位关注物种',
       description: '从 AD / NC 丰度比较入手，再用门级组成、分类层级和 PCoA 浏览群落结构。',
       action: '查看物种图集',
+      direct: '进入物种分析',
     },
     slides: [
       slide('species-abundance', '物种丰度对比', '横向比较 AD 与 NC 组的物种丰度。'),
@@ -107,6 +108,7 @@ export const HOME_CHAPTERS = [
       title: '从 KO 检出和贡献，查到通路',
       description: '按 KO 编号比较组间丰度与检出情况，也可查看整个群落的功能贡献和 DiTing 通路。',
       action: '查看 KO 图集',
+      direct: '进入 KO 分析',
     },
     slides: [
       slide('ko-abundance', 'KO 丰度对比', '按 KO 编号对照 AD 与 NC 两组丰度。'),
@@ -130,6 +132,7 @@ export const HOME_CHAPTERS = [
       title: '联查同一样本的物种与 KO',
       description: '查看配对样本、共同检出与批次对照。也可直接选择 KO，浏览代表 MAG 的注释分布。',
       action: '查看联合分析图集',
+      direct: '进入联合分析',
     },
     slides: [
       slide('joint-pca', '物种与 KO 的配对样本概览', '在两张 PCA 图之间定位同一样本。'),
@@ -154,6 +157,7 @@ export const HOME_CHAPTERS = [
       title: '查看代表 MAG 的分布与来源',
       description: '对照 AD / NC 丰度，从样本热图、分类和完整度等角度检查关注的 MAG。',
       action: '查看 MAG 图集',
+      direct: '进入 MAG 解析',
     },
     slides: [
       slide('mag-abundance', 'MAG 丰度对比', '按排名比较 AD 与 NC 组的代表 MAG 丰度。'),
@@ -178,6 +182,7 @@ export const HOME_CHAPTERS = [
       title: '查看 GMrepo 外部队列参考',
       description: '浏览研究目录、参考菌属与纳入规则，结合来源和快照核对可比较的记录。',
       action: '查看外部参考图集',
+      direct: '查阅 GMrepo',
     },
     slides: [
       slide('gmrepo-directory', 'GMrepo 研究目录', '按参考快照浏览外部研究和队列来源。'),
@@ -225,9 +230,12 @@ export const HOME_COPY = {
     title: ['从菌群组成，', '追溯到功能证据。'],
     lead: [
       '微脑智库是面向阿尔茨海默病（AD）脑肠轴研究的肠道菌群研发辅助工具。',
-      '在同一工作区对照物种、KO 和 MAG，追溯样本检出、关联与功能注释，并查阅 GMrepo 外部参考。',
+      '对照物种、KO 和 MAG，追溯样本检出与功能注释，查阅 GMrepo 外部队列。',
     ],
-    scrollCue: '向下浏览，了解图表与常用设置 ↓',
+    scrollCue: '查看数据与方法',
+    staticMode: '静态浏览',
+    staticHint: '停止首页动画，使用普通滚动浏览图集',
+    skip: '跳到分析领域',
     entryLabel: '选择分析领域',
     tabsLabel: '分析领域',
   },

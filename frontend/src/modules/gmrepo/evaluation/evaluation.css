@@ -107,7 +107,9 @@
 .evaluation-directory-table thead small { display: block; font-size: 11px; font-weight: 400; margin-top: 5px; }
 .evaluation-scope-note { padding: 0; font-size: 13px; line-height: 1.8; color: var(--color-text-muted); }
 .evaluation-registry .gmrepo-panel-heading h2 { font-size: 16px; color: var(--workspace-ink); }
-.evaluation-registry > .gmrepo-evidence { margin: 22px 0; }
+.evaluation-registry > .gmrepo-evidence,
+.gmrepo-panel > a + details,
+.reference-object-claim > details { margin-block-start: var(--space-3); }
 .evaluation-pipeline { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 30px; padding-left: 24px; }
 .evaluation-pipeline small { display: block; color: var(--color-text-muted); margin-top: 6px; }
 .gmrepo-page .gmrepo-summary { display: flex; flex-wrap: wrap; gap: 24px 48px; padding: 16px 0; border-bottom: 1px solid var(--color-border-soft); margin-top: 8px; }
@@ -240,4 +242,26 @@
 @media (max-width: 420px) {
   .reference-workspace .evaluation-resource-tabs { gap: 8px; }
   .reference-workspace .evaluation-resource-tabs a { padding-inline: 4px; font-size: 12px; }
+}
+
+.gmrepo-page .evaluation-header-context { color: #edf5ff; }
+.gmrepo-page .evaluation-header .topbar-home-link { min-height: 36px; display: inline-flex; align-items: center; }
+.candidate-controls {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+}
+.candidate-search { display: grid; gap: 6px; flex: 1 1 240px; min-width: 0; font-size: 13px; font-weight: 600; }
+.candidate-search input { width: 100%; min-width: 0; }
+.candidate-controls .evaluation-actions { flex-shrink: 1; font-size: 13px; }
+.candidate-controls :is(.analysis-button, input) { min-height: 38px; }
+.candidate-controls .gmrepo-note { flex-basis: 100%; margin: 0; }
+.candidate-panel .gmrepo-panel-heading h1 { font-size: clamp(21px, 2vw, 28px); margin: 0; line-height: 1.35; }
+.candidate-panel .gmrepo-panel-heading + .candidate-controls { border: 0; padding-top: 0; }
+@media (max-width: 800px) {
+  .gmrepo-page .evaluation-header nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .gmrepo-page .evaluation-header .topbar-home-link { padding: 6px 2px; justify-content: center; text-align: center; }
 }

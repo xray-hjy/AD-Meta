@@ -41,7 +41,7 @@
 }
 
 .admeta-home :focus-visible {
-  outline: 3px solid #6ca2f8;
+  outline: 3px solid #124eac;
   outline-offset: 3px;
 }
 
@@ -120,7 +120,6 @@
   --copy-progress: 0;
   --stage-center-x: 0px;
   --stage-top: 93px;
-  --intro-lift: max(0px, calc(42vh - 200px));
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -137,3 +136,6 @@
   }
 
 }
+
+.admeta-home :is(a, button, .chapter) { scroll-margin-top: var(--home-anchor-offset); }
+.admeta-home[data-static="true"] * { transition: none; animation: none; }

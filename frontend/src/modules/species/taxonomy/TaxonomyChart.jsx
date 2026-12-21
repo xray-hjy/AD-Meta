@@ -1436,6 +1436,7 @@ function TaxonomyChart({ data, mode = 'sunburst', projection = null }) {
         </TaxonomyViewport>
       </section>
       {mode === 'sankey' ? <EChartPageNavigation chart={sankeyChart} enabled={overviewVisible} ariaLabel="桑基图全局预览"
+        previewKey={displayOption}
         minTopVisibleHeight={adjustsWidth && overviewVisible ? 300 : undefined}
         actions={otherActions}
       /> : null}

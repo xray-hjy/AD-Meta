@@ -174,19 +174,6 @@
     padding-left: 0;
   }
 
-  .projection-audit__toolbar {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .projection-audit__filter-form {
-    grid-template-columns: 1fr;
-  }
-
-  .projection-audit__filter-actions button {
-    flex: 1;
-  }
-
   .projection-audit__summary {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

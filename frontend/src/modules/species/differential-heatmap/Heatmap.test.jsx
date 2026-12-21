@@ -333,6 +333,9 @@ test('zooms the lightbox around the mouse cursor on wheel', () => {
     bottom: 850,
   }));
 
+  expect(fireEvent.wheel(viewport, { deltaX: 120, deltaY: 0 })).toBe(true);
+  expect(fireEvent.wheel(viewport, { deltaY: -100, ctrlKey: true })).toBe(true);
+  expect(fireEvent.wheel(viewport, { deltaY: -100, metaKey: true })).toBe(true);
   fireEvent.wheel(viewport, {
     clientX: 350,
     clientY: 250,

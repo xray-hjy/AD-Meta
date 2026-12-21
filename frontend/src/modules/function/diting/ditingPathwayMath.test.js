@@ -5,7 +5,7 @@ import { GridComponent, LegendComponent, TitleComponent, TooltipComponent } from
 import { SVGRenderer } from 'echarts/renderers';
 import { setPlatformAPI } from 'zrender/lib/core/platform';
 import { clusterOrder, density, empiricalCdf, summarize, swarmOffsets, zScores } from './ditingPathwayMath';
-import { buildPathwayOption, PATHWAY_VIEWS, prepareHeatmap } from './ditingPathwayOptions';
+import { buildPathwayOption, PATHWAY_VIEWS, pathwayFacetBounds, pathwayFacetHeight, prepareHeatmap } from './ditingPathwayOptions';
 
 describe('pathway observation and distribution calculations', () => {
   it('retains the entire mass of tied zeros in an empirical CDF', () => {
@@ -76,9 +76,11 @@ it.each(['raincloud', 'violin', 'swarm'])('%s draws the zero marker above the bo
     colors: { AD: '#d55e00', NC: '#0072b2' }, group: 'AD', transform: 'raw' });
   const chart = init(null, null, { renderer: 'svg', ssr: true, width: 1200, height: 600 });
   try {
+    option.legend.show = false;
     option.yAxis[0].max = 1;
     chart.setOption(option);
     const svg = new DOMParser().parseFromString(chart.renderToSVGString(), 'image/svg+xml');
+    expect([...svg.querySelectorAll('text')].some(node => node.textContent === 'AD')).toBe(true);
     const markers = svg.querySelectorAll('circle[ecmeta_series_index="1"]');
     const zero = markers[0];
     const box = svg.querySelector('[ecmeta_series_index="0"]');
@@ -88,4 +90,17 @@ it.each(['raincloud', 'violin', 'swarm'])('%s draws the zero marker above the bo
     expect(zero.closest('[clip-path]')).toBeNull();
     expect(box.compareDocumentPosition(zero) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   } finally { chart.dispose(); }
+});
+
+it('keeps all distribution facets inside the canvas when changing columns', () => {
+  for (const width of [226, 390, 719, 720, 1200]) {
+    const height = pathwayFacetHeight(5, width);
+    const cells = Array.from({ length: 5 }, (_, i) => pathwayFacetBounds(i, 5, width, height));
+    expect(cells[1].left).toBe(width < 720 ? 0 : width / 2);
+    expect(cells.at(-1).top + cells.at(-1).height).toBeCloseTo(height);
+    for (const cell of cells) {
+      expect(cell.left + cell.width).toBeLessThanOrEqual(width);
+      expect(cell.height).toBeGreaterThan(320);
+    }
+  }
 });

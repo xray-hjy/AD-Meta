@@ -97,6 +97,8 @@ const HeatmapSurface = memo(function HeatmapSurface({ model, transposed, rowAxis
   const matrixTop = Math.max(plot.top, camera.y);
   const headerOffset = matrixTop - plot.top;
   const rowLabelX = matrixLeft - annotationWidth - (trees.left.length ? TREE_SPACE : 0) - ROW_LABEL_GAP;
+  const legendWidth = Math.min(140, Math.max(60, dimensions.width - 148));
+  const legendLeft = Math.max(6, Math.min(matrixLeft, dimensions.width - legendWidth - 142));
   const axisBottom = Math.min(plot.top + plot.height, camera.y + yCount * CELL_H * camera.k);
   const columnLabelBottom = Math.min(axisBottom + 90, dimensions.height - 8);
   const view = useMemo(() => ({ data, transposed, image, camera: { x: camera.x, y: camera.y, k: camera.k }, plot, dimensions,
@@ -121,7 +123,7 @@ const HeatmapSurface = memo(function HeatmapSurface({ model, transposed, rowAxis
           width={transposed ? model.annotations.length * 14 : plot.width} height={transposed ? plot.height : model.annotations.length * 14} /></clipPath>
       </defs>
       <g className="mag-heatmap-color-legend">
-        <HeatmapScale x={matrixLeft} y={headerOffset + 8} colors={model.colors} min={model.min} max={model.max} format={number}
+        <HeatmapScale x={legendLeft} width={legendWidth} y={headerOffset + 8} colors={model.colors} min={model.min} max={model.max} format={number}
           center={model.z ? 0 : undefined} tickPlacement="side" label={model.z ? '按 MAG 标准化 Z-score' : 'log10(1 + 丰度%)'} />
       </g>
       <g className="mag-heatmap-annotations" clipPath={`url(#${uid}-annotations)`}>{model.annotationCells.filter(cell => cell.value[0] >= (transposed ? yStart : xStart) && cell.value[0] < (transposed ? yEnd : xEnd)).map(cell => {

@@ -1,4 +1,4 @@
-.taxonomy-explorer { display: grid; gap: 16px; width: 100%; min-width: 0; container-type: inline-size; container-name: taxonomy-explorer; }
+.taxonomy-explorer { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--chart-disclosure-gap, var(--space-3)); width: 100%; min-width: 0; container-type: inline-size; container-name: taxonomy-explorer; }
 .taxonomy-explorer__setup {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -116,7 +116,7 @@
 .taxonomy-explorer__facts div { padding: 8px; border: 1px solid var(--color-border); border-radius: 6px; background: var(--workspace-header-background); }
 .taxonomy-explorer__facts dt { font-size: 11px; color: var(--color-text-muted); }
 .taxonomy-explorer__facts dd { margin: 0; font-weight: 600; }
-.taxonomy-explorer__guide { display: grid; gap: 12px; }
+.taxonomy-explorer__guide { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .taxonomy-explorer__guide h4 { margin: 0 0 4px; font-size: 12px; }
 .taxonomy-explorer__guide p { color: var(--color-text-muted); margin: 0; line-height: 1.65; overflow-wrap: anywhere; }
 .taxonomy-explorer__guide p + p, .taxonomy-explorer__guide .data-table-viewport { margin-top: 6px; }

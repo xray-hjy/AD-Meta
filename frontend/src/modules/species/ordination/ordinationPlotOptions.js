@@ -154,7 +154,7 @@ export function ordinationOption({
     },
     grid,
     dataZoom: [
-      { type: 'inside', xAxisIndex: 0, yAxisIndex: 0, filterMode: 'none', zoomOnMouseWheel: true, moveOnMouseMove: true, minSpan: 2 },
+      { type: 'inside', xAxisIndex: 0, yAxisIndex: 0, filterMode: 'none', zoomOnMouseWheel: 'alt', moveOnMouseMove: true, minSpan: 2 },
     ],
     xAxis: {
       type: 'value',

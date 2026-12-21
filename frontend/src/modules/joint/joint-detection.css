@@ -53,6 +53,7 @@
   font-size: 12px;
 }
 .joint-detection, .joint-detection__details { min-width: 0; scroll-margin-top: 12px; }
+.joint-detection__details { margin-block: var(--chart-disclosure-gap, var(--space-3)); }
 .joint-detection :is(.joint-pair-chart-body, .joint-detection__cohort):focus-visible,
 .joint-detection__details:focus-visible { outline: 2px solid var(--workspace-accent); outline-offset: 3px; }
 

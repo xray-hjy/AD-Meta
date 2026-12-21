@@ -88,7 +88,7 @@ export default function EChartDataZoomViewport({ chart: Chart, option, showNavig
       let current = chart.getOption();
       if (!current) return;
       const canvasWidth = chart.getDom().clientWidth;
-      if (navigationEnabled && canvasWidth && chart.getWidth() !== canvasWidth) {
+      if (canvasWidth && chart.getWidth() !== canvasWidth) {
         chart.resize({ width: canvasWidth });
         current = chart.getOption();
       }

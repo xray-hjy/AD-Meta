@@ -42,6 +42,7 @@ export default function AppShell({ topbar, sidebar, main, tone = 'species' }) {
   return (
     <SidebarContext.Provider value={sidebarState}>
       <div className={`app app--${tone}${collapsed ? ' app--sidebar-collapsed' : ''}`}>
+        <a className="skip-link mobile-result-jump" href="#analysis-results">跳到当前分析结果</a>
         {topbar}
         <div className="app-body">
           <div

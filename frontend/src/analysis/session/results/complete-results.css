@@ -67,6 +67,9 @@
 }
 .complete-species-table .data-table :is(th, td) { vertical-align: middle; }
 .complete-species-table .complete-species-compact-link { display: none; }
+@container query-table (max-width: 360px) {
+  .complete-species-table .data-table :is(.complete-species-check, .complete-species-name) { inset-inline-start: auto; }
+}
 @container query-table (max-width: 680px) {
   .complete-species-table .data-table { --species-column: clamp(124px, 46cqi, 214px); }
   .complete-species-table--selectable .data-table { --selection-column: 68px; }

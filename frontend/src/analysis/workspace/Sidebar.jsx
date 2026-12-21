@@ -27,7 +27,6 @@ export default function Sidebar({
       <section className="sidebar-section">
         <div className="sidebar-section__header">
           <h3 className="sidebar-heading">分析模块</h3>
-          <span className="sidebar-section__status">稳定入口</span>
         </div>
         <AnalysisDomainNav
           datasets={datasets}

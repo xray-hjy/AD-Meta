@@ -6,12 +6,12 @@ import useEChartNavigationPreview from './useEChartNavigationPreview';
 
 import { navigatePageChart, pageChartGeometry } from '../viewport/pageChartGeometry';
 
-export default function EChartPageNavigation({ chart, enabled = true, ariaLabel, actions, minTopVisibleHeight = 60 }) {
+export default function EChartPageNavigation({ chart, enabled = true, previewKey, ariaLabel, actions, minTopVisibleHeight = 60 }) {
   const [geometry, setGeometry] = useState(null);
   const [panelHeight, setPanelHeight] = useState(CHART_NAVIGATION_PANEL_HEIGHT);
   const [preferredOpen, setPreferredOpen] = useState(null);
   const showDock = enabled || Boolean(actions);
-  const preview = useEChartNavigationPreview(chart, enabled);
+  const preview = useEChartNavigationPreview(chart, enabled, previewKey);
   useEffect(() => {
     if (!showDock || !chart || chart.isDisposed()) return undefined;
     const surface = chart.getDom();

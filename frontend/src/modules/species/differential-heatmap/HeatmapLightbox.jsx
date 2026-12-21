@@ -75,6 +75,7 @@ export default function HeatmapLightbox({ image, onClose }) {
     const viewport = viewportRef.current;
     if (!viewport) return undefined;
     const handleWheel = event => {
+      if (event.ctrlKey || event.metaKey || !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
       event.preventDefault();
       zoomAt(event.deltaY > 0 ? -0.2 : 0.2, event.clientX, event.clientY);
     };

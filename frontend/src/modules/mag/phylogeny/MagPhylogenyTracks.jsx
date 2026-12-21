@@ -214,7 +214,7 @@ export default function MagPhylogenyTracks({ data, mode, onSelect }) {
   useEffect(() => {
     const node = scrollRef.current;
     const onWheel = event => {
-      if (!event.altKey || event.deltaY === 0 || !svgRef.current) return;
+      if (!event.altKey || event.ctrlKey || event.metaKey || event.deltaY === 0 || !svgRef.current) return;
       event.preventDefault();
       const { rect, clip } = chartFrame(svgRef.current);
       const pointer = transposed ? event.clientX : event.clientY;
@@ -280,9 +280,15 @@ export default function MagPhylogenyTracks({ data, mode, onSelect }) {
     <div ref={stageRef} className={`mag-phylogeny-stage${hasSideRange ? ' mag-phylogeny-stage--rail' : ''}`}>
       <div ref={scrollRef} className={`mag-phylogeny-scroll${panMode ? ' is-panning' : ''}`} tabIndex={0} role="group" aria-label="MAG 系统发育树与功能轨道"
         onKeyDown={event => {
-          if (event.target !== event.currentTarget) return;
-          const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
-          if (direction) { event.preventDefault(); pan(direction[0] * step * 3, direction[1] * step * 3); }
+          if (event.target !== event.currentTarget || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+          const direction = {
+            ArrowLeft: canPan.left && [-1, 0], ArrowRight: canPan.right && [1, 0],
+            ArrowUp: canPan.up && [0, -1], ArrowDown: canPan.down && [0, 1],
+          }[event.key];
+          if (direction) {
+            event.preventDefault();
+            pan(direction[0] * step * 3, direction[1] * step * 3);
+          }
         }}
         onPointerDownCapture={event => {
           suppressClick.current = false;

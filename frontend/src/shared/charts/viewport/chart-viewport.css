@@ -53,6 +53,26 @@
   overflow-x: auto;
 }
 
+.chart-viewport--natural > .chart-viewport__canvas,
+.chart-viewport--natural > .chart-viewport__canvas > * {
+  height: auto;
+}
+
+.chart-viewport__scroll-hint {
+  position: sticky;
+  left: 0;
+  padding: 8px 4px;
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.chart-viewport--natural:focus-visible {
+  outline: 2px solid var(--workspace-accent);
+  outline-offset: -2px;
+}
+
 .chart-viewport--scroll > .chart-viewport__canvas {
   min-width: var(--chart-viewport-min-width, 0px);
 }

@@ -123,7 +123,7 @@ test('home page opens the analysis workspace and passes the accessibility gate',
   page.on('pageerror', error => runtimeErrors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') runtimeErrors.push(message.text()); });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /物种、KO、MAG，\s*在一个工作区里查看。/, level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /从菌群组成，\s*追溯到功能证据。/, level: 1 })).toBeVisible();
   await expectNoBlockingAccessibilityViolations(page);
   await page.screenshot({ path: test.info().outputPath('home-desktop.png') });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -239,6 +239,22 @@ test('heatmap reports the current result and supports interaction when candidate
   const downloadPromise = downloadImage(page, '导出AD 组丰度热图', 'PNG', page);
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^heatmap_AD-abundance_.*\.png$/);
+});
+
+test('expanded abundance tables and filters stay inside the chart frame', async ({ page }) => {
+  await page.goto(`/analysis/abundance?dataset=${SPECIES_DATASET}&chart=species`);
+  const audit = page.locator('details.projection-audit');
+  await audit.locator('summary').click();
+  await expect(audit.locator('.projection-audit__filter-form')).toBeVisible();
+  await expect(audit.locator('.data-query-table__bar').first()).toBeVisible();
+  for (const width of [1440, 1024, 390, 320]) {
+    await page.setViewportSize({ width, height: 850 });
+    await expect.poll(() => audit.evaluate(element => {
+      const frame = element.closest('.chart-frame');
+      const controls = element.querySelectorAll('.projection-audit__toolbar, .data-query-table__bar, .data-query-table__handles');
+      return [frame, element, ...controls].every(node => node.scrollWidth <= node.clientWidth + 1);
+    })).toBe(true);
+  }
 });
 
 test('chart data and projection audit details stack without overlap', async ({ page }) => {

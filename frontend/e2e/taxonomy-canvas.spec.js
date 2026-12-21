@@ -86,8 +86,10 @@ test('Sankey can disable hover emphasis and swap axes while keeping details and 
     while (fiber && !chart) { chart = fiber.stateNode?.getEchartsInstance?.(); fiber = fiber.return; }
     const { nodes, edges } = chart.getModel().getSeriesByIndex(0).getGraph();
     return {
-      nodes: Object.fromEntries(nodes.map(node => [node.id, { ...node.getLayout(), hover: node.getGraphicEl().hoverState || 0 }])),
-      edges: edges.map(edge => ({ ...edge.getGraphicEl().shape, value: edge.getValue(), thickness: edge.getLayout().dy })),
+      nodes: Object.fromEntries(nodes.map(node => [node.id, { ...node.getLayout(), hover: node.getGraphicEl().hoverState || 0,
+        patterned: Boolean(node.getGraphicEl().style.decal) }])),
+      edges: edges.map(edge => ({ ...edge.getGraphicEl().shape, value: edge.getValue(), thickness: edge.getLayout().dy,
+        patterned: Boolean(edge.getGraphicEl().style.decal) })),
     };
   });
   const highlight = page.getByRole('button', { name: '悬停高亮' });
@@ -101,11 +103,24 @@ test('Sankey can disable hover emphasis and swap axes while keeping details and 
   await expect(highlight).toHaveAttribute('aria-pressed', 'true');
   await moveToMajor();
   await expect.poll(async () => (await drawing()).nodes.minor.hover).toBe(1);
+  await expect(page.locator(`${surface} b`).filter({ hasText: /^Major phylum$/ })).toBeVisible();
+  const focused = await drawing();
+  expect(focused.nodes.major.patterned).toBe(true);
+  expect(focused.edges.some(edge => edge.patterned)).toBe(false);
+  const major = await sankeyNodePoint(page, 'major');
+  // The node's text label is also a hit target. Aim halfway along the ribbon.
+  const firstEdge = focused.edges[0];
+  await page.mouse.move(major.x + focused.nodes.major.dx / 2 + (firstEdge.x2 - firstEdge.x1) / 2, major.y);
+  await expect(page.locator(surface).getByText(/Major phylum → Class A/)).toBeVisible();
+  await expect.poll(async () => (await drawing()).edges.map(edge => edge.patterned)).toEqual([true, false, false]);
+  await moveToMajor();
+  await expect.poll(async () => (await drawing()).edges[0].patterned).toBe(false);
   await highlight.click();
   await expect(highlight).toHaveAttribute('aria-pressed', 'false');
   await moveToMajor();
   await expect(page.locator(`${surface} b`).filter({ hasText: /^Major phylum$/ })).toBeVisible();
   const horizontal = await drawing();
+  expect(horizontal.edges.every(edge => edge.patterned)).toBe(true);
   expect(horizontal.nodes.major.hover).toBe(0);
   expect(horizontal.nodes.minor.hover).toBe(0);
   expect(horizontal.nodes['class-a'].x).toBeGreaterThan(horizontal.nodes.major.x);

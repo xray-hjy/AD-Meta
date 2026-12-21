@@ -149,7 +149,7 @@ export default memo(function MagPhylogenySurface({
   };
   function handleKeys(event) {
     const target = datumElement(event);
-    if (!target) return;
+    if (!target || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       select(event);
@@ -168,12 +168,13 @@ export default memo(function MagPhylogenySurface({
       case 'End': leaf = end - 1; break;
       default: return;
     }
-    event.preventDefault();
     const item = track < 0 ? 'data-phylogeny-leaf' : `data-track-index="${track}"`;
     const targetIndex = `[data-leaf-index="${leaf}"]`;
     const next = event.currentTarget.querySelector(`[${item}]${targetIndex}`)
       || event.currentTarget.querySelector(`[data-phylogeny-leaf]${targetIndex}`);
-    next?.focus();
+    if (!next || next === target) return;
+    event.preventDefault();
+    next.focus();
   }
   return <svg ref={ref} xmlns="http://www.w3.org/2000/svg" width={width} height={height} viewBox={`0 0 ${width} ${height}`}
     role="group" aria-label="MAG 系统发育及功能轨道" data-phylogeny-surface data-leaf-start={start} data-leaf-end={end}

@@ -1,6 +1,6 @@
 import StyledSelect from '../../../shared/ui/selection/StyledSelect';
 import SegmentedControl from '../../../shared/ui/selection/SegmentedControl';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { EntityCombobox } from '../../../shared/ui/selection/EntityAutocomplete';
 import AnalysisTopNControl from '../selection/AnalysisTopNControl';
 import {
@@ -24,8 +24,15 @@ function selectedMode(scope) {
   return scope.mode === 'group' ? scope.groups[0] : scope.mode;
 }
 
+function scopeLabel(scope) {
+  if (scope.mode === 'subset') return `自定义子集（${scope.sampleCodes.length} 个样本）`;
+  if (scope.mode === 'sample') return `样本 ${scope.sampleCodes[0]}`;
+  return MODE_OPTIONS.find(option => option.key === selectedMode(scope))?.label || scope.mode;
+}
+
 export default function AnalysisScopeToolbar({
   scope,
+  scopeContext,
   topN,
   parameters = EMPTY_PARAMETERS,
   samples,
@@ -45,23 +52,34 @@ export default function AnalysisScopeToolbar({
   const descriptionId = useId();
   const externalParameters = Boolean(renderDraftControls);
   const [query, setQuery] = useState('');
+  const [onlySelected, setOnlySelected] = useState(false);
+  const groupRef = useRef(null);
+  const searchRef = useRef(null);
+  const listEnd = useRef(null);
+  const appliedMode = selectedMode(scope);
   const [pendingScope, setPendingScope] = useState(scope);
   const [draftCodes, setDraftCodes] = useState(scope.sampleCodes);
   const [selectionMode, setSelectionMode] = useState(selectedMode(scope));
   const [draftParameters, setDraftParameters] = useState(parameters);
 
-  useEffect(() => {
-    setPendingScope(scope);
-    setDraftCodes(scope.sampleCodes);
-    setSelectionMode(selectedMode(scope));
-  }, [scope]);
+  const resetScope = applied => {
+    setPendingScope(applied);
+    setDraftCodes(applied.sampleCodes);
+    setSelectionMode(selectedMode(applied));
+    setOnlySelected(false);
+    setQuery('');
+  };
+  // A new URL for pagination or Top N can contain the same applied scope.
+  const appliedKey = JSON.stringify(scope);
+  useEffect(() => { resetScope(JSON.parse(appliedKey)); }, [appliedKey, scopeContext]);
   useEffect(() => setDraftParameters(parameters), [parameters]);
 
   const filteredSamples = useMemo(() => {
     const term = query.trim().toLowerCase();
-    if (!term) return samples;
-    return samples.filter(sample => sample.sampleCode.toLowerCase().includes(term));
-  }, [query, samples]);
+    const selected = new Set(draftCodes);
+    return samples.filter(sample => (!onlySelected || selected.has(sample.sampleCode))
+      && sample.sampleCode.toLowerCase().includes(term));
+  }, [draftCodes, onlySelected, query, samples]);
 
   const mode = selectionMode;
   const resolvedPolicy = useMemo(() => analysisPolicy || ({
@@ -112,22 +130,26 @@ export default function AnalysisScopeToolbar({
   };
   const changeMode = nextMode => {
     setSelectionMode(nextMode);
-    if (nextMode === 'AD' || nextMode === 'NC') {
-      commit(scopeForMode(nextMode));
-      return;
-    }
-    if (nextMode === 'cohort') {
-      commit(scopeForMode('cohort'));
-      return;
-    }
-    const initialCodes = nextMode === 'sample'
-      ? draftCodes.slice(0, 1)
-      : draftCodes.length >= 2 ? draftCodes : [];
-    setDraftCodes(initialCodes);
-    if (initialCodes.length >= (nextMode === 'sample' ? 1 : 2)) {
-      commit({ mode: nextMode, groups: [], sampleCodes: initialCodes });
-    }
+    // Opening a picker must never implicitly submit a draft or pick its first row.
+    if (nextMode === 'sample' || nextMode === 'subset') return;
+    if (nextMode === appliedMode) { resetScope(scope); return; }
+    commit(scopeForMode(nextMode));
   };
+  const draftScope = mode === 'subset' ? draftSubsetScope
+    : mode === 'sample' && pendingScope.mode !== 'sample' ? scopeForMode('sample') : pendingScope;
+  const scopeChanged = JSON.stringify(draftScope) !== appliedKey;
+  const cancelScope = () => {
+    resetScope(scope);
+    const group = groupRef.current;
+    const appliedButton = group?.querySelector('[data-mode="' + appliedMode + '"]');
+    (appliedButton || group?.querySelector('button:enabled'))?.focus();
+  };
+  const scopeStatus = !initializing && !samplesLoading && (
+    <div className="projection-scope-status" data-pending={scopeChanged}>
+      <span role="status">{scopeChanged ? '范围未应用 · ' : ''}当前范围为{scopeLabel(scope)}</span>
+      {scopeChanged && <button type="button" className="analysis-button" onClick={cancelScope}>取消范围修改</button>}
+    </div>
+  );
 
   const toggleSubsetSample = code => {
     setDraftCodes(current => current.includes(code)
@@ -136,13 +158,14 @@ export default function AnalysisScopeToolbar({
   };
 
   const scopeFields = (
-    <div className="projection-controls__group">
+    <div className="projection-controls__group" ref={groupRef}>
       <span className="projection-controls__label">分析范围</span>
       <SegmentedControl className="projection-segments" role="group" aria-label="分析范围"
         aria-describedby={scopeDescription ? descriptionId : undefined}>
         {visibleOptions.map(option => (
           <button
             key={option.key}
+            data-mode={option.key}
             type="button"
             className={mode === option.key ? 'is-active' : ''}
             aria-pressed={mode === option.key}
@@ -192,7 +215,7 @@ export default function AnalysisScopeToolbar({
 
   const scopeHint = !initializing && !currentScopeSupported ? (
     <p className="projection-controls__notice">
-      当前图不支持“{MODE_OPTIONS.find(option => option.key === mode)?.label || mode}”，请选择上方可用范围。
+      当前图不支持“{scopeLabel(scope)}”，请选择上方可用范围。
     </p>
   ) : !initializing && !samplesLoading && !currentValidation.valid ? (
     <p className="projection-controls__notice">当前范围不可计算：{currentValidation.reason}</p>
@@ -200,30 +223,31 @@ export default function AnalysisScopeToolbar({
     <p className="projection-controls__hint">范围要求：{resolvedPolicy.scope.requirement}</p>
   ) : null;
 
-  const samplePicker = currentScopeSupported && mode === 'sample' ? (
+  const samplePicker = allowedScopes.includes('sample') && mode === 'sample' ? (
     <div className="projection-sample-picker">
       <label htmlFor="single-analysis-sample">选择样本</label>
       <EntityCombobox
         id="single-analysis-sample"
         label="选择样本"
-        value={scope.mode === 'sample' ? scope.sampleCodes[0] || '' : ''}
+        value={pendingScope.mode === 'sample' ? pendingScope.sampleCodes[0] || '' : ''}
         disabled={samplesLoading}
         loading={samplesLoading}
         placeholder={samplesLoading ? '正在读取样本...' : '搜索并选择样本'}
         entries={samples.map(sample => ({ key: sample.sampleCode, value: sample.sampleCode, label: sample.sampleCode,
           detail: `${sample.sampleCode} · ${sample.phenotype}`, kind: sample.phenotype, aliases: [sample.phenotype] }))}
         onChange={sampleCode => {
-          if (sampleCode) commit({ mode: 'sample', groups: [], sampleCodes: [sampleCode] });
+          if (sampleCode) commit(scopeForMode('sample', [sampleCode]));
         }}
       />
     </div>
   ) : null;
 
-  const subsetPicker = currentScopeSupported && mode === 'subset' ? (
+  const subsetPicker = allowedScopes.includes('subset') && mode === 'subset' ? (
     <div className="projection-subset-picker">
       <div className="projection-subset-picker__header">
         <label htmlFor="subset-sample-search">{externalParameters ? '选择子集样本' : '选择至少两个样本'}</label>
         <input
+          ref={searchRef}
           id="subset-sample-search"
           type="search"
           value={query}
@@ -231,45 +255,59 @@ export default function AnalysisScopeToolbar({
           disabled={samplesLoading}
           onChange={event => setQuery(event.target.value)}
         />
-        <span>
+        <span aria-live="polite">
           已选 {draftCodes.length} · AD {subsetValidation.groupCounts.AD || 0} · NC {subsetValidation.groupCounts.NC || 0}
         </span>
+        <button type="button" className="projection-subset-picker__filter" aria-pressed={onlySelected}
+          disabled={samplesLoading} onClick={() => setOnlySelected(value => !value)}>只看已选</button>
         {!externalParameters && <button
           type="button"
-          disabled={samplesLoading || !subsetValidation.valid}
-          onClick={() => commit({ mode: 'subset', groups: [], sampleCodes: draftCodes })}
+          disabled={samplesLoading || !subsetValidation.valid || !scopeChanged}
+          onClick={() => commit(draftSubsetScope)}
         >
           应用范围
         </button>}
       </div>
       {!externalParameters && !samplesLoading && !subsetValidation.valid ? (
-        <p className="projection-subset-picker__validation">{subsetValidation.reason}</p>
+        <p role="status" className="projection-subset-picker__validation">{subsetValidation.reason}</p>
       ) : null}
-      <div className="projection-subset-picker__list">
+      {!samplesLoading && !filteredSamples.length && <div className="projection-subset-picker__empty">
+        <span role="status">{!samples.length ? '当前没有可选样本' : onlySelected && !draftCodes.length ? '尚未勾选样本' : '没有符合条件的样本'}</span>
+        {(onlySelected || query) && <button type="button" className="analysis-button" onClick={() => {
+          setQuery(''); setOnlySelected(false); searchRef.current?.focus();
+        }}>显示全部样本</button>}
+      </div>}
+      {filteredSamples.length > 10 && <button type="button" className="subset-list-skip"
+        onClick={() => listEnd.current?.focus()}>跳过样本列表</button>}
+      <div className="projection-subset-picker__list" onKeyDown={event => {
+        if (event.key === 'Escape') { event.preventDefault(); searchRef.current?.focus(); }
+      }}>
         {filteredSamples.map(sample => (
           <label key={sample.sampleCode}>
             <input
               type="checkbox"
               checked={draftCodes.includes(sample.sampleCode)}
-              onChange={() => toggleSubsetSample(sample.sampleCode)}
+              onChange={event => {
+                if (onlySelected && !event.target.checked) searchRef.current?.focus({ preventScroll: true });
+                toggleSubsetSample(sample.sampleCode);
+              }}
             />
             <span>{sample.sampleCode}</span>
             <small>{sample.phenotype}</small>
           </label>
         ))}
       </div>
+      <div ref={listEnd} tabIndex={-1} />
     </div>
   ) : null;
 
-
   if (renderDraftControls) {
-    const draftScope = mode === 'subset' ? draftSubsetScope : pendingScope;
     const validation = validateAnalysisScope(resolvedPolicy, draftScope, samples);
     return renderDraftControls({
       scopeFields,
-      scopeDetails: samplePicker || subsetPicker,
+      scopeDetails: <>{scopeStatus}{samplePicker}{subsetPicker}</>,
       scope: draftScope,
-      scopeChanged: JSON.stringify(draftScope) !== JSON.stringify(scope),
+      scopeChanged,
       scopeReady: !samplesLoading && validation.valid,
       scopeIssue: !samplesLoading && !validation.valid ? validation.reason : '',
     });
@@ -284,6 +322,7 @@ export default function AnalysisScopeToolbar({
       </div>
       {parameterFields}
       {scopeHint}
+      {(scopeChanged || samplePicker || subsetPicker) && scopeStatus}
       {samplePicker}
       {subsetPicker}
       {chartControls ? (

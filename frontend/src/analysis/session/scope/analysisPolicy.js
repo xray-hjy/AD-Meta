@@ -42,7 +42,8 @@ export function validateAnalysisScope(policy, scope, samples) {
     };
   }
 
-  const minSamples = Number(scopePolicy.minSamples || 1);
+  // The scope URL represents a single sample separately from a subset.
+  const minSamples = Math.max(scope.mode === 'subset' ? 2 : 1, Number(scopePolicy.minSamples || 1));
   if (selected.length < minSamples) {
     return {
       valid: false,

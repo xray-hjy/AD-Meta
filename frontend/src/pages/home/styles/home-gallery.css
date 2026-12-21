@@ -30,7 +30,7 @@
 
 .admeta-home .stage-overline {
   font-size: 10px;
-  color: #75859c;
+  color: #52627c;
   font-weight: 800;
   letter-spacing: .12em;
   text-transform: uppercase;
@@ -157,55 +157,7 @@
     font-size: 10px;
   }
 
-  .admeta-home .round-button {
-    width: 28px;
-    height: 28px;
-    font-size: 17px;
-  }
-
-  .admeta-home .mobile-gallery {
-    display: block;
-    overflow: hidden;
-    margin: 8px 0 20px;
-    background: white;
-    border: 1px solid #cbd8e9;
-    border-radius: 10px;
-    box-shadow: 0 14px 35px rgba(27, 58, 102, .09);
-  }
-
-  .admeta-home .mobile-gallery__image {
-    display: block;
-    width: 100%;
-    height: 220px;
-    object-fit: contain;
-    background: #edf3fa;
-  }
-
-  .admeta-home .mobile-gallery__caption {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    min-height: 53px;
-    padding: 9px;
-    border-top: 1px solid var(--line);
-  }
-
-  .admeta-home .mobile-gallery__caption strong {
-    font-size: 12px;
-  }
-
-  .admeta-home .mobile-gallery__actions {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .admeta-home .mobile-gallery__count {
-    color: #56677f;
-    font-size: 10px;
-    white-space: nowrap;
-  }
+  .admeta-home .round-button { width: 40px; height: 40px; }
 }
 
 .admeta-home .stage-rail {
@@ -318,7 +270,7 @@
 .admeta-home .gallery-scroll-hint {
   display: block;
   margin-top: 6px;
-  color: #71839f;
+  color: #52627c;
   font-size: 11px;
   font-weight: 600;
 }
@@ -333,77 +285,75 @@
 }
 
 .admeta-home .stage-chapters button {
-  width: 21px;
-  height: 5px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 36px;
   padding: 0;
   border: 0;
-  border-radius: 3px;
-  background: #cdd8e7;
-  transition: width 220ms, background 220ms;
+  border-radius: 6px;
+  background: transparent;
 }
-
-.admeta-home .stage-chapters button[aria-pressed="true"] {
-  width: 35px;
-  background: var(--gallery-accent, var(--blue));
-}
-
 .admeta-home .stage-chapters button::after {
-  content: '';
-  display: block;
-  height: 23px;
-  margin-top: -9px;
+  content: "";
+  width: 22px;
+  height: 5px;
+  border-radius: 3px;
+  background: #8192aa;
+}
+.admeta-home .stage-chapters button:hover { background: #eaf1fc; }
+.admeta-home .stage-chapters button[aria-pressed="true"]::after {
+  width: 30px;
+  background: var(--gallery-accent, var(--blue));
 }
 
 .admeta-home.scroll-gallery .visual-stage {
   height: min(860px, calc(100svh - 166px));
 }
 
-@media (max-width: 1023px), (max-height: 649px), (prefers-reduced-motion: reduce) {
+.admeta-home:not(.scroll-gallery) .stage-rail {
+  display: none;
+}
 
-  .admeta-home .stage-rail {
-    display: none;
-  }
+.admeta-home:not(.scroll-gallery) .mobile-gallery {
+  display: block;
+  overflow: hidden;
+  margin: 8px 0 20px;
+  background: white;
+  border: 1px solid #cbd8e9;
+  border-radius: 10px;
+}
 
-  .admeta-home .mobile-gallery {
-    display: block;
-    overflow: hidden;
-    margin: 8px 0 20px;
-    background: white;
-    border: 1px solid #cbd8e9;
-    border-radius: 10px;
-  }
+.admeta-home:not(.scroll-gallery) .mobile-gallery__image {
+  display: block;
+  width: 100%;
+  height: clamp(240px, 48vw, 440px);
+  object-fit: contain;
+  background: #edf3fa;
+}
 
-  .admeta-home .mobile-gallery__image {
-    display: block;
-    width: 100%;
-    height: clamp(240px, 48vw, 440px);
-    object-fit: contain;
-    background: #edf3fa;
-  }
+.admeta-home:not(.scroll-gallery) .mobile-gallery__caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 53px;
+  padding: 12px;
+  border-top: 1px solid var(--line);
+}
 
-  .admeta-home .mobile-gallery__caption {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    min-height: 53px;
-    padding: 12px;
-    border-top: 1px solid var(--line);
-  }
+.admeta-home:not(.scroll-gallery) .mobile-gallery__caption strong {
+  font-size: 12px;
+}
 
-  .admeta-home .mobile-gallery__caption strong {
-    font-size: 12px;
-  }
+.admeta-home:not(.scroll-gallery) .mobile-gallery__actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
 
-  .admeta-home .mobile-gallery__actions {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-  }
-
-  .admeta-home .mobile-gallery__count {
-    color: #56677f;
-    font-size: 11px;
-    white-space: nowrap;
-  }
+.admeta-home:not(.scroll-gallery) .mobile-gallery__count {
+  color: #56677f;
+  font-size: 11px;
+  white-space: nowrap;
 }

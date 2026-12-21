@@ -46,7 +46,8 @@
 .result-section__toggle:focus-visible { outline: 2px solid var(--color-text-muted); outline-offset: 2px; border-radius: 3px; }
 .result-section__chevron { flex: 0 0 14px; width: 14px; height: 14px; fill: none; stroke: var(--color-text-muted); stroke-width: 1.5; transition: transform 140ms ease; }
 .result-section__chevron.is-open { transform: rotate(90deg); }
-.result-section__title { font-size: 13px; font-weight: 600; }
+.result-section__title { min-width: 0; max-width: 100%; overflow-wrap: anywhere; white-space: normal; font-size: 13px; font-weight: 600; }
+.result-section--disclosure > summary > .result-section__title { max-width: calc(100% - 26px); }
 .result-section__summary { color: var(--color-text-muted); font-size: 11px; font-weight: 400; line-height: 1.5; }
 .result-section__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .result-section__actions:empty { display: none; }

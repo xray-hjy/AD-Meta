@@ -62,7 +62,7 @@ function dumbbell(items, colors, transform, group, style) {
 }
 
 function forest(items, colors, style) {
-  return { ...base(), xAxis: { ...axis, type: 'value', min: -1, max: 1, name: '← NC 较高                 Cliff’s δ                 AD 较高 →', nameLocation: 'middle', nameGap: 35 },
+  return { ...base(), xAxis: { ...axis, type: 'value', min: -1, max: 1, name: '← NC 较高  Cliff’s δ  AD 较高 →', nameLocation: 'middle', nameGap: 35 },
     yAxis: rowAxis(items, style), tooltip: { ...tip, formatter: p => effectTip(items[p.dataIndex]) },
     series: [{ type: 'custom', name: '95% CI', clip: true, encode: { x: [0, 2], y: 1 },
       data: items.map((item, i) => ({ pathwayId: item.id, value: [item.ci[0], i, item.ci[1]] })),
@@ -215,8 +215,8 @@ function distributionPanel(item, samples, view, style, colors, transform, group,
           ...(style.labels && active ? { textContent: { type: 'text', style: { text: point.id, fill: colors[g], fontSize: Number(style.fontSize) } }, textConfig: { position: 'top' } } : {}) };
       } });
   });
-  return { xAxis: { ...axis, type: 'value', min: -.65, max: groups.length - .35, interval: 1, axisLine: { show: false }, axisLabel: { formatter: value => groups[value] || '' }, splitLine: { show: false } },
-    yAxis: { ...axis, type: 'value', min: 0, max: Math.max(extent, .1), axisLine: { show: false }, name: transform === 'log' ? 'log10(丰度 + 1)' : 'DiTing 原始丰度' }, series };
+  return { xAxis: { ...axis, type: 'value', min: -.75, max: groups.length - .25, interval: .25, axisLine: { show: false }, axisLabel: { formatter: value => groups[value] || '' }, splitLine: { show: false } },
+    yAxis: { ...axis, type: 'value', min: 0, max: Math.max(extent, .1), axisLabel: { showMaxLabel: false }, axisLine: { show: false }, name: transform === 'log' ? 'log10(丰度 + 1)' : 'DiTing 原始丰度' }, series };
 }
 
 function ridge(items, samples, style, colors, transform, group) {
@@ -243,8 +243,14 @@ function ridge(items, samples, style, colors, transform, group) {
     yAxis: rowAxis(items, style), legend: { data: groups, top: 0 }, series };
 }
 
+const facetColumns = (count, width) => count > 1 && width >= 720 ? 2 : 1;
+
+export function pathwayFacetHeight(count, width) {
+  return Math.ceil(count / facetColumns(count, width)) * 360;
+}
+
 export function pathwayFacetBounds(index, count, width, height) {
-  const columns = count > 1 ? 2 : 1;
+  const columns = facetColumns(count, width);
   const legendHeight = count > 1 ? 24 : 0;
   const cellWidth = width / columns;
   const cellHeight = (height - legendHeight) / Math.ceil(count / columns);
@@ -267,15 +273,19 @@ export function buildPathwayOption({ view, items, samples, style, colors, transf
     items.forEach((item, i) => {
       const panel = distributionPanel(item, samples, view, style, colors, transform, group, highlighted);
       const cell = pathwayFacetBounds(i, items.length, width, height);
-      grids.push({ left: cell.left + 80, top: cell.top + 85, width: cell.width - 115, height: Math.max(80, cell.height - 145) });
+      const compact = cell.width < 400;
+      const top = compact ? 126 : 100;
+      const titleInset = compact ? 8 : 60;
+      const textWidth = cell.width - titleInset - 20;
+      grids.push({ left: cell.left + 74, top: cell.top + top, width: cell.width - 100, height: Math.max(80, cell.height - top - 60) });
       titles.push({ text: style.fullNames ? item.name : shortPathway(item.name), subtext: `显示 ${group==='all'?'AD / NC':group} · 统计 AD n=${samples.filter(s => s.group === 'AD').length} / NC n=${samples.filter(s => s.group === 'NC').length} · 全队列 q ${prob(item.qValue)}`,
-        left: cell.left + 60, top: cell.top + (items.length > 1 ? 14 : 6), textStyle: { fontSize: 12, width: cell.width - 115, overflow: 'break', lineHeight: 15 }, subtextStyle: { fontSize: 10 } });
-      xAxes.push({ ...panel.xAxis, gridIndex: i }); yAxes.push({ ...panel.yAxis, gridIndex: i });
+        left: cell.left + titleInset, top: cell.top + (items.length > 1 ? 10 : 26), itemGap: 5, textStyle: { fontSize: 12, width: textWidth, overflow: 'break', lineHeight: 15 }, subtextStyle: { fontSize: 10, width: textWidth, overflow: 'break', lineHeight: 15 } });
+      xAxes.push({ ...panel.xAxis, gridIndex: i }); yAxes.push({ ...panel.yAxis, gridIndex: i, nameLocation: 'middle', nameGap: 54 });
       panels.push(...panel.series.map(series => ({ ...series, xAxisIndex: i, yAxisIndex: i })));
     });
     option = { ...base(), title: titles, grid: grids, xAxis: xAxes, yAxis: yAxes, legend: { data: group === 'all' ? GROUPS : [group], top: 3, right: 10, icon: 'circle' }, series: panels };
   }
-  const decorateAxis = current => ({ ...current, axisLabel: { ...(current.type === 'value' ? { formatter: fmt } : {}), ...current.axisLabel, fontSize: Number(style.fontSize) },
+  const decorateAxis = current => ({ ...current, axisLabel: { hideOverlap: true, ...(current.type === 'value' ? { formatter: fmt } : {}), ...current.axisLabel, fontSize: Number(style.fontSize) },
     splitLine: { ...current.splitLine, show: style.grid && current.splitLine?.show !== false } });
   const axes = current => Array.isArray(current) ? current.map(decorateAxis) : decorateAxis(current);
   return { ...option, ...(style.fullNames && ['forest', 'dumbbell', 'ridge', 'heatmap'].includes(view) && !(view === 'heatmap' && style.transposed) ? { grid: { ...option.grid, left: view === 'heatmap' && style.trees ? 465 : 390 } } : {}),

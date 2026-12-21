@@ -13,7 +13,7 @@ export default function PrimaryGenusDistribution({ main, evaluationId }) {
   const { colorBlindFriendly } = useColorVision();
   const colors = colorBlindFriendly ? COLORBLIND_GROUP_COLORS : GROUP_COLORS;
   const title = `${main.statistic.genus.name} · 主队列累积分布`;
-  const option = { animation: false, grid: { left: 85, right: 40, top: 45, bottom: 65 }, textStyle: { fontFamily: 'Arial, Microsoft YaHei, sans-serif' },
+  const option = { animation: false, grid: { left: 85, right: 40, top: 62, bottom: 65 }, textStyle: { fontFamily: 'Arial, Microsoft YaHei, sans-serif' },
     legend: { top: 4 }, tooltip: { trigger: 'axis', confine: true },
     xAxis: { type: 'value', name: log ? 'log10(属级丰度 % + 1)' : '属级相对丰度（%）', nameLocation: 'middle', nameGap: 32 },
     yAxis: { type: 'value', name: '累积样本比例（%）', min: 0, max: 100 },

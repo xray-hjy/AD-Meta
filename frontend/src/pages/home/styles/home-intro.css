@@ -4,18 +4,15 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 25px;
-  transform: translateY(0);
-  transition: transform 770ms cubic-bezier(.645,.045,.355,1);
-  will-change: transform;
+  gap: 20px;
 }
 
 .admeta-home .logo-replay {
   position: relative;
   display: block;
   flex: 0 0 auto;
-  width: 86px;
-  height: 110px;
+  width: 66px;
+  height: 86px;
   border: 0;
   margin: 0;
   padding: 0;
@@ -53,81 +50,6 @@
 
 .admeta-home .hero-title-line {
   display: block;
-}
-
-.admeta-home.motion-ready:is([data-intro="staged"], [data-intro="headline"]) .hero-identity {
-  transform: translateY(var(--intro-lift));
-}
-
-.admeta-home.motion-ready[data-intro="staged"] .hero-title-line {
-  opacity: 0;
-  filter: blur(8px);
-}
-
-.admeta-home.motion-ready[data-intro="staged"] .logo-replay {
-  opacity: 0;
-}
-
-.admeta-home.motion-ready[data-intro="headline"] .hero-title-line {
-  animation: admeta-home-headline-focus 700ms cubic-bezier(.215,.61,.355,1) both;
-}
-
-.admeta-home.motion-ready[data-intro="headline"] .hero-title-line:last-child {
-  animation-delay: 105ms;
-}
-
-.admeta-home.motion-ready:not([data-intro="full"]) :is(.hero-lead, .entry-panel, .scroll-cue, .stage-rail, .chapter-list) {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.admeta-home.motion-ready[data-intro="full"] :is(.hero-lead, .entry-panel, .scroll-cue) {
-  animation: admeta-home-rest-reveal 1540ms cubic-bezier(.22,1,.36,1) both;
-}
-
-.admeta-home.motion-ready[data-intro="full"] .stage-rail {
-  animation: admeta-home-stage-reveal 1540ms cubic-bezier(.22,1,.36,1) both;
-}
-
-.admeta-home.motion-ready[data-intro-skipped="true"] :is(.hero-title-line, .hero-lead, .entry-panel, .scroll-cue, .stage-rail) {
-  animation-duration: 1ms !important;
-}
-
-@keyframes admeta-home-headline-focus {
-
-  from {
-    opacity: 0;
-    filter: blur(8px);
-  }
-
-  to {
-    opacity: 1;
-    filter: blur(0);
-  }
-}
-
-@keyframes admeta-home-rest-reveal {
-
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes admeta-home-stage-reveal {
-
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

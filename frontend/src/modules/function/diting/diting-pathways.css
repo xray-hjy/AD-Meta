@@ -44,6 +44,7 @@
 }
 .diting-field { display: grid; gap: 5px; min-width: 0; font-size: 12px; color: var(--color-text-muted); }
 .diting-field .styled-select-trigger { width: 100%; min-height: 34px; }
+.diting-field .styled-select-value { white-space: normal; overflow-wrap: anywhere; }
 .diting-search input {
   box-sizing: border-box;
   width: 100%;
@@ -97,7 +98,7 @@
 .diting-selection { min-width: 0; font-size: 12px; }
 .diting-selection[open] { flex: 1 0 100%; border-top: 1px solid var(--color-border); }
 .diting-selection summary { padding: 8px 0; }
-.diting-selection summary, .diting-plot-note summary { cursor: pointer; color: var(--workspace-accent); }
+.diting-selection summary { cursor: pointer; color: var(--workspace-accent); }
 .diting-selection[inert] summary { cursor: default; color: var(--color-text-muted); }
 .diting-selection summary > span { margin-inline-start: 8px; color: var(--color-text-muted); }
 .diting-selection-actions { margin: 0 0 8px; }
@@ -123,11 +124,11 @@
   padding: 5px 12px;
   border-bottom: 1px solid var(--color-border);
 }
-.diting-plot-note { padding: 8px 14px; border-top: 1px solid var(--color-border); }
-.diting-plot-note, .diting-data-note { color: var(--color-text-muted); font-size: 12px; line-height: 1.65; }
+.diting-plot > .result-section.diting-plot-note { margin: var(--chart-disclosure-gap, var(--space-3)); }
+.diting-plot-note > .result-section__body, .diting-data-note { color: var(--color-text-muted); font-size: 12px; line-height: 1.65; }
 .diting-data-note { margin: 8px 14px; }
 .diting-data-note { border-left: 2px solid var(--workspace-accent); padding-left: 9px; }
-.diting-plot-note p, .diting-plot-note ul { margin: 5px 0 0; }
+.diting-plot-note > .result-section__body > :last-child { margin-block: 0; }
 
 .diting-focused-summary { padding: 12px 14px; font-size: 12px; }
 .diting-focus-heading, .diting-focus-statistics {

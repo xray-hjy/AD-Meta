@@ -729,6 +729,8 @@ def _ensure_projection_audit_artifact(
                 request,
             )
             projection_metadata = projection.get("projection") or {}
+            # Taxonomy returns a list of roots, without object-level metadata.
+            payload = projection.get("payload")
             metadata = {
                 "projectionKey": request.projectionKey,
                 "kind": kind,
@@ -761,7 +763,7 @@ def _ensure_projection_audit_artifact(
                     "sourceRevisionKey": identity.source_revision_key,
                     "computeVersion": identity.compute_version,
                     "schemaVersion": identity.schema_version,
-                    "analysisRecord": (projection.get("payload") or {}).get("analysisRecord"),
+                    "analysisRecord": payload.get("analysisRecord") if isinstance(payload, dict) else None,
                 },
             }
             complete_audit_artifact(

@@ -13,7 +13,7 @@ export default function HomeShowcase({ pageRef, apiRef, pinned, onOpen, dialogOp
   const chapter = HOME_CHAPTERS.find(item => item.key === selection.key);
   const slide = chapter.slides[selection.index];
   function article(item, index) {
-    return <article className="chapter" id={item.id} data-domain={item.key} data-home-chapter={item.key} style={{ '--chapter-accent': item.accent }} aria-labelledby={item.id + '-title'} key={item.key}>
+    return <article tabIndex={-1} className="chapter" id={item.id} data-domain={item.key} data-home-chapter={item.key} style={{ '--chapter-accent': item.accent }} aria-labelledby={item.id + '-title'} key={item.key}>
       <ChapterCopy chapter={item}>{!pinned && <MobileGallery chapter={item} onOpen={onOpen} />}</ChapterCopy>
       {pinned && [['previous', HOME_CHAPTERS[index - 1]], ['next', HOME_CHAPTERS[index + 1]]].map(([side, neighbor]) => neighbor &&
         <div className={'chapter-preview chapter-preview--' + side} key={side} style={{ '--chapter-accent': neighbor.accent }} aria-hidden="true" inert>
@@ -26,7 +26,7 @@ export default function HomeShowcase({ pageRef, apiRef, pinned, onOpen, dialogOp
     <div className="story-layout" id="home-showcase" ref={storyRef} aria-labelledby="home-showcase-title">
       <div className="stage-rail"><div className="visual-stage" aria-label={HOME_COPY.showcase.stageLabel}>
         <div className="stage-bar"><span className="stage-overline">{chapter.overline.split(' / ')[1]}</span><div className="stage-chapters" aria-label={HOME_COPY.showcase.chaptersLabel}>
-          {HOME_CHAPTERS.map(item => <button type="button" key={item.key} aria-label={HOME_COPY.showcase.chapterLabel(item.label)} aria-pressed={item.key === selection.key} onClick={() => onChapter(item.key)} />)}
+          {HOME_CHAPTERS.map(item => <button type="button" key={item.key} data-stage-key={item.key} aria-label={HOME_COPY.showcase.chapterLabel(item.label)} aria-pressed={item.key === selection.key} onClick={() => onChapter(item.key)} />)}
         </div></div>
         <div className="stage-image-wrap" ref={hostRef} />
         <div className="stage-caption"><div className="stage-caption__text"><strong>{slide.title}</strong><p>{slide.description}</p><span className="gallery-scroll-hint">{selection.index === chapter.slides.length - 1 ? (chapter.key === HOME_CHAPTERS.at(-1).key ? HOME_COPY.gallery.endHint : HOME_COPY.gallery.nextChapterHint) : HOME_COPY.gallery.browseHint}</span></div>

@@ -1,5 +1,6 @@
 .ordination-filter {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 9px;
   min-width: 0;
   color: var(--color-text-main);

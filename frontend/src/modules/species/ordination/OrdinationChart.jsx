@@ -247,7 +247,7 @@ function OrdinationChart({ data, projection }) {
             ? '在当前物种范围内按样本重新闭合，乘法替换零值后做 CLR 转换。轴括号中的百分比为该主成分的方差解释率。'
             : '在当前物种范围内按样本重新闭合，再用 Bray–Curtis 距离做排序。轴括号中的百分比按正特征值总和计算。PERMANOVA 为未校正的探索性检验，应结合 PERMDISP 和特征值诊断解读。'}</p>
           {ellipses.length > 0 && <p>95% 分布椭圆由组内坐标协方差计算，用于观察样本离散程度。组间显著性需结合相应统计检验判断。</p>}
-          {!oneDimensional && points.length > 0 && <p>横纵轴以等长单位显示。可用滚轮缩放、拖动平移，点击图例切换分组。</p>}
+          {!oneDimensional && points.length > 0 && <p>横纵轴以等长单位显示。按住 Alt（Mac 上的 Option）滚动可缩放图表，拖动可平移，点击图例可切换分组。</p>}
         </ResultDisclosure>}
         <OrdinationResources data={data} axes={axes} />
       </ChartSupplement>

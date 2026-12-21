@@ -33,7 +33,7 @@ export function decorateResearchOption(base, kind, preferences, selected = []) {
   const colors = researchColors(style, kind);
   const selectedIds = new Set(selected);
   const sparse = base.series.reduce((total, series) => total + (series.data?.length || 0), 0) <= 30;
-  const axis = value => ({ ...value, axisLabel: { ...value.axisLabel, fontSize: Number(style.fontSize) },
+  const axis = value => ({ ...value, axisLabel: { hideOverlap: true, ...value.axisLabel, fontSize: Number(style.fontSize) },
     splitLine: { ...value.splitLine, show: style.grid, lineStyle: { color: '#e3e9f0', type: 'dashed' } } });
   const option = { ...base, color: colors, textStyle: { fontSize: Number(style.fontSize), color: '#566477' },
     animation: false, tooltip: { ...base.tooltip, show: style.hover },

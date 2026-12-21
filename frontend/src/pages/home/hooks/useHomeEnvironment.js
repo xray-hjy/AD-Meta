@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 import { HOME_MOTION } from '../motion/motionConfig';
 
 const pinnedQuery = `(min-width: ${HOME_MOTION.desktopWidth}px) and (min-height: ${HOME_MOTION.minimumHeight}px) and (prefers-reduced-motion: no-preference)`;
@@ -12,6 +12,17 @@ function useMedia(query) {
   const getSnapshot = useCallback(() => window.matchMedia?.(query).matches || false, [query]);
   return useSyncExternalStore(subscribe, getSnapshot, () => false);
 }
+const preferenceKey = 'ad-meta:home:static';
 export default function useHomeEnvironment() {
-  return { pinned: useMedia(pinnedQuery), reducedMotion: useMedia(reduceQuery) };
+  const desktop = useMedia(pinnedQuery);
+  const systemReduced = useMedia(reduceQuery);
+  const [staticMode, setStaticMode] = useState(() => {
+    try { return localStorage.getItem(preferenceKey) === 'true'; } catch { return false; }
+  });
+  const toggleStatic = () => {
+    setStaticMode(!staticMode);
+    try { localStorage.setItem(preferenceKey, String(!staticMode)); } catch { /* Keep the page setting. */ }
+  };
+  const reducedMotion = systemReduced || staticMode;
+  return { pinned: desktop && !reducedMotion, reducedMotion, toggleStatic: systemReduced ? null : toggleStatic };
 }

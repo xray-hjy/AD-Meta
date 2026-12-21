@@ -39,6 +39,22 @@ test('defaults to 20 rows, remembers the dragged maximum, and caps expansion at 
   expect(screen.getByText('分页').closest('.data-query-table__bar')).toContainElement(grip);
 });
 
+test('aligns fractional row heights at the bottom and includes the footer when fully expanded', () => {
+  const measure = vi.spyOn(HTMLTableRowElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+    return { bottom: 36 + this.rowIndex * 36.25 };
+  });
+  try {
+    render(<DataTableViewport ariaLabel="带说明的表格" resizable footer="共 22 行"><Rows count={22} /></DataTableViewport>);
+    const viewport = screen.getByLabelText('带说明的表格');
+    expect(viewport.style.height).toBe('763.5px');
+    fireEvent.click(screen.getByRole('button', { name: '展开至22行' }));
+    expect(viewport.style.height).toBe('');
+    expect(viewport.style.maxHeight).toBe('none');
+  } finally {
+    measure.mockRestore();
+  }
+});
+
 test('shows every available row on a short page and disables unnecessary expansion', () => {
   const result = render(<DataTableViewport ariaLabel="末页表格" resizable><Rows count={72} /></DataTableViewport>);
   fireEvent.click(screen.getByRole('button', { name: '展开至72行' }));

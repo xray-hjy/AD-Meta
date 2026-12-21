@@ -572,6 +572,7 @@ function App({ datasetsState, onDomainChange }) {
   const projectedControlsVisible = Boolean(projectionKind && (projectionSourceReady || loading));
   const projectionControls = projectedControlsVisible ? (
     <AnalysisScopeToolbar
+      scopeContext={`${activeRun?.key}:${projectionStateContext}:${activeChart}`}
       showTopN={false}
       initializing={!projectionSourceReady}
       scope={projectionSelection.scope}
@@ -719,6 +720,8 @@ function App({ datasetsState, onDomainChange }) {
         <TopBar
           featureKind={featureKind}
           resultsLoading={loading || projectionState.refreshing}
+          resultError={error || projectionState.refreshError}
+          resultUnavailable={scopeInvalid || scopeUnavailable || analysisArtifactUnavailable || !activeDataset}
           summary={summaryState.data}
           runs={runsState.data}
           runsLoading={runsState.loading}

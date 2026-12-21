@@ -365,34 +365,47 @@
   transform: none;
 }
 
-@media (max-width: 1023px), (max-height: 649px), (prefers-reduced-motion: reduce) {
+.admeta-home:not(.scroll-gallery) .story-layout {
+  display: block;
+  width: 100%;
+  padding-inline: clamp(19px, 5vw, 55px);
+}
 
-  .admeta-home .story-layout {
-    display: block;
-    width: 100%;
-    padding-inline: clamp(19px, 5vw, 55px);
-  }
+.admeta-home:not(.scroll-gallery) .chapter-list {
+  padding-top: 0;
+  opacity: 1;
+}
 
-  .admeta-home .chapter-list {
-    padding-top: 0;
-    opacity: 1;
-  }
+.admeta-home:not(.scroll-gallery) .chapter {
+  min-height: 0;
+  padding-block: 90px;
+}
 
-  .admeta-home .chapter {
-    min-height: 0;
-    padding-block: 90px;
-  }
+.admeta-home:not(.scroll-gallery) .chapter h3 {
+  font-size: clamp(32px, 5vw, 48px);
+}
 
-  .admeta-home .chapter h3 {
-    font-size: clamp(32px, 5vw, 48px);
-  }
+.admeta-home:not(.scroll-gallery) .chapter-copy {
+  max-width: 38em;
+  font-size: 17px;
+}
 
-  .admeta-home .chapter-copy {
-    max-width: 38em;
-    font-size: 17px;
-  }
+.admeta-home:not(.scroll-gallery) .chapter ul {
+  margin-top: 26px;
+}
 
-  .admeta-home .chapter ul {
-    margin-top: 26px;
+@media (min-width: 1024px) {
+  .admeta-home:not(.scroll-gallery) .story-layout { max-width: 1620px; padding-bottom: 40px; }
+  .admeta-home:not(.scroll-gallery) .chapter { padding-block: 48px; }
+  .admeta-home:not(.scroll-gallery) .chapter-content {
+    display: grid;
+    grid-template-columns: minmax(300px, 2fr) minmax(0, 3fr);
+    column-gap: 5%;
+    align-items: center;
   }
+  .admeta-home:not(.scroll-gallery) .chapter h3 { font-size: clamp(30px, 2.6vw, 42px); margin-block: 18px; }
+  .admeta-home:not(.scroll-gallery) .chapter-copy { font-size: 16px; }
+  .admeta-home:not(.scroll-gallery) .chapter-link { justify-self: start; margin-top: 22px; }
+  .admeta-home:not(.scroll-gallery) .mobile-gallery { grid-column: 2; grid-row: 1 / span 5; margin: 0; }
+  .admeta-home:not(.scroll-gallery) .mobile-gallery__image { height: clamp(280px, 30vw, 470px); }
 }

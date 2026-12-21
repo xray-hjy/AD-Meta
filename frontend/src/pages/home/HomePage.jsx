@@ -21,7 +21,7 @@ const showcaseAnchor = element => element.querySelector('.story-layout');
 // Composition only. Content, presentation and motion have separate entry points.
 export default function HomePage() {
   const pageRef = useRef(null), showcaseApi = useRef(null);
-  const { pinned, reducedMotion } = useHomeEnvironment();
+  const { pinned, reducedMotion, toggleStatic } = useHomeEnvironment();
   const [slide, setSlide] = useState(null);
   const [registry] = useState(createSectionRegistry);
   const showcaseAdapter = useMemo(() => ({
@@ -35,23 +35,35 @@ export default function HomePage() {
   const onChapter = useCallback(key => {
     finish();
     const navigate = () => {
+      const article = pageRef.current.querySelector('#' + HOME_CHAPTERS.find(chapter => chapter.key === key).id);
       if (showcaseApi.current) showcaseApi.current.goto(key);
-      else pageRef.current.querySelector('#' + HOME_CHAPTERS.find(chapter => chapter.key === key).id)?.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth', block: 'start' });
+      else article?.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth', block: 'start' });
+      const target = showcaseApi.current ? pageRef.current.querySelector('[data-stage-key="' + key + '"]') : article;
+      target?.focus({ preventScroll: true });
     };
     sectionApi.navigate(navigate);
   }, [finish, reducedMotion, sectionApi]);
-  const onSection = useCallback(id => { finish(); sectionApi.goto(id); }, [finish, sectionApi]);
+  const onSection = useCallback(id => {
+    finish();
+    sectionApi.goto(id);
+    pageRef.current.querySelector('[data-home-section="' + id + '"]')?.focus({ preventScroll: true });
+  }, [finish, sectionApi]);
   const onClose = useCallback(() => setSlide(null), []);
-  return <HomeSectionContext.Provider value={registry}><div className={'admeta-home motion-ready scroll-ready' + (pinned ? ' scroll-gallery' : '')} ref={pageRef} id="home-top">
+  return <HomeSectionContext.Provider value={registry}><div className={'admeta-home motion-ready scroll-ready' + (pinned ? ' scroll-gallery' : '')} ref={pageRef} id="home-top" data-static={reducedMotion}>
+    <a className="skip-link" href="#home-entry" onClick={event => {
+      event.preventDefault();
+      finish();
+      pageRef.current.querySelector('.entry-tab[aria-selected="true"]')?.focus();
+    }}>{HOME_COPY.hero.skip}</a>
     <HomeHeader onChapter={onChapter} onSection={onSection} />
     <main>
       <HomeSection id="hero" size="viewport" motion={heroSectionMotion}>
-        <HomeHero onReplayLogo={replayLogo} onChapter={onChapter} reducedMotion={reducedMotion} />
+        <HomeHero onSection={onSection} toggleStatic={toggleStatic} onReplayLogo={replayLogo} onChapter={onChapter} reducedMotion={reducedMotion} />
       </HomeSection>
       <HomeSection id="showcase" snap="managed" adapter={showcaseAdapter} anchor={showcaseAnchor} motion={showcaseSectionMotion}>
         <HomeShowcase pageRef={pageRef} apiRef={showcaseApi} pinned={pinned} onOpen={setSlide} dialogOpen={Boolean(slide)} onChapter={onChapter} />
       </HomeSection>
-      <HomeSection id="foundation" motion={revealSectionMotion}>
+      <HomeSection id="foundation" tabIndex={-1} motion={revealSectionMotion}>
         <HomeFoundation />
       </HomeSection>
     </main>

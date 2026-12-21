@@ -85,10 +85,15 @@ export default function DataTableViewport({
   }, []);
   useEffect(() => { cancelDrag(dragRef); setDragging(false); }, [pageKey, resizable]);
   const visibleRows = Math.min(rowHeights.length, expanded ? maximumRows : DEFAULT_ROWS);
-  const viewportHeight = rowHeights[visibleRows - 1];
+  const visibleHeight = rowHeights[visibleRows - 1] ?? 0;
+  // Leave an integer scroll range. A fractional last row can otherwise
+  // consume the first wheel tick at the bottom in Chromium.
+  const hiddenHeight = visibleRows ? rowHeights.at(-1) - visibleHeight : 0;
+  const viewportHeight = visibleHeight + (hiddenHeight % 1);
+  const fitFooter = footer && visibleRows === rowHeights.length;
   const classes = ['data-table-viewport', className].filter(Boolean).join(' ');
   const style = resizable
-    ? { '--data-table-header-height': `${headerHeight}px`, maxHeight: 'none', height: viewportHeight ? `${viewportHeight + viewportPadding}px` : undefined }
+    ? { '--data-table-header-height': `${headerHeight}px`, maxHeight: 'none', height: viewportHeight && !fitFooter ? `${viewportHeight + viewportPadding}px` : undefined }
     : maxHeight
     ? { '--data-table-viewport-max-height': typeof maxHeight === 'number' ? `${maxHeight}px` : maxHeight }
     : undefined;

@@ -160,8 +160,11 @@ test('uses bounded rendering settings for dense sankey projections', () => {
   expect(props.autoResize).toBe(false);
   expect(props.option.aria.decal.show).toBe(true);
   expect(props.option.aria.decal.decals).toHaveLength(3);
-  expect(props.option.hoverLayerThreshold).toBe(1);
-  expect(props.option.series[0].emphasis.focus).toBe('adjacency');
+  const series = props.option.series[0];
+  expect(series.emphasis).toMatchObject({ focus: 'adjacency', lineStyle: { color: 'source' } });
+  expect(series.links[0].lineStyle.color).toBe(series.levels[0].itemStyle.color);
+  expect(props.exportConfig.prepareOption(props.option).series[0].links).toEqual(sankeyPayload.links);
+  expect(sankeyPayload.links[0]).not.toHaveProperty('lineStyle');
   expect(props.option.tooltip.transitionDuration).toBe(0);
   expect(props.exportConfig).toMatchObject({
     fileName: 'taxonomy-sankey',
@@ -239,6 +242,8 @@ test('keeps adjacency emphasis and removes only decals when color-blind mode is 
   const props = mockEChartsProps.mock.calls.at(-1)[0];
   expect(props.option.series[0].emphasis.focus).toBe('adjacency');
   expect(props.option.aria.decal.show).toBe(false);
+  expect(props.option.series[0].links).toEqual(sankeyPayload.links);
+  expect(props.option.hoverLayerThreshold).toBe(1);
 });
 
 test('keeps ancestor emphasis and the reusable color-blind palette on the sunburst', () => {

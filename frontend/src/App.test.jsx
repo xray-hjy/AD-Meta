@@ -282,7 +282,13 @@ test('shows the four supported chart tabs for KO datasets', async () => {
   expect(screen.getByText('KO 检出率探索')).toBeTruthy();
   expect(screen.getByText('KO 差异特征')).toBeTruthy();
   const navigation = within(screen.getByRole('navigation', { name: '图表导航' }));
-  expect(navigation.getByRole('link', { name: 'GMrepo 参考菌属' })).toHaveAttribute('href', '/reference/gmrepo?section=genera');
+  await waitFor(() => {
+    const reference = new URL(navigation.getByRole('link', { name: 'GMrepo 参考菌属' }).href);
+    expect(reference.pathname).toBe('/reference/gmrepo');
+    expect(reference.searchParams.get('section')).toBe('genera');
+    expect(new URLSearchParams(window.location.search).get('dataset')).toBe('ad-nc-ko-abundance');
+    expect(reference.searchParams.get('returnTo')).toBe(window.location.pathname + window.location.search);
+  });
   expect(screen.queryByText(/群落功能当前支持/)).not.toBeInTheDocument();
   expect(screen.queryByText('差异热图')).toBeNull();
   expect(screen.queryByText('丰度箱线图')).toBeNull();

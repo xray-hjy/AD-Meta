@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import TaxonomyEChart from './TaxonomyEChart';
 import FloatingTaxonomyLegend from './FloatingTaxonomyLegend';
 import { preciseTaxonomy } from './taxonomyExploration';
@@ -215,12 +215,34 @@ export function RadialTreeRenderer({ option, size, onReady, onClick, exportNote 
   );
 }
 
+function interactiveSankeyOption(option) {
+  const [series] = option.series;
+  if (!option.aria.decal.show || series.emphasis.disabled) return option;
+
+  // ECharts' 'source' copies both color and decal. Redrawing patterned ribbons
+  // on every focus change is expensive. Keep patterns on nodes and hovered
+  // ribbons, and use the original links for the full-resolution export.
+  const colors = new Map(series.data.map(node => [
+    node.name, node.itemStyle?.color ?? series.levels[node.depth]?.itemStyle.color,
+  ]));
+  const links = series.links.map(link => {
+    const color = colors.get(link.source);
+    if (!color || link.lineStyle?.color) return link;
+    return { ...link, lineStyle: { ...link.lineStyle, color } };
+  });
+  const emphasis = { ...series.emphasis, lineStyle: { color: 'source' } };
+  // The separate hover layer only changes fill and opacity, so draw the
+  // focused edge in the same pass as the adjacency change to apply its decal.
+  return { ...option, hoverLayerThreshold: Number.MAX_SAFE_INTEGER, series: [{ ...series, links, emphasis }] };
+}
+
 export function SankeyRenderer({ option, opts, height, constraints, onReady, onClick, exportNote }) {
+  const interactiveOption = useMemo(() => interactiveSankeyOption(option), [option]);
   return (
     <div className="taxonomy-sankey-scroll" data-chart-horizontal-scroll tabIndex={0} role="region" aria-label="桑基图画布">
       <TaxonomyEChart
         className="taxonomy-chart-surface taxonomy-chart-surface--sankey"
-        option={option}
+        option={interactiveOption}
         opts={opts}
         autoResize={false}
         onChartReady={onReady}
@@ -230,7 +252,9 @@ export function SankeyRenderer({ option, opts, height, constraints, onReady, onC
           fileName: 'taxonomy-sankey',
           title: '导出完整桑基图',
           menu: { summary: '导出当前分类范围的完整桑基图，连线保持丰度比例。' },
-          format: 'png', prepareOption: current => withExportNote(current, exportNote),
+          format: 'png', prepareOption: current => withExportNote({
+            ...current, series: [{ ...current.series[0], links: option.series[0].links }],
+          }, exportNote),
           pixelRatio: 2,
           minWidth: constraints.minWidth,
           minHeight: height,

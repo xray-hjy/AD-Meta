@@ -36,8 +36,8 @@
 .data-query-table__hint { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 3px 8px; border-radius: 6px; background: color-mix(in srgb, var(--color-bg-panel) 86%, transparent); backdrop-filter: blur(16px); box-shadow: 0 2px 6px rgb(28 43 67 / 12%); color: var(--color-text-muted); font-size: 11px; pointer-events: none; }
 .data-query-table.is-resizing { user-select: none; }
 .data-query-table__pagination { grid-column: 3; justify-self: end; min-width: 0; }
-.data-pagination.data-pagination { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 3px; flex-wrap: nowrap; padding: 0; margin: 0; font-size: 12px; }
-.data-pagination.data-pagination .data-pagination__pages { display: flex; gap: 3px; }
+.data-pagination.data-pagination { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 3px; flex-wrap: wrap; max-width: 100%; padding: 0; margin: 0; font-size: 12px; }
+.data-pagination.data-pagination .data-pagination__pages { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
 .data-pagination.data-pagination button { box-sizing: border-box; display: inline-flex; justify-content: center; align-items: center; gap: 5px; min-width: 32px; min-height: 34px; padding: 4px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; box-shadow: none; font: inherit; font-variant-numeric: tabular-nums; color: var(--color-text-main); cursor: pointer; }
 .data-pagination.data-pagination button:hover:not(:disabled) { border-color: transparent; background: var(--workspace-surface-muted, #f5f8fc); color: var(--color-text-main); }
 .data-pagination.data-pagination button.is-current,
@@ -47,6 +47,7 @@
 .data-pagination.data-pagination input:focus-visible { outline: 2px solid color-mix(in srgb, var(--workspace-accent, #2f80ed) 45%, transparent); outline-offset: 2px; }
 .data-pagination__direction > span[aria-hidden] { font-size: 19px; line-height: 1; }
 .data-pagination__picker { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 10; box-sizing: border-box; width: 272px; max-width: calc(100vw - 32px); padding: 12px; border: 1px solid var(--color-border-soft); border-radius: 12px; background: var(--color-bg-panel); color: var(--color-text-main); box-shadow: 0 8px 26px rgb(28 43 67 / 16%); }
+.data-query-table .data-pagination__picker { max-width: calc(100cqi - 26px); }
 .data-pagination__picker > strong { display: block; margin-bottom: 8px; font-size: 12px; }
 .data-pagination__page-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
 .data-pagination.data-pagination .data-pagination__page-grid button { min-width: 0; background: var(--workspace-surface-muted, #f5f8fc); }
@@ -73,7 +74,20 @@
   .data-query-table .data-pagination__pages > button:not(.is-current):not(.data-pagination__ellipsis) { display: none; }
   .data-query-table__handles { width: 100%; }
 }
-@media (max-width: 600px) { .data-pagination__direction-text { display: none; } }
+@container query-table (max-width: 360px) {
+  .data-query-table__bar { grid-template-columns: minmax(0, 1fr); gap: 4px; padding-inline: 6px; }
+  .data-query-table__handles { justify-content: center; }
+  .data-query-table__pagination { grid-column: 1; justify-self: stretch; }
+  .data-query-table__pagination:empty { display: none; }
+  .data-query-table .data-pagination { justify-content: center; flex-wrap: wrap; }
+  .data-query-table .data-pagination__picker { right: 50%; transform: translateX(50%); max-width: 100%; }
+  .data-query-table .data-pagination__page-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .data-pagination__direction-text { display: none; }
+  .data-pagination.data-pagination { justify-content: center; }
+  .data-pagination .data-pagination__pages:has(.data-pagination__ellipsis) > button:not(.is-current):not(.data-pagination__ellipsis) { display: none; }
+}
 @media (pointer: coarse) {
   .data-query-table__handles { opacity: .65; }
   .data-query-table__grip { height: 44px; }

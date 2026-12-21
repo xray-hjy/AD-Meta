@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { echarts } from '../echarts/EChartBase';
+import { preservePageScroll } from '../echarts/chartWheel';
 import '../echarts/CartesianEChart';
 import { CATEGORY_ZOOM, VALUE_ZOOM, CATEGORY_SIZE, categoryZoomInterval, categoryZoomRange, nativeGroupedBarMotion, nativeGroupedBarOption } from './groupedBarNativeOption';
 
@@ -205,7 +206,8 @@ export default function NativeGroupedBarSurface(props) {
   const hovered = hover && settings.groupHover && !props.panMode ? layout.find(item => item.index === hover.index) : null;
   return <div className="grouped-bar-native-surface" data-renderer="echarts-canvas" data-chart-type={lineMode ? 'line' : 'bar'} data-transposed={transposed}
     data-total-items={model.items.length} data-range-start={from} data-range-end={to}>
-    <div className={`grouped-bar-native-chart${settings.animation !== false ? ` grouped-bar-native-chart--${lineMode ? 'line' : 'bar'}` : ''}`} ref={host} role="img" aria-label={`${model.title || `${model.featureLabel}丰度`}${lineMode ? '折线图' : '条形图'}，${model.items.length} 个${model.featureLabel}`} />
+    <div className={`grouped-bar-native-chart${settings.animation !== false ? ` grouped-bar-native-chart--${lineMode ? 'line' : 'bar'}` : ''}`}
+      ref={host} onWheelCapture={preservePageScroll} role="img" aria-label={`${model.title || `${model.featureLabel}丰度`}${lineMode ? '折线图' : '条形图'}，${model.items.length} 个${model.featureLabel}`} />
     <svg className="grouped-bar-native-markers" width={dimensions.width} height={dimensions.height} aria-hidden="true">
       <defs><clipPath id={clipId}><rect x={plot.left} y={plot.top} width={plot.width} height={plot.height} /></clipPath></defs>
       {settings.groupMarkers && <g className="zoomable-bar-group-separators" clipPath={`url(#${clipId})`} stroke="#94a3b8" strokeOpacity=".45" strokeDasharray="3 4">

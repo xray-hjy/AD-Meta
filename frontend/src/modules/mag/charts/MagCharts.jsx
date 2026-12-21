@@ -85,7 +85,12 @@ export function taxonomyOption(data) {
     animation: false,
     aria: { enabled: true, decal: { show: false } },
     tooltip: { ...tooltip, formatter: p => `${p.name}\n${p.value.toLocaleString('en-US')} 个 MAG\n${number(p.data.percent)}%` },
-    grid: { left: 210, right: 45, top: 24, bottom: 54 },
+    grid: { left: 210, right: 60, top: 24, bottom: 54 },
+    media: [{ query: { maxWidth: 520 }, option: {
+      grid: { left: 112, right: 52 },
+      xAxis: { splitNumber: 2, nameTextStyle: { fontSize: 10 } },
+      yAxis: { axisLabel: { width: 98, fontSize: 10 } },
+    } }],
     xAxis: { type: 'value', min: 0, name: 'MAG 数量', nameLocation: 'middle', nameGap: 32, minInterval: 1 },
     yAxis: { type: 'category', inverse: true, data: data.items.map(item => item.label), axisLabel: { width: 190, overflow: 'truncate' } },
     series: [{
@@ -116,7 +121,7 @@ export function qualityOption(data) {
     aria: { enabled: true, decal: { show: true } },
     tooltip: { ...tooltip, formatter: tooltipFormatter },
     legend: { top: 0 },
-    grid: { left: 70, right: 35, top: 58, bottom: 58 },
+    grid: { left: 70, right: 66, top: 70, bottom: 58 },
     xAxis: { type: 'value', min: 0, max: Math.max(100, ...data.items.map(item => item.completenessPercent)), name: '完整度（%）', nameLocation: 'middle', nameGap: 34 },
     yAxis: { type: 'value', min: 0, max: Math.max(10, ...data.items.map(item => item.contaminationPercent)), name: '污染率（%）' },
     series: [
