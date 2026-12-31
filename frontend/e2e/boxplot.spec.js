@@ -324,7 +324,16 @@ function storedZipEntries(buffer) {
   return entries;
 }
 
+// The isolated UI dataset has no external GMrepo reference bundle.
+async function useUnmatchedReference(page) {
+  await page.route('**/references/gmrepo/species-mappings', route => route.fulfill({ json: {
+    referenceRevision: 'gmrepo-test-fixture',
+    items: Object.fromEntries(route.request().postDataJSON().subjectIds.map(id => [id, { status: 'no_reference_match' }])),
+  } }));
+}
+
 test('focused facets disclose high values and zero boxes and export every styled page in one ZIP', async ({ page }, testInfo) => {
+  await useUnmatchedReference(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1600, height: 1100 });
   const errors = [];
@@ -388,6 +397,7 @@ function csvRecords(text) {
 }
 
 test('scientific exports preserve scoped zeros, all selected data and real PNG dimensions', async ({ page }, testInfo) => {
+  await useUnmatchedReference(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1600, height: 1100 });
   const errors = [];
@@ -458,6 +468,7 @@ test('scientific exports preserve scoped zeros, all selected data and real PNG d
     sourcePage: 1, pageSize: 2, view: 'facets', featureIds: projection.payload.items.slice(0, 2).map(item => item.featureId) }]);
   expect(csvRecords(bundled.find(entry => entry.name === 'sample-abundance.csv').svg)).toHaveLength(32);
   exportPanel = await openImageExport(page, '导出箱线图', chart);
+  await exportPanel.getByRole('group', { name: '图像格式' }).getByRole('button', { name: /^SVG / }).click();
   pending = page.waitForEvent('download');
   await exportPanel.getByRole('button', { name: '下载图像与复核数据 ZIP', exact: true }).click();
   const vectorBundle = storedZipEntries(await readFile(await (await pending).path()));
