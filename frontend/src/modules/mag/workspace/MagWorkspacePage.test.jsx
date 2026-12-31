@@ -10,8 +10,8 @@ import { ApiError } from '../../../shared/api/client';
 import MagWorkspacePage from './MagWorkspacePage';
 
 // These workspace integration cases perform several renders and user actions.
-// CI coverage on shared runners can exceed the default 5-second case limit.
-vi.setConfig({ testTimeout: 15_000 });
+// Multi-step MAG cases take 16–19 s under jsdom with coverage, before CI contention.
+vi.setConfig({ testTimeout: 45_000 });
 // Lazy chart imports can exceed Testing Library's one-second default on Windows.
 configure({ asyncUtilTimeout: 5_000 });
 
