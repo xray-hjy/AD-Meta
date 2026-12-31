@@ -41,6 +41,8 @@ export default defineConfig(({ mode }) => {
   },
   test: {
     environment: 'jsdom',
+    // Full workspace interactions with coverage can exceed Vitest's 5 s default on CI.
+    testTimeout: 15_000,
     globals: true,
     setupFiles: './src/test/setupTests.js',
     include: ['src/**/*.test.{js,jsx}'],

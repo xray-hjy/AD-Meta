@@ -68,7 +68,7 @@ export default function ChartImageExportSettings({ action, close, storageKey = S
     <ChoiceGrid className="chart-image-export__formats" role="group" aria-label="图像格式">
       {['svg', 'png'].map(format => <button key={format} type="button" className="analysis-button"
         aria-pressed={settings.format === format} onClick={() => update('format', format)}>
-        <strong>{format.toUpperCase()}</strong><span>{format === 'svg' ? '可缩放的矢量图' : '可设置分辨率的位图'}</span>
+        <strong>{format.toUpperCase()}</strong>{' '}<span>{format === 'svg' ? '可缩放的矢量图' : '可设置分辨率的位图'}</span>
         {settings.format === format && <svg className="chart-image-export__checkmark" viewBox="0 0 16 16" aria-hidden="true">
           <path d="m3.5 8 3 3 6-6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>}
