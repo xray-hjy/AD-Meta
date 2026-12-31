@@ -235,6 +235,9 @@ test('Sankey can disable hover emphasis and swap axes while keeping details and 
   await overview.getByRole('button', { name: '展开全局预览' }).click();
   await expect.poll(async () => (await overview.locator('.chart-navigation-content').boundingBox()).width).toBeGreaterThan(184);
   expect(await page.locator(surface).boundingBox()).toEqual(mobileCanvas);
+  // Wait for the opening transition before measuring the dock's final insets.
+  await overview.locator('.chart-navigation-content').evaluate(el =>
+    Promise.all(el.getAnimations().map(animation => animation.finished)));
   const mobileDock = await overview.locator('.chart-navigation-content').boundingBox();
   const scrollClient = await page.locator('.taxonomy-sankey-scroll').evaluate(el => {
     const rect = el.getBoundingClientRect();

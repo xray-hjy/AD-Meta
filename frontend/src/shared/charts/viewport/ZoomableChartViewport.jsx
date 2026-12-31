@@ -85,8 +85,8 @@ export default function ZoomableChartViewport({ world, resetKey, preview, insets
   }, [world, plot, navigationAxis, fitTopPadding]);
   const coordinatesChanged = coordinateLayout.key !== coordinateKey;
   const plotChanged = coordinateLayout.plot != null && coordinateLayout.plot !== plot;
-  const mappedCamera = coordinatesChanged && remapCamera && manualCamera
-    ? remapCamera({ camera: manualCamera, previousPlot: coordinateLayout.plot || plot, plot, world })
+  const mappedCamera = (coordinatesChanged || (plotChanged && navigationAxis !== 'both')) && remapCamera && manualCamera
+    ? remapCamera({ previousKey: coordinateLayout.key, camera: manualCamera, previousPlot: coordinateLayout.plot || plot, plot, world })
     : plotChanged && manualCamera
       ? resizeCamera(manualCamera, coordinateLayout.plot || plot, plot, world, navigationAxis)
       : manualCamera;

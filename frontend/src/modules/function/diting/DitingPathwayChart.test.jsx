@@ -1,3 +1,4 @@
+import { ditingResponse } from '../../../test/workspaceExamples';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -11,18 +12,10 @@ vi.mock('../../../shared/charts/echarts/CartesianEChart', () => ({
 }));
 vi.mock('../../../shared/charts/echarts/renderEChartPreview', () => ({ default: () => '' }));
 
-const samples = Array.from({ length: 8 }, (_, i) => ({ id: 'S' + i, group: i < 4 ? 'AD' : 'NC' }));
-const items = Array.from({ length: 8 }, (_, i) => ({
-  id: 'P' + i, name: 'Pathway ' + i, mean: 3.5 + i, values: samples.map((_, index) => i + index),
-  groups: { AD: { mean: 1.5 + i, median: 1.5 + i, detected: i ? 4 : 3, count: 4 },
-    NC: { mean: 5.5 + i, median: 5.5 + i, detected: 4, count: 4 } },
-  effect: -1, ci: [-1, -0.6], pValue: 0.04, qValue: 0.7,
-}));
-
 beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} });
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
-  getDitingPathways.mockResolvedValue({ samples, items, preprocessing: { standardKoCount: 4, additionalFunctionalGenes: [] } });
+  getDitingPathways.mockResolvedValue(ditingResponse);
 });
 afterEach(() => vi.unstubAllGlobals());
 

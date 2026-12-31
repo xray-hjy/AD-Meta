@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { installWorkspaceFixtures } from './workspaceFixtures.js';
+
+test.beforeEach(installWorkspaceFixtures);
 
 const species = '/analysis/abundance?dataset=ad-nc-species&chart=species';
 const openSearch = async page => {

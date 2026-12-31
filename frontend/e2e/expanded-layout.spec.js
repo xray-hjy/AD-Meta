@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { installWorkspaceFixtures } from './workspaceFixtures.js';
+
+test.beforeEach(installWorkspaceFixtures);
 
 test.use({ hasTouch: true, reducedMotion: 'reduce' });
 

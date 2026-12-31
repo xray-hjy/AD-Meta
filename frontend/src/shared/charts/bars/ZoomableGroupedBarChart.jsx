@@ -99,9 +99,11 @@ export default function ZoomableGroupedBarChart({ model: inputModel, barStyleCon
   }, [model, preferences.values, barStyleConfig, hiddenSeries, lineMode]);
   const world = useMemo(() => groupedBarWorld(model.items.length, transposed), [model.items.length, transposed]);
   const insets = useMemo(() => ({ left: transposed ? 72 : Math.min(305, Math.max(120, ...model.items.map(item => String(item.label).length * 7 + 22))), top: 42 }), [transposed, model.items]);
-  const remapCamera = ({ camera, previousPlot, plot, world }) => {
-    const start = ((transposed ? previousPlot.top : previousPlot.left) - (transposed ? camera.y : camera.x)) / camera.k;
-    const span = (transposed ? previousPlot.height : previousPlot.width) / camera.k;
+  // The resize observer may report a new plot height after the axes swap.
+  // Preserve both ends of the category range across both layout passes.
+  const remapCamera = ({ previousKey: wasVertical, camera, previousPlot, plot, world }) => {
+    const start = ((wasVertical ? previousPlot.left : previousPlot.top) - (wasVertical ? camera.x : camera.y)) / camera.k;
+    const span = (wasVertical ? previousPlot.width : previousPlot.height) / camera.k;
     return rangeCamera(start, start + span, world, plot, transposed ? 'x' : 'y');
   };
   const preview = useCallback(() => {

@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { installWorkspaceFixtures } from './workspaceFixtures.js';
+
+test.beforeEach(installWorkspaceFixtures);
 
 const url = chart => `/analysis/abundance?dataset=ad-nc-species&chart=${chart}`;
 const scrollTop = locator => locator.evaluate(el => el.scrollTop);

@@ -201,6 +201,8 @@
 .abundance-head .taxonomy-explorer__dimensions .taxonomy-explorer__height { width: auto; max-width: 100%; gap: 6px; }
 .abundance-head .taxonomy-explorer__dimensions .taxonomy-explorer__height .chart-zoom-slider { flex: 0 1 90px; width: 90px; }
 .abundance-head .taxonomy-explorer__controls .taxonomy-explorer__dimensions { width: auto; flex: 0 1 auto; }
+.abundance-head .taxonomy-explorer__controls .taxonomy-explorer__dimensions:has(.taxonomy-explorer__size-fields) { width: 600px; }
+.abundance-head .taxonomy-explorer__dimensions .taxonomy-explorer__marked-slider .chart-zoom-slider { width: 100%; min-width: 0; }
 .abundance-head .taxonomy-explorer__controls .taxonomy-explorer__fullscreen { margin: 0; }
 .abundance-head ~ .chart-frame__body :is(.detection-plot, .diting-research-context, .diting-setup, .heatmap-panel__toolbar) { border: 0; background: none; border-radius: 0; padding: 0; box-shadow: none; }
 .workspace-sheet .mag-stat-grid { display: flex; flex-wrap: wrap; gap: 6px 18px; border-block: 1px solid var(--color-border-soft); padding-block: 8px; }
