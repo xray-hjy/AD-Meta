@@ -61,6 +61,7 @@ async function injectSankey(page, model) {
 }
 
 test('Sankey can disable hover emphasis and swap axes while keeping details and proportional links', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
   const errors = health(page);
   await injectSankey(page, {
     kind: 'taxonomy_sankey',
@@ -215,6 +216,7 @@ test('Sankey can disable hover emphasis and swap axes while keeping details and 
   await moveToMajor();
   await expect.poll(async () => (await drawing()).nodes.minor.hover).toBe(1);
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: '图表工具' }).click();
   await swap.click();
   const [mobileWidth, mobileHeight] = await Promise.all([widthField.boundingBox(), heightField.boundingBox()]);
   expect(mobileWidth.x).toBeCloseTo(mobileHeight.x, 0);
@@ -396,7 +398,7 @@ test('real Sankey preserves ranked lineages, abundance scale, page navigation an
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
   await page.locator('.taxonomy-viewport').evaluate(el => el.scrollIntoView({ block: 'start' }));
   await expect.poll(() => overview.evaluate(el => document.fullscreenElement?.contains(el))).toBe(true);
-  await page.getByRole('button', { name: '全屏分类图', exact: true }).click();
+  await page.getByRole('button', { name: '退出全屏', exact: true }).click();
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
   await page.locator('.taxonomy-explorer__controls').scrollIntoViewIfNeeded();
   await page.screenshot({ path: test.info().outputPath('opt005-sankey-toolbar.png') });
@@ -435,8 +437,9 @@ for (const mode of ['treemap', 'radialtree']) {
     await page.keyboard.down('Alt');
     try {
       const scrolled = await scroll();
-      await page.mouse.wheel(0, 120);
-      await expect.poll(scroll).toBeGreaterThan(scrolled + 50);
+      // The first wheel can already reach the bottom on a short tree.
+      await page.mouse.wheel(0, -120);
+      await expect.poll(scroll).toBeLessThan(scrolled - 50);
       expect(await scale()).toBe(fittedScale);
     } finally {
       await page.keyboard.up('Alt');
@@ -457,7 +460,7 @@ for (const mode of ['treemap', 'radialtree']) {
     await expect.poll(scale).toBe(openScale);
     await page.getByRole('button', { name: '全屏分类图', exact: true }).click();
     await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
-    await page.getByRole('button', { name: '全屏分类图', exact: true }).click();
+    await page.getByRole('button', { name: '退出全屏', exact: true }).click();
     await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
     expect(errors).toEqual([]);
   });

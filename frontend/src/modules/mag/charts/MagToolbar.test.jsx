@@ -39,7 +39,7 @@ test('heatmap count opens outside clipping containers and keeps panel clicks sep
   fireEvent.click(trigger);
   const panel = screen.getByRole('dialog', { name: '热图 MAG 显示数量' });
   expect(panel.parentElement).toBe(document.body);
-  expect(panel.style.position).toBe('fixed');
+  expect(getComputedStyle(panel).position).toBe('fixed');
   fireEvent.pointerDown(screen.getByRole('button', { name: '50', exact: true }));
   fireEvent.click(screen.getByRole('button', { name: '50', exact: true }));
   expect(panel).toBeVisible();

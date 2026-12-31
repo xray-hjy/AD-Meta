@@ -52,7 +52,7 @@
 }
 
 .projection-controls__hint {
-  color: #64748b;
+  color: var(--color-text-muted);
 }
 
 .projection-controls__group:has(.projection-controls__scope-description) {

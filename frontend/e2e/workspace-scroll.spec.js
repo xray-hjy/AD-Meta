@@ -70,6 +70,7 @@ test('ordination guidance and subset warnings align in the expanded editor', asy
   for (const view of ['pca', 'pcoa']) {
     await page.goto(url(view));
     const editor = page.locator('.ordination-filter__editor');
+    await expect(page.locator('.ordination-chart__surface canvas')).toBeVisible();
     await page.getByRole('button', { name: '筛选与明细' }).click();
     await editor.getByText('怎样选择阈值', { exact: true }).click();
     await editor.getByRole('button', { name: '自定义子集' }).click();
@@ -270,7 +271,18 @@ test('only the overview zooms and its full frame is a hard lower bound', async (
 
 test('applies separate limits to columns, lines and horizontal groups on a tall display', async ({ page }) => {
   await page.setViewportSize({ width: 2560, height: 1600 });
+  // The four-item UI fixture hits the minimum. Supply enough categories to exercise the upper limit.
+  await page.route('**/projections/abundance', async route => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const items = Array.from({ length: 30 }, (_, index) => ({
+      ...body.items[index % body.items.length], featureId: String(index + 1),
+      feature: 'Layout_' + index, fullName: 'Layout_' + index, rank: index + 1,
+    }));
+    await route.fulfill({ response, json: { ...body, items } });
+  });
   await page.goto(url('species'));
+  await expect(page.locator('.grouped-bar-native-surface')).toHaveAttribute('data-total-items', '30');
   const plot = page.locator('.grouped-bar-native-chart');
   await expect(plot.locator('canvas').first()).toBeVisible();
   const height = () => plot.evaluate(el => el.clientHeight);

@@ -140,6 +140,10 @@ test('floating overview preserves space, active range, and orientation on deskto
   await expect(panel).toBeHidden();
   await expect(chart.locator('.chart-category-range__preview')).toHaveCount(0);
   await button('切换为折线图').click();
+  // The line chart is shorter; wait for ResizeObserver to update the SVG before measuring.
+  await expect.poll(() => chart.evaluate(el =>
+    Number(el.querySelector('svg.grouped-bar-native-markers').getAttribute('height')) === el.clientHeight
+  )).toBe(true);
   const full = await range();
   const initial = await plot();
   expect(initial.width).toBeGreaterThan((await chart.boundingBox()).width * .9);
@@ -597,7 +601,9 @@ test('abundance results share the zoom row and keep filters inside the dialog at
   await trigger.click();
   const audit = page.getByRole('dialog', { name: '筛选与合并明细' });
   await expect(audit.locator('.projection-audit__filter-form')).toBeVisible();
-  await expect(audit.locator('.data-query-table__bar').first()).toBeVisible();
+  await expect(audit.getByRole('region', { name: '筛选与合并明细数据，可滚动' })).toBeVisible();
+  // A one-page table without a resize handle hides its empty toolbar.
+  await expect(audit.locator('.data-query-table__bar').first()).toBeHidden();
   for (const width of [2560, 1440, 1024, 390, 320]) {
     const height = width === 2560 ? 1304 : 850;
     await page.setViewportSize({ width, height });
@@ -615,24 +621,28 @@ test('abundance results share the zoom row and keep filters inside the dialog at
   }
 });
 
-test('audit dialog restores focus and leaves existing chart resources open', async ({ page }) => {
+test('ordination resources and audit dialogs restore focus and remain independently accessible', async ({ page }) => {
   await page.goto(`/analysis/abundance?dataset=${SPECIES_DATASET}&chart=pcoa`);
   await expect(page.getByRole('heading', { name: 'β多样性 PCoA', level: 2 })).toBeVisible();
 
-  const resources = page.getByRole('region', { name: '排序分析解释资源' });
-  const resourceTable = resources.locator('details').first();
+  const resources = page.getByRole('button', { name: /^样本到组质心的距离/ });
+  const resourceTable = page.getByRole('dialog', { name: /^样本到组质心的距离/ });
   const trigger = page.getByRole('button', { name: '筛选与合并明细' });
   const projectionAudit = page.getByRole('dialog', { name: '筛选与合并明细' });
-  await resourceTable.locator('summary').click();
+  await resources.click();
+  await expect(resourceTable.getByRole('table')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(resources).toBeFocused();
   await trigger.click();
-  await expect(resourceTable).toHaveAttribute('open', '');
+  await expect(resourceTable).toHaveCount(0);
   await expect(projectionAudit).toHaveAttribute('open', '');
   await expectNoBlockingAccessibilityViolations(page);
 
   await page.keyboard.press('Escape');
   await expect(projectionAudit).toHaveCount(0);
   await expect(trigger).toBeFocused();
-  await expect(resourceTable).toHaveAttribute('open', '');
+  await resources.click();
+  await expect(resourceTable.getByRole('row')).toHaveCount(9);
 });
 
 test('mobile navigation provides a direct jump to the current result', async ({ page }) => {

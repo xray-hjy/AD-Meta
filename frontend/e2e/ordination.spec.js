@@ -51,7 +51,7 @@ for (const kind of ['pca', 'pcoa']) {
     await page.goto(`/analysis/abundance?dataset=ad-nc-species&chart=${kind}`);
     await expect(page.locator('.ordination-chart__surface canvas')).toBeVisible();
     await expect(page.getByRole('region', { name: '物种筛选工作区' })).toBeVisible();
-    await expect(page.locator('.result-section__bar').getByRole('group', { name: '图形样式', exact: true })).toBeVisible();
+    await expect(page.locator('.abundance-head').getByRole('group', { name: '图形样式', exact: true })).toBeVisible();
     await expect(page.getByRole('toolbar', { name: '图形缩放与导航' })).toBeVisible();
     await expect(page.getByText(/当前条件已应用/)).toBeVisible();
     const filters = page.getByRole('region', { name: '物种筛选工作区' });
@@ -177,6 +177,12 @@ for (const kind of ['pca', 'pcoa']) {
     const stylePanel = styleControls.getByRole('dialog', { name: '更多图形样式设置' });
     for (const width of [1440, 820, 390]) {
       await page.setViewportSize({ width, height: 1100 });
+      const tools = page.getByRole('button', { name: '图表工具', expanded: false });
+      if (await tools.isVisible()) {
+        await tools.click();
+        await expect(stylePanel).toBeHidden();
+        await moreSettings.click();
+      }
       await moreSettings.scrollIntoViewIfNeeded();
       await expect.poll(() => stylePanelOverflow(stylePanel), { message: `Style panel at ${width}px` }).toEqual([]);
     }
@@ -207,7 +213,7 @@ for (const kind of ['pca', 'pcoa']) {
     await page.getByRole('button', { name: 'AD 组', exact: true }).click();
     await selectChoice(page, '物种范围', '全部可用物种');
     await expect(page.getByText(/条件尚未应用/)).toBeVisible();
-    await expect(page.getByText(/有效样本 4 \/ 4/)).toBeVisible();
+    await expect(filters.getByRole('list', { name: '筛选预览' })).toContainText('有效样本 4 / 4');
     expect(requests).toHaveLength(previousCount);
     await page.getByRole('button', { name: '应用筛选并重新计算' }).click();
     await expect.poll(() => requests.length).toBe(previousCount + 1);
@@ -215,12 +221,12 @@ for (const kind of ['pca', 'pcoa']) {
       scope: { mode: 'group', groups: ['AD'] },
       parameters: { filterPreset: 'unfiltered' },
     });
-    await expect(page.getByText(/有效样本 4 \/ 4/)).toBeVisible();
+    await expect(filters.getByRole('list', { name: '筛选统计' })).toContainText('有效样本 4 / 4');
     await expect(filters.locator('.ordination-filter__summary')).toContainText('AD 组');
     await showFilters.click();
     await page.getByRole('button', { name: '全部样本', exact: true }).click();
     await page.getByRole('button', { name: '应用筛选并重新计算' }).click();
-    await expect(page.getByText(/有效样本 8 \/ 8/)).toBeVisible();
+    await expect(filters.getByRole('list', { name: '筛选统计' })).toContainText('有效样本 8 / 8');
     await page.getByText('方法与读图', { exact: true }).click();
     await expect(page.getByRole('dialog', { name: '方法与读图' })).toBeVisible();
     await page.keyboard.press('Escape');

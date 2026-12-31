@@ -44,9 +44,14 @@ test('long rotated MAG labels are shortened with a visible suffix instead of a c
 });
 
 test('sizes the viewport to the displayed row axis for short matrices', () => {
+  // jsdom 27 drops nested clamp()/min() values. Inspect the CSS sent to the viewport.
+  const writes = vi.spyOn(CSSStyleDeclaration.prototype, 'height', 'set');
   const props = { data, exportConfig };
   const { container, rerender } = render(<MagZoomableHeatmap {...props} />);
-  const height = () => container.querySelector('.zoomable-chart__viewport').style.height;
+  const height = () => {
+    const style = container.querySelector('.zoomable-chart__viewport').style;
+    return writes.mock.calls[writes.mock.contexts.lastIndexOf(style)][0];
+  };
   const tall = height();
   rerender(<MagZoomableHeatmap {...props} heatmapStyle={{ transposed: true }} />);
   expect(height()).not.toBe(tall);

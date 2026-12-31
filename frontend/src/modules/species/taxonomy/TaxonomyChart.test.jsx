@@ -114,7 +114,7 @@ test('可定位第 30 项以后的分类，修改检索词会回到首屏', () =
   expect(results().getByRole('status')).toHaveTextContent('没有匹配');
   query('Taxon');
   fireEvent.click(results().getByRole('button', { name: '下一页' }));
-  fireEvent.click(results().getByRole('button', { name: /^Taxon_35 ·/ }));
+  fireEvent.click(results().getByRole('button', { name: /^Taxon_35\s*·\s*1$/ }));
   expect(screen.getByLabelText('分类定位')).toHaveTextContent('Taxon_35');
 });
 

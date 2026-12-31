@@ -51,27 +51,22 @@ async function clickRadialNode(page, surface, name) {
 async function expectSectionOrder(page) {
   const chart = page.getByRole('region', { name: '分类图形', exact: true });
   await expect(chart).toBeVisible();
+  const header = page.locator('.abundance-head');
+  const tools = header.getByRole('button', { name: '图表工具', expanded: false });
+  if (await tools.isVisible()) await tools.click();
   const bounds = await chart.boundingBox();
-  const location = await page.getByRole('region', { name: '分类定位', exact: true }).boundingBox();
-  const settings = await page.getByRole('region', { name: '图形操作与显示设置', exact: true }).boundingBox();
-  const scope = await page.locator('.chart-frame__settings').boundingBox();
-  const setup = await page.locator('.taxonomy-explorer__setup').boundingBox();
-  expect(setup.y - scope.y - scope.height).toBeGreaterThanOrEqual(15);
-  if (setup.width >= 850) {
-    expect(location.x + location.width).toBeLessThan(settings.x);
-    expect(location.y).toBeCloseTo(settings.y, 0);
-    expect(location.height).toBeCloseTo(settings.height, 0);
-    expect(settings.width).toBeGreaterThan(location.width);
-  } else {
-    expect(location.y + location.height).toBeLessThan(settings.y);
-  }
-  expect(settings.y + settings.height).toBeLessThan(bounds.y);
-  const toolbar = page.getByRole('toolbar', { name: '分类层级图操作' });
+  const controls = header.getByRole('region', { name: '图形操作与显示设置', exact: true });
+  const settings = await controls.boundingBox();
+  const filters = header.locator('.abundance-head__filters');
+  const scope = await filters.getByRole('group', { name: '分析范围', exact: true }).boundingBox();
+  const search = await filters.getByRole('searchbox', { name: '查找分类名称或路径' }).boundingBox();
+  expect(settings.y + settings.height).toBeLessThanOrEqual(scope.y);
+  expect(search.y + search.height).toBeLessThan(bounds.y);
+  expect(scope.y + scope.height).toBeLessThan(bounds.y);
+  expect(await filters.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  const toolbar = controls.getByRole('toolbar', { name: '分类层级图操作' });
   await expect(toolbar).toHaveClass(/chart-zoom-toolbar/);
   expect(await toolbar.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-  const search = await page.getByRole('searchbox', { name: '查找分类名称或路径' }).boundingBox();
-  const path = await page.getByRole('navigation', { name: '当前分类路径' }).boundingBox();
-  expect(search.y + search.height).toBeLessThan(path.y);
   const guide = await page.getByRole('button', { name: '图表解读与聚合规则' }).boundingBox();
   expect(guide.y).toBeGreaterThan(bounds.y + bounds.height);
 }
@@ -94,7 +89,7 @@ test('treemap fills wide canvas and supports exact-path focus, back, sizes and s
   await page.getByRole('button', { name: '恢复全图', exact: true }).click();
   await page.getByRole('searchbox', { name: '查找分类名称或路径' }).fill('Firmicutes');
   const results = page.getByRole('region', { name: '分类查找结果' });
-  await results.getByRole('button', { name: /^Firmicutes ·/ }).click();
+  await results.getByRole('button', { name: /^Firmicutes\s*·/ }).click();
   await expect(page.getByRole('navigation', { name: '当前分类路径' })).toContainText('Firmicutes');
   await expect(page.getByRole('region', { name: '分类节点详情' })).toContainText('占完整范围总和');
   await page.getByRole('searchbox', { name: '查找分类名称或路径' }).fill('');
@@ -104,7 +99,7 @@ test('treemap fills wide canvas and supports exact-path focus, back, sizes and s
   expect(svg).toContain('Firmicutes');
   expect(svg).toContain('当前导出范围');
   await page.getByRole('button', { name: '返回上一级', exact: true }).click();
-  await expect(page.getByRole('navigation', { name: '当前分类路径' })).not.toContainText('Firmicutes');
+  await expect(page.getByRole('navigation', { name: '当前分类路径' })).toHaveCount(0);
   const height = page.getByRole('slider', { name: '分类图画布高度' });
   const canvasHeight = () => page.locator('.taxonomy-treemap-panel').evaluate(element => element.clientHeight);
   await height.press('End');
@@ -165,7 +160,7 @@ test('sunburst keeps its collapsible legend at the lower right and exports the l
   const svg = await readFile(await (await downloadEvent).path(), 'utf8');
   expect(svg).toContain('门级占比'); expect(svg).toContain('占完整范围总和');
   await expectSectionOrder(page);
-  await page.locator('.taxonomy-explorer__setup').screenshot({ path: test.info().outputPath('opt004-sunburst-setup-wide.png') });
+  await page.locator('.abundance-head').screenshot({ path: test.info().outputPath('opt004-sunburst-setup-wide.png') });
   const bodySize = page.getByRole('slider', { name: '旭日图主体大小' });
   const height = page.getByRole('slider', { name: '分类图画布高度' });
   const readGeometry = () => page.locator('.taxonomy-sunburst-visual .echarts-for-react').evaluate(element => {
