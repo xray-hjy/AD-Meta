@@ -2,17 +2,73 @@
 .phylum-display-bar,
 .phylum-display-bar__options,
 .phylum-view-controls { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; min-width: 0; }
-.phylum-display-bar { margin-bottom: 12px; padding: 8px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--workspace-header-background); font-size: 12px; }
+.phylum-display-bar { container: phylum-tools / inline-size; margin-bottom: 12px; padding: 6px 8px; border-radius: 8px; background: var(--workspace-surface-muted); font-size: 12px; }
+.phylum-display-bar .chart-style-select { min-width: 0; max-width: 100%; }
+.phylum-display-bar .chart-style-select :is(input, .styled-select-trigger) { min-height: 32px; min-width: 0; }
 .phylum-display-bar__status { color: var(--color-text-muted); font-size: 11px; }
 .phylum-display-bar .analysis-button { display: flex; gap: 6px; align-items: center; cursor: pointer; }
 .phylum-display-bar input[type=checkbox] { accent-color: var(--workspace-accent); margin: 0; }
 .phylum-display-bar input[type=number] { width: 84px; }
 .phylum-view-controls { margin-bottom: 12px; }
+.phylum-table-controls > label { flex: 1 1 230px; min-width: 0; max-width: 460px; }
+.phylum-table-controls input { flex: 1; min-width: 0; }
+@media (max-width: 500px) {
+  .phylum-table-controls > button { flex: 1 1 100%; }
+}
 .phylum-view-controls > button,
 .phylum-view-controls input:not([type=checkbox]) { border: 1px solid var(--color-border, #dce4ee); border-radius: 8px; background: var(--color-surface, white); color: var(--color-text, #334155); padding: 7px 10px; font-size: 12px; }
 .phylum-view-controls label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
-.projection-audit--composition .composition-audit-columns { display: grid; grid-template-columns: minmax(260px,.8fr) minmax(0,1.7fr); gap: 20px; align-items: start; }
+.projection-audit--composition .composition-audit-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px 20px;
+  align-items: start;
+}
 .composition-audit-columns > * { min-width: 0; }
-.projection-audit--composition .projection-samples, .projection-audit--composition .composition-audit-detail { max-height: 680px; overflow: auto; }
-@media(max-width: 1050px) { .projection-audit--composition .composition-audit-columns { grid-template-columns: 1fr; } }
+.composition-audit-detail > p:first-child { margin: 0 0 8px; line-height: 1.6; }
+.composition-audit-columns .phylum-view-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(104px, 35%);
+  gap: 8px;
+}
+.composition-audit-columns .phylum-view-controls label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  color: var(--color-text-muted);
+}
+.composition-audit-columns .phylum-view-controls :is(input, select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 4px 8px;
+  background: var(--color-bg-panel);
+  color: var(--color-text-main);
+  font: inherit;
+}
+/* The dialog handles scrolling. Only reserve a second column while the
+   sample list is visible, and let each table handle its own rows. */
+@media (min-width: 1051px) {
+  .projection-audit--composition .composition-audit-columns:has(.projection-samples[open]) {
+    grid-template-columns: minmax(300px, .8fr) minmax(0, 1.7fr);
+  }
+}
 @media(max-width: 600px) { .phylum-view-controls select { max-width: 100%; } }
+
+@container phylum-tools (max-width: 760px) {
+  .phylum-display-bar .chart-view-switch:not([data-overview]) { flex: 1 0 100%; }
+  .phylum-display-bar .chart-view-switch button { flex: 1 1 auto; white-space: nowrap; padding-inline: 5px; }
+  .phylum-display-bar > .chart-style-select { width: 100%; }
+  .phylum-display-bar > .chart-style-select .styled-select-trigger { flex: 1; }
+}
+@container phylum-tools (max-width: 565px) {
+  .phylum-display-bar .chart-view-switch.sliding-choice-group:not([data-overview]) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .phylum-display-bar .chart-view-switch button:first-of-type { grid-column: 1/-1; }
+  .phylum-display-bar .chart-view-switch:not([data-overview]) button { min-height: 36px; padding-inline: 2px; }
+}
+@container phylum-tools (max-width: 290px) {
+  .phylum-display-bar .chart-view-switch.sliding-choice-group { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

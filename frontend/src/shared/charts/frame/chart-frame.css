@@ -68,18 +68,20 @@
   overflow: visible;
 }
 
-.chart-frame__results,
+.chart-frame__footer-tools { min-width: 0; max-width: 100%; margin-inline-start: auto; }
+.chart-frame__footer-tools:empty,
+.chart-frame__audit:not(:has(> .chart-frame__results > *, > :not(.chart-frame__results, .chart-frame__footer-tools), > .chart-frame__footer-tools:not(:empty))) { display: none; }
 .chart-frame__audit {
-  display: grid;
-  gap: var(--chart-disclosure-gap);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   min-width: 0;
+  gap: 4px 6px;
+  border-top: 1px solid var(--color-border);
+  padding-top: 8px;
 }
-
-:is(.chart-frame__results, .chart-frame__audit):empty { display: none; }
-
-:is(.chart-frame__body, .chart-frame__results, .chart-frame__audit) > .result-section + .result-section {
-  margin-block-start: 0;
-}
+.chart-frame__results { display: contents; }
+.chart-frame__audit .result-section[open] { flex-basis: 100%; }
 
 .chart-frame__content {
   position: relative;
@@ -154,6 +156,28 @@
 .chart-frame--document .chart-frame__body {
   overflow: visible;
 }
+
+/* Keep the result and controls near the top of community analysis pages. */
+.chart-frame--compact.chart-frame--sectioned > .chart-frame__header {
+  align-items: center;
+  padding: 10px 16px;
+}
+.chart-frame--compact.chart-frame--sectioned > .chart-frame__header > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 4px 14px;
+}
+.chart-frame--compact.chart-frame--sectioned > .chart-frame__header .chart-frame__subtitle {
+  margin: 0;
+  font-size: 12px;
+}
+.chart-frame--compact > .chart-frame__header + .chart-frame__body { padding: 8px 14px 14px; }
+.chart-frame--compact .community-chart-section > .result-section__body { padding: 7px 0 0; }
+.chart-frame--compact .community-chart-section > .result-section__bar { border-radius: 7px; }
+.chart-frame--compact .community-chart-section .chart-frame__settings { margin-bottom: 8px; padding: 7px 10px; }
+.chart-frame--compact .community-chart-section .chart-frame__disclosure { margin-bottom: 6px; }
 
 .chart-frame__body:has(.chart-plain--sankey) {
   overflow: visible;

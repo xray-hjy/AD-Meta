@@ -1,4 +1,5 @@
-import { useCallback, useId, useMemo, useState } from 'react';
+import { WorkspaceSlot, WorkspaceSlots } from './WorkspaceSlots';
+import { useContext, useCallback, useId, useMemo, useState } from 'react';
 import EmptyState from '../../ui/feedback/EmptyState';
 import ErrorState from '../../ui/feedback/ErrorState';
 import LoadingState from '../../ui/feedback/LoadingState';
@@ -26,16 +27,23 @@ export default function ChartFrame({
   loadingState = null,
   collapsible = false,
   sectioned = false,
+  secondary = false,
   compact = false,
   chartControls = null,
   styleControls = null,
   selectionPanel = null,
+  renderHeader = null,
   children,
 }) {
+  const slots = useContext(WorkspaceSlots);
+  const sheet = slots?.nested || secondary ? null : slots;
   const contentId = useId();
   const [collapsed, setCollapsed] = useState(false);
   const [actionRegistry, setActionRegistry] = useState(() => new Map());
   const [toolbarTarget, setToolbarTarget] = useState(null);
+  const [toolsTarget, setToolsTarget] = useState(null);
+  const [rankTarget, setRankTarget] = useState(null);
+  const [footerTarget, setFooterTarget] = useState(null);
   const [supplementTarget, setSupplementTarget] = useState(null);
   const registerActions = useCallback((owner, actions) => {
     setActionRegistry(current => {
@@ -74,6 +82,42 @@ export default function ChartFrame({
     </div> : null}
   </>;
 
+  const footer = <div className="chart-frame__audit">
+    <div className="chart-frame__results" ref={setSupplementTarget} />
+    {audit}
+    {(renderHeader || sheet) && <div className="chart-frame__footer-tools" ref={setFooterTarget} />}
+  </div>;
+
+  if (sheet) return <ChartFrameActionsProvider registerActions={registerActions}
+    toolbarTarget={sheet.style} supplementTarget={supplementTarget} footerTarget={footerTarget}>
+    <WorkspaceSlot name="title">{title}</WorkspaceSlot>
+    <WorkspaceSlot name="tools"><ChartFrameActionGroup actions={frameActions} /></WorkspaceSlot>
+    <WorkspaceSlot name="filters">{controls}</WorkspaceSlot>
+    <WorkspaceSlot name="summary">{disclosure}{subtitle && <span className="sheet-subtitle">{subtitle}</span>}</WorkspaceSlot>
+    <div className="chart-frame__body">
+      {description}
+      <WorkspaceSlots.Provider value={{ ...sheet, nested: true }}>
+        <div className="chart-frame__content">{chartContent}</div>
+      </WorkspaceSlots.Provider>
+    </div>
+    <WorkspaceSlot name="footer">{footer}</WorkspaceSlot>
+  </ChartFrameActionsProvider>;
+
+  if (sectioned && renderHeader) return <ChartFrameActionsProvider registerActions={registerActions}
+    toolbarTarget={toolbarTarget} supplementTarget={supplementTarget} footerTarget={footerTarget}>
+    <section aria-label={`${title}图表区域`} className={`chart-frame chart-frame--${layout} chart-frame--sectioned chart-frame--compact`} data-chart-layout={layout}>
+      {renderHeader({ title, controls, selectionPanel, chartControls: <>{chartControls}<div className="sheet-filters" ref={setRankTarget} /></>, disclosure, description,
+        styleSlot: <div className="chart-frame__style-slot" ref={setToolbarTarget}>{styleControls}</div>,
+        actions: <><div className="sheet-tools" ref={setToolsTarget} /><ChartFrameActionGroup actions={frameActions} /></> })}
+      <div className="chart-frame__body">
+        <WorkspaceSlots.Provider value={{ nested: true, tools: toolsTarget, filters: rankTarget, style: toolbarTarget }}>
+          <div className="chart-frame__content">{chartContent}</div>
+        </WorkspaceSlots.Provider>
+        {footer}
+      </div>
+    </section>
+  </ChartFrameActionsProvider>;
+
   const sectionedChart = sectioned ? <section className={`chart-frame chart-frame--${layout} chart-frame--sectioned${compact ? ' chart-frame--compact' : ''}`} data-chart-layout={layout}>
       <header className="chart-frame__header">
         <div><h2 className="chart-frame__title">{title}</h2>
@@ -107,8 +151,7 @@ export default function ChartFrame({
             <div className="chart-frame__content">{chartContent}</div>
           </div>
         </section>
-        <div className="chart-frame__results" ref={setSupplementTarget} />
-        {audit ? <div className="chart-frame__audit">{audit}</div> : null}
+        {footer}
       </div>
     </section> : null;
 
@@ -117,7 +160,7 @@ export default function ChartFrame({
     toolbarTarget={toolbarTarget} supplementTarget={supplementTarget}>
     {description}
     {controls && !inlineControls && (!panelControls || selectionPanel.controls) ?
-      <section className="community-scope-card" aria-label="分析范围与筛选">{controls}</section> : null}
+      <section className="community-scope-card" data-compact={compact || undefined} aria-label="分析范围与筛选">{controls}</section> : null}
     {panelControls ? <SelectionWorkspace controls={panelControls} summary={selectionPanel.summary}
       initiallyCollapsed={selectionPanel.initiallyCollapsed} editing={selectionPanel.editing}>
       {sectionedChart}
@@ -125,8 +168,8 @@ export default function ChartFrame({
   </ChartFrameActionsProvider>;
 
   return (
-    <ChartFrameActionsProvider registerActions={registerActions} toolbarTarget={toolbarTarget}>
-      <section className={`chart-frame chart-frame--${layout}`} data-chart-layout={layout}>
+    <ChartFrameActionsProvider registerActions={registerActions} toolbarTarget={toolbarTarget} supplementTarget={supplementTarget}>
+      <section className={secondary && slots ? 'sheet-detail' : `chart-frame chart-frame--${layout}`} data-chart-layout={layout}>
       <header className="chart-frame__header">
         <div>
           <h2 className="chart-frame__title">{title}</h2>
@@ -155,7 +198,7 @@ export default function ChartFrame({
         <div id={contentId} className="chart-frame__content" hidden={collapsible && collapsed}>
           {chartContent}
         </div>
-        {audit ? <div className="chart-frame__audit">{audit}</div> : null}
+        {footer}
       </div>
       </section>
     </ChartFrameActionsProvider>

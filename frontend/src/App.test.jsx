@@ -47,9 +47,11 @@ vi.mock('./modules/species/ordination/PCoAPlot', () => ({ default: () => <div da
 let datasets;
 let summaries;
 let analysisRuns;
+const catalogUrl = '/api/analysis-runs?includeFeatureCounts=false';
 
 beforeEach(() => {
   window.localStorage.clear();
+  window.sessionStorage.clear();
   window.history.pushState({}, '', '/analysis/abundance');
   datasets = [{
     slug: 'ad-nc-ko-abundance',
@@ -87,7 +89,7 @@ beforeEach(() => {
         ko: { datasetSlug: 'ad-nc-ko-abundance', runKey: 'ad-nc-baseline' },
       } }] };
     }
-    if (url === '/api/analysis-runs') {
+    if (url === catalogUrl) {
       return analysisRuns;
     }
     if (url === '/api/datasets') {
@@ -153,7 +155,7 @@ test.each([
   const catalog = new Promise(resolve => { releaseCatalog = resolve; });
   const chart = new Promise(resolve => { releaseChart = resolve; });
   fetchJson.mockImplementation(async (url, options) => {
-    if (url === '/api/analysis-runs') await catalog;
+    if (url === catalogUrl) await catalog;
     if (url.endsWith('/projections/abundance')) await chart;
     return baselineFetch(url, options);
   });
@@ -221,7 +223,7 @@ test('bootstrap failure is not an empty dataset and retry restores both catalogs
   const normal = fetchJson.getMockImplementation();
   let unavailable = true;
   fetchJson.mockImplementation((url, options) => {
-    if (unavailable && ['/api/datasets', '/api/analysis-runs'].includes(url)) return Promise.reject(new Error('无法连接后端服务，请检查后端进程及 API 代理配置后重试。'));
+    if (unavailable && ['/api/datasets', catalogUrl].includes(url)) return Promise.reject(new Error('无法连接后端服务，请检查后端进程及 API 代理配置后重试。'));
     return normal(url, options);
   });
   render(<App />);
@@ -237,7 +239,7 @@ test('dataset failure is displayed even while the analysis run request is pendin
   const normal = fetchJson.getMockImplementation();
   fetchJson.mockImplementation((url, options) => {
     if (url === '/api/datasets') return Promise.reject(new Error('数据集目录请求失败'));
-    if (url === '/api/analysis-runs') return new Promise(() => {});
+    if (url === catalogUrl) return new Promise(() => {});
     return normal(url, options);
   });
   render(<App />);
@@ -248,7 +250,7 @@ test('dataset failure is displayed even while the analysis run request is pendin
 test('run catalog failure is not hidden by a successfully empty dataset catalog', async () => {
   datasets = [];
   const normal = fetchJson.getMockImplementation();
-  fetchJson.mockImplementation((url, options) => url === '/api/analysis-runs' ? Promise.reject(new Error('分析运行目录请求失败')) : normal(url, options));
+  fetchJson.mockImplementation((url, options) => url === catalogUrl ? Promise.reject(new Error('分析运行目录请求失败')) : normal(url, options));
   render(<App />);
   expect(await screen.findByText('分析运行目录请求失败')).toBeVisible();
   expect(screen.queryByText('暂无已发布分析数据')).not.toBeInTheDocument();
@@ -261,7 +263,7 @@ test('empty state requires successful dataset and run catalog responses', async 
   expect(screen.queryByText('分析数据加载失败')).not.toBeInTheDocument();
 });
 
-test.each(['/api/datasets', '/api/analysis-runs'])('invalid %s payload is not treated as an empty catalog', async endpoint => {
+test.each(['/api/datasets', catalogUrl])('invalid %s payload is not treated as an empty catalog', async endpoint => {
   datasets = []; analysisRuns = [];
   const normal = fetchJson.getMockImplementation();
   fetchJson.mockImplementation((url, options) => url === endpoint ? Promise.resolve(null) : normal(url, options));
@@ -350,7 +352,7 @@ test('loads the selected revision facts without showing another dataset name', a
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: '数据说明' }));
   expect(document.querySelector('.sidebar')).not.toContainElement(screen.getByRole('button', { name: '数据说明' }));
-  expect(document.querySelector('.main-content > .dataset-description-card')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '数据说明' })).toHaveAttribute('aria-expanded', 'true');
   expect(await screen.findByText('KO data revision')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'CRA-KO' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /群落物种/ }));
@@ -416,6 +418,128 @@ test('keeps an explicitly linked historical analysis version and its artifact', 
     expect(fetchJson).toHaveBeenCalledWith('/api/analysis-runs/ad-nc-historical/artifacts/historical-ko/projections/abundance', expect.anything());
   });
   expect(new URLSearchParams(window.location.search).get('run')).toBe('ad-nc-historical');
+});
+
+const resultRequests = () => fetchJson.mock.calls.filter(([url]) => /\/(projections|charts)\//.test(url));
+
+test.each([
+  ['run=retired', '分析版本', '打开可用版本'],
+  ['run=ad-nc-baseline&run=retired', '分析版本', '打开可用版本'],
+  ['dataset=retired', '数据集', '打开可用版本'],
+  ['scope=group&group=INVALID', '分组无效', '查看全部样本'],
+  ['scope=group&group=AD&group=NC', '分组无效', '查看全部样本'],
+  ['scope=subset&samples=S1,S2,missing', '找不到 1 个指定样本', '查看全部样本'],
+  ['scope=subset&samples=S1,S2,', '重复或缺失', '查看全部样本'],
+  ['scope=subset&samples=S1,S1', '重复或缺失', '查看全部样本'],
+  ['chart=not-real', '不支持图表', '打开丰度图'],
+  ['chart=toString', '不支持图表', '打开丰度图'],
+  ['chart=boxplot', '不支持图表', '打开丰度图'],
+  ['chart=species&chart=detection', '不支持图表', '打开丰度图'],
+])('preserves invalid link %s until explicit recovery and blocks result requests', async (search, reason, recovery) => {
+  window.history.pushState({}, '', '/analysis/abundance?' + search);
+  render(<App />);
+  expect(await screen.findByRole('alert')).toHaveTextContent(reason);
+  expect(window.location.search).toBe('?' + search);
+  expect(screen.queryByTestId('bar-chart')).toBeNull();
+  expect(screen.queryByText(/完整结果查询与下载/)).toBeNull();
+  const nav = screen.getByRole('navigation', { name: '图表导航' });
+  within(nav).queryAllByRole('button').forEach(button => fireEvent.mouseEnter(button));
+  expect(resultRequests()).toHaveLength(0);
+  if (recovery === '打开可用版本') {
+    expect(within(nav).queryAllByRole('button')).toHaveLength(0);
+    expect(fetchJson.mock.calls.some(([url]) => /\/samples\?|\/summary$/.test(url))).toBe(false);
+  }
+  fireEvent.click(screen.getByRole('button', { name: recovery }));
+  expect(await screen.findByTestId('bar-chart')).toBeVisible();
+  expect(resultRequests()).toHaveLength(1);
+  expect(resultRequests()[0][1].body.scope.mode).toBe('cohort');
+  expect(new URLSearchParams(window.location.search).get('run')).toBe('ad-nc-baseline');
+});
+
+test('back to the original invalid link cannot show a cached fallback response or overwrite that chart memory', async () => {
+  const original = '?scope=sample&samples=removed';
+  window.history.pushState({}, '', '/analysis/abundance' + original);
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: '查看全部样本' }, { timeout: 5000 }));
+  await screen.findByTestId('bar-chart');
+  const recovered = window.location.search;
+  await act(async () => window.history.back());
+  expect(await screen.findByRole('alert')).toHaveTextContent('removed');
+  expect(window.location.search).toBe(original);
+  expect(screen.queryByTestId('bar-chart')).toBeNull();
+  expect(resultRequests()).toHaveLength(1);
+  await act(async () => window.history.forward());
+  expect(await screen.findByTestId('bar-chart')).toBeVisible();
+  expect(window.location.search).toBe(recovered);
+});
+
+test('waits for the chart catalog before normalizing an unavailable deep link or requesting its projection', async () => {
+  const original = '?chart=detection';
+  const summary = Promise.withResolvers();
+  const normal = fetchJson.getMockImplementation();
+  fetchJson.mockImplementation((url, options) => url.endsWith('/summary') ? summary.promise : normal(url, options));
+  window.history.pushState({}, '', '/analysis/abundance' + original);
+  render(<App />);
+  await waitFor(() => expect(fetchJson.mock.calls.some(([url]) => url.includes('/samples?'))).toBe(true));
+  await act(async () => summary.resolve({ ...summaries[datasets[0].slug], availableArtifacts: ['species'] }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('不支持图表');
+  expect(resultRequests()).toHaveLength(0);
+  expect(window.location.search).toBe(original);
+});
+
+function prepareSpeciesCharts(search) {
+  datasets = [{ slug: 'species-data', name: 'Species', featureKind: 'taxonomy' }];
+  summaries['species-data'] = { ...summaries['ad-nc-ko-abundance'], featureKind: 'taxonomy', featureLabel: '物种' };
+  analysisRuns[0].artifacts = [{ key: 'species-matrix', type: 'species_abundance', datasetSlug: 'species-data', datasetRevision: 'rev1' }];
+  const normal = fetchJson.getMockImplementation();
+  fetchJson.mockImplementation(async (url, options) => {
+    if (url.includes('/samples?')) return { items: ['AD', 'NC', 'AD', 'NC'].map((phenotype, index) => ({ phenotype, sampleCode: 'S' + (index + 1) })) };
+    if (url.endsWith('/projections/boxplot')) return {
+      projectionKey: 'boxplot', scope: options.body.scope, projection: { sampleCount: 2 }, payload: { items: [] },
+    };
+    if (url.endsWith('/projections/abundance')) return {
+      ...await normal(url, options), featureKind: 'taxonomy', featureLabel: '物种', scope: options.body.scope,
+    };
+    return normal(url, options);
+  });
+  window.history.pushState({}, '', '/analysis/abundance?chart=species&' + search);
+}
+
+test.each([
+  ['scope=group&group=AD', { mode: 'group', groups: ['AD'], sampleCodes: [] }],
+  ['scope=subset&samples=S2,S3', { mode: 'subset', groups: [], sampleCodes: ['S2', 'S3'] }],
+  ['scope=sample&samples=S2', { mode: 'cohort', groups: [], sampleCodes: [] }],
+])('prefetch and first boxplot use the same compatible sample scope for %s and the boxplot ranking', async (search, scope) => {
+  prepareSpeciesCharts(search);
+  render(<App />);
+  await screen.findByTestId('bar-chart');
+  const boxplot = screen.getByRole('button', { name: /^丰度箱线图/ });
+  fireEvent.mouseEnter(boxplot);
+  const boxplotRequests = () => resultRequests().filter(([url]) => url.endsWith('/boxplot'));
+  await waitFor(() => expect(boxplotRequests()).toHaveLength(1));
+  expect(boxplotRequests()[0][1].body).toMatchObject({ scope, topN: 30 });
+  fireEvent.click(boxplot);
+  expect(await screen.findByTestId('boxplot-chart')).toBeVisible();
+  expect(boxplotRequests()).toHaveLength(1);
+  expect(new URLSearchParams(window.location.search).get('scope')).toBe(scope.mode);
+});
+
+test('a remembered boxplot scope wins over new abundance selections, including hover prefetch', async () => {
+  prepareSpeciesCharts('scope=group&group=AD');
+  window.sessionStorage.setItem('admeta:projection-state:v1:ad-nc-baseline:rev1:boxplot', JSON.stringify({
+    scope: { mode: 'group', groups: ['NC'], sampleCodes: [] }, topN: 12, parameters: {},
+  }));
+  render(<App />);
+  await screen.findByTestId('bar-chart');
+  const boxplot = screen.getByRole('button', { name: /^丰度箱线图/ });
+  fireEvent.focus(boxplot);
+  fireEvent.click(boxplot);
+  await screen.findByTestId('boxplot-chart');
+  expect(resultRequests().filter(([url]) => url.endsWith('/boxplot')).map(([, options]) => options.body))
+    .toEqual([expect.objectContaining({ scope: { mode: 'group', groups: ['NC'], sampleCodes: [] }, topN: 12 })]);
+  const params = new URLSearchParams(window.location.search);
+  expect(params.get('group')).toBe('NC');
+  expect(params.get('topN')).toBe('12');
 });
 
 test('reports a missing analysis run without misreporting insufficient samples', async () => {
@@ -548,7 +672,7 @@ test('uses the dedicated KO contribution projection instead of taxonomy composit
   });
 
   fetchJson.mockImplementation(async url => {
-    if (url === '/api/analysis-runs') return analysisRuns;
+    if (url === catalogUrl) return analysisRuns;
     if (url === '/api/datasets') return datasets;
     if (/^\/api\/analysis-runs\/[^/]+\/samples\?/.test(url)) {
       return {
@@ -610,7 +734,7 @@ test('restores dataset and chart selection from a shareable deep link', async ()
     'differential_ko',
   ];
   fetchJson.mockImplementation(async url => {
-    if (url === '/api/analysis-runs') return analysisRuns;
+    if (url === catalogUrl) return analysisRuns;
     if (url === '/api/datasets') return datasets;
     if (/^\/api\/analysis-runs\/[^/]+\/samples\?/.test(url)) {
       return {

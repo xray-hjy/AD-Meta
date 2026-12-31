@@ -1,14 +1,17 @@
 import { createContext, useContext, useEffect, useRef } from 'react';
 
 const ChartFrameActionsContext = createContext(null);
+export const ChartFrameFooterContext = createContext(null);
 const ChartFrameToolbarContext = createContext(null);
 export const ChartFrameSupplementContext = createContext(null);
 
-export function ChartFrameActionsProvider({ registerActions, toolbarTarget = null, supplementTarget = null, children }) {
+export function ChartFrameActionsProvider({ registerActions, toolbarTarget = null, supplementTarget = null, footerTarget = null, children }) {
   return (
     <ChartFrameActionsContext.Provider value={registerActions}>
       <ChartFrameToolbarContext.Provider value={toolbarTarget}>
-        <ChartFrameSupplementContext.Provider value={supplementTarget}>{children}</ChartFrameSupplementContext.Provider>
+        <ChartFrameSupplementContext.Provider value={supplementTarget}>
+          <ChartFrameFooterContext.Provider value={footerTarget}>{children}</ChartFrameFooterContext.Provider>
+        </ChartFrameSupplementContext.Provider>
       </ChartFrameToolbarContext.Provider>
     </ChartFrameActionsContext.Provider>
   );

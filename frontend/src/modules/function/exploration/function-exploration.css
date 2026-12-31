@@ -1,4 +1,6 @@
 .function-exploration {
+  container: function-evidence / inline-size;
+  --evidence-control-size: 34px;
   display: grid;
   gap: var(--space-3);
   min-width: 0;
@@ -13,22 +15,21 @@
   gap: 8px;
   min-width: 0;
 }
-.function-exploration__settings,
-.function-exploration__detail {
-  min-width: 0;
-  border: 1px solid var(--color-border);
+.function-exploration__settings {
+  padding: 8px 10px;
+  background: var(--workspace-filter-bg);
   border-radius: var(--radius-md);
 }
-.function-exploration__settings { align-items: flex-end; padding: 10px 12px; background: var(--workspace-surface); }
-.function-exploration__detail { scroll-margin-block-start: 72px; }
-.function-exploration__settings > .chart-toolbar-popover { margin-inline-start: auto; }
-.function-exploration__settings label { display: grid; gap: 4px; min-width: 0; color: var(--color-text-muted); }
-.function-exploration__settings label:has(input[type="checkbox"]) { display: flex; align-items: center; min-height: 32px; }
+.function-exploration__detail { min-width: 0; scroll-margin-block-start: 10px; }
+.function-exploration__settings label { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--color-text-muted); }
+.function-exploration__settings .function-exploration__search { flex: 1 1 222px; }
+.function-exploration__settings :is(.styled-select-trigger, .chart-export-trigger) { min-height: var(--evidence-control-size); }
 .function-exploration__settings input:not([type="checkbox"]) {
   box-sizing: border-box;
+  flex: 1;
   min-width: 0;
   max-width: 100%;
-  min-height: 32px;
+  min-height: var(--evidence-control-size);
   padding: 5px 9px;
   border: 1px solid var(--color-border);
   border-radius: 6px;
@@ -36,11 +37,11 @@
   color: var(--color-text-main);
   font: inherit;
 }
-.function-exploration__segments { flex-wrap: wrap; }
+.function-exploration__segments { display: flex; flex-wrap: wrap; }
 .function-exploration__segments > button {
   position: relative;
   z-index: 1;
-  min-height: 30px;
+  min-height: var(--evidence-control-size);
   padding: 5px 8px;
   border: 0;
   border-radius: 6px;
@@ -52,13 +53,54 @@
 .function-exploration__segments > button[aria-pressed="true"] { color: var(--workspace-accent); font-weight: 600; }
 .function-exploration__plot-head {
   justify-content: space-between;
-  padding: 8px 12px;
+  padding-block: 0 8px;
   border-bottom: 1px solid var(--color-border);
-  border-radius: inherit;
-  background: var(--workspace-header-background);
 }
 .function-exploration__plot-head .chart-style-toolbar { margin: 0; }
-.function-exploration__plot-head h4 { margin: 0; overflow-wrap: anywhere; }
-.function-exploration__detail-body { display: grid; gap: var(--space-3); min-width: 0; padding: 12px; }
+.function-exploration__plot-head h4 { margin: 0; overflow-wrap: anywhere; font-size: 14px; }
+.function-exploration__detail-body { display: grid; gap: var(--space-3); min-width: 0; padding-block-start: 8px; }
 .function-exploration__canvas { width: 100%; min-width: 0; overflow: hidden; }
 .function-exploration__status { justify-content: space-between; color: var(--color-text-muted); }
+.function-exploration .function-exploration__row {
+  max-width: min(78cqi, 360px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.function-exploration .function-exploration__row[aria-current] {
+  color: var(--workspace-accent);
+  background: var(--workspace-accent-soft);
+  border-color: var(--workspace-accent);
+}
+@media (pointer: coarse) {
+  .function-exploration { --evidence-control-size: 40px; }
+  .function-exploration .analysis-button { min-height: 40px; }
+}
+@container function-evidence (max-width: 970px) {
+  .function-exploration__settings {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+  .function-exploration__segments { grid-column: 1 / 2; }
+  .function-exploration__search { grid-column: 2 / -1; }
+  .function-exploration__settings .styled-select-trigger { flex: 1; }
+}
+@container function-evidence (max-width: 700px) {
+  .function-exploration__settings { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+  .function-exploration__settings label:not(:has([type=checkbox])) { display: grid; gap: 2px; }
+  .function-exploration__segments,
+  .function-exploration__search { grid-column: 1 / -1; }
+  .function-exploration__segments > button { flex: 1; }
+  .function-exploration__settings :is(.chart-export-trigger, .styled-select-trigger, input:not([type=checkbox])) { width: 100%; }
+  .function-exploration__plot-head h4 { flex-basis: 100%; }
+  .function-exploration__plot-head .function-exploration__controls { display: contents; }
+  .function-exploration__plot-head .function-exploration__controls > .chart-style-toolbar { flex-basis: 100%; }
+  .function-exploration__plot-head :is(.chart-toolbar-popover, .analysis-button) { flex: 1; }
+  .function-exploration__plot-head .chart-export-trigger { width: 100%; }
+}
+@container function-evidence (max-width: 360px) {
+  .function-exploration__settings { padding: 8px; }
+  .function-exploration__settings :is(label:has([type=checkbox]), .chart-toolbar-popover) { grid-column: 1 / -1; }
+  .function-exploration__settings label:has([type=checkbox]) { min-height: 32px; }
+  .function-exploration__canvas { --function-plot-height: 285px; }
+}

@@ -1,3 +1,4 @@
+import { comparisonHeight } from '../viewport/plotHeight';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { scaleLinear } from 'd3';
@@ -5,7 +6,7 @@ import '../echarts/CartesianEChart'; // Register bar/axis components for isolate
 import ZoomableChartViewport from '../viewport/ZoomableChartViewport';
 import NativeGroupedBarSurface from './NativeGroupedBarSurface';
 import ClientDataTable from '../../data-display/ClientDataTable';
-import ResultDisclosure from '../../data-display/ResultDisclosure';
+import ResultAction from '../../data-display/ResultAction';
 import ChartSupplement from '../frame/ChartSupplement';
 import BarStyleToolbar from './BarStyleToolbar';
 import useChartStylePreferences from '../appearance/useChartStylePreferences';
@@ -51,12 +52,13 @@ export function groupedBarExportOption(model, preferences, config, seriesMode = 
 }
 
 export default function ZoomableGroupedBarChart({ model: inputModel, barStyleConfig, exportConfig, onSelect, toolbarTarget, showDataTable = true,
-  initialScale, initialNavigationOpen = true, showNavigation = true, showZoomToolbar = true, renderFooter, footerProps }) {
+  selectedId, renderReadout, viewportHeight,
+  initialScale, initialNavigationOpen = false, alignedRange = false, showNavigation = true, showZoomToolbar = true, renderFooter, footerProps }) {
   const { defaultTransposed, allowOrientation, mapPreferences } = barStyleConfig;
   const storedPreferences = useChartStylePreferences(barStyleConfig.key);
   const color = barStyleConfig.singleColor && (storedPreferences.values.color || barStyleConfig.singleColor);
   const groupPalette = !barStyleConfig.paletteControl && inputModel.series.some(isAdNcGroup)
-    ? resolveAdNcPalette(storedPreferences.values.palette) : null;
+    ? resolveAdNcPalette(storedPreferences.values.palette ?? barStyleConfig.defaultPalette) : null;
   const paletteControl = barStyleConfig.paletteControl || (groupPalette && {
     field: AD_NC_PALETTE_FIELD, value: groupPalette.value, onChange: storedPreferences.update,
   });
@@ -96,23 +98,22 @@ export default function ZoomableGroupedBarChart({ model: inputModel, barStyleCon
     return { ...result, legend: { ...result.legend, selected: Object.fromEntries(model.series.map(series => [series.label, !hiddenSeries.includes(series.key)])) } };
   }, [model, preferences.values, barStyleConfig, hiddenSeries, lineMode]);
   const world = useMemo(() => groupedBarWorld(model.items.length, transposed), [model.items.length, transposed]);
-  const insets = useMemo(() => ({ left: transposed ? 95 : 305, top: 42 }), [transposed]);
+  const insets = useMemo(() => ({ left: transposed ? 72 : Math.min(305, Math.max(120, ...model.items.map(item => String(item.label).length * 7 + 22))), top: 42 }), [transposed, model.items]);
   const remapCamera = ({ camera, previousPlot, plot, world }) => {
     const start = ((transposed ? previousPlot.top : previousPlot.left) - (transposed ? camera.y : camera.x)) / camera.k;
     const span = (transposed ? previousPlot.height : previousPlot.width) / camera.k;
     return rangeCamera(start, start + span, world, plot, transposed ? 'x' : 'y');
   };
-  const preview = useMemo(() => {
-    if (!showNavigation) return null;
-    const width = 240, height = 180;
+  const preview = useCallback(() => {
+    const width = 464, height = 310;
     const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
     const context = canvas.getContext('2d'); if (!context) return null;
     const values = model.items.flatMap(item => displaySeries.map(series => item.values[series.key])).filter(Number.isFinite);
     const scale = scaleLinear().domain([Math.min(0, ...values), Math.max(0, ...values) || 1]).nice(5).range([0, 1]);
     if (lineMode) {
       displaySeries.forEach(series => {
-        context.strokeStyle = series.color; context.lineWidth = 1.5;
-        context.setLineDash(model.series.indexOf(series) % 2 ? [4, 2] : []);
+        context.strokeStyle = series.color; context.lineWidth = 3;
+        context.setLineDash(model.series.indexOf(series) % 2 ? [8, 5] : []);
         context.beginPath();
         let connected = false;
         model.items.forEach((item, index) => {
@@ -130,12 +131,15 @@ export default function ZoomableGroupedBarChart({ model: inputModel, barStyleCon
       const value = item.values[series.key]; if (!Number.isFinite(value)) return;
       context.fillStyle = series.color;
       const groups = model.overlapSeries ? 1 : displaySeries.length;
-      const slot = (index + (model.overlapSeries ? 0 : s) / groups) / model.items.length, zero = scale(0), extent = scale(value);
-      if (transposed) context.fillRect(slot * width, (1 - Math.max(zero, extent)) * height, Math.max(1, width / model.items.length / groups), Math.abs(extent - zero) * height);
-      else context.fillRect(Math.min(zero, extent) * width, slot * height, Math.abs(extent - zero) * width, Math.max(1, height / model.items.length / groups));
+      const zero = scale(0), extent = scale(value);
+      const step = (transposed ? width : height) / model.items.length;
+      const thickness = step * .76 / groups;
+      const offset = (index + .12) * step + (model.overlapSeries ? 0 : s) * thickness;
+      if (transposed) context.fillRect(offset, (1 - Math.max(zero, extent)) * height, Math.max(1, thickness), Math.abs(extent - zero) * height);
+      else context.fillRect(Math.min(zero, extent) * width, offset, Math.abs(extent - zero) * width, Math.max(1, thickness));
     }));
     return canvas.toDataURL('image/png');
-  }, [model, displaySeries, transposed, lineMode, showNavigation]);
+  }, [model, displaySeries, transposed, lineMode]);
   const visibleExport = exportConfig.visibleOnly && visibleItems;
   const exportCount = visibleExport ? visibleExport.end - visibleExport.first : model.items.length;
   const suggestedSize = useMemo(() => ({
@@ -174,10 +178,16 @@ export default function ZoomableGroupedBarChart({ model: inputModel, barStyleCon
       rasterizeSvg: true, pixelRatio: exportPixelRatio({ width, height }, requested.pixelRatio) });
     setExportStatus(ok ? '' : '导出失败，请重试。');
   } }], [exportConfig, suggestedSize, option, model, displaySeries, settings, transposed, lineMode, colorBlindFriendly, exportStatus, visibleExport]);
-  const viewActions = useMemo(() => transposed && barStyleConfig.allowLine !== false ? [{ id: 'chart-type', icon: 'bar', alternateIcon: 'line',
-    alternateActive: lineMode, text: lineMode ? '折线图' : '柱状图', label: lineMode ? '切换为柱状图' : '切换为折线图',
-    onClick: () => { const next = lineMode ? 'bar' : 'line'; nativeRef.current?.setType(next); setSeriesMode(next); },
-  }] : [], [transposed, lineMode, barStyleConfig.allowLine]);
+  const viewActions = useMemo(() => {
+    if (!transposed || barStyleConfig.allowLine === false) return [];
+    const next = lineMode ? 'bar' : 'line';
+    const text = next === 'line' ? '折线图' : '柱状图';
+    return [{
+      id: 'chart-type', icon: 'bar', alternateIcon: 'line', alternateActive: next === 'line',
+      text, label: '切换为' + text,
+      onClick: () => { nativeRef.current?.setType(next); setSeriesMode(next); },
+    }];
+  }, [transposed, lineMode, barStyleConfig.allowLine]);
   const utilityActions = useMemo(() => [
     { id: 'restore', icon: 'restore', label: '恢复图表视图', onClick: () => { nativeRef.current?.restore(); setSeriesMode('bar'); setHiddenSeries([]); } },
   ], []);
@@ -190,19 +200,23 @@ export default function ZoomableGroupedBarChart({ model: inputModel, barStyleCon
     {frameToolbar ? createPortal(toolbar, frameToolbar) : toolbar}
     {!frameToolbar && <ChartFrameActionGroup actions={frameActions} />}
     {exportStatus && <p role="status">{exportStatus}</p>}
+    {renderReadout?.(model, groupPalette)}
     <ZoomableChartViewport initialScale={initialScale} initialNavigationOpen={initialNavigationOpen} showNavigation={showNavigation} showZoomToolbar={showZoomToolbar} world={world} resetKey={model.items.map(item => item.id).join('|')} preview={preview} insets={insets}
       coordinateKey={transposed} remapCamera={remapCamera} toolbarTarget={toolbarTarget} navigationAxis={transposed ? 'x' : 'y'} navigationUnit={CATEGORY_SIZE}
-      extraBottom={84} extraRight={56} navigationDockBottom={12} nativeWheel renderFooter={renderFooter} footerProps={{ ...footerProps, transposed }}
-      viewportHeight="clamp(480px, 65vh, 720px)" ariaLabel={model.title || '条形图'}>
-      {viewport => <NativeGroupedBarSurface {...viewport} nativeRef={nativeRef} model={model} option={option} settings={settings} transposed={transposed} lineMode={lineMode} onSelect={onSelect} colorBlindFriendly={colorBlindFriendly}
+      navigationBottomInset={transposed ? (settings.groupMarkers && !lineMode ? 152 : 136) : (settings.valueZoom === false ? 66 : 98)}
+      extraRight={42} navigationDockBottom={2} renderFooter={renderFooter} footerProps={{ ...footerProps, transposed }}
+      viewportHeight={viewportHeight ?? comparisonHeight({
+        count: model.items.length, vertical: transposed, series: model.overlapSeries ? 1 : model.series.length, line: lineMode,
+      })} ariaLabel={model.title || '条形图'}>
+      {viewport => <NativeGroupedBarSurface {...viewport} alignedRange={alignedRange} nativeRef={nativeRef} model={model} option={option} settings={settings} transposed={transposed} lineMode={lineMode} onSelect={onSelect} selectedId={selectedId} colorBlindFriendly={colorBlindFriendly}
         onVisibleItemsChange={exportConfig.visibleOnly ? trackVisibleItems : undefined}
         hiddenSeries={hiddenSeries} onLegendChange={selected => setHiddenSeries(model.series.filter(series => selected[series.label] === false).map(series => series.key))} onToggleSeries={key => setHiddenSeries(current => current.includes(key) ? current.filter(value => value !== key) : [...current, key])} />}
     </ZoomableChartViewport>
-    {showDataTable ? <ChartSupplement><ResultDisclosure title="当前图表数据（只读）" summary={`${model.items.length} 个${model.featureLabel} · 当前排序与数值${barStyleConfig.suffix || ''}`} open={tableOpen} onToggle={event => setTableOpen(event.currentTarget.open)}>
+    {showDataTable ? <ChartSupplement><ResultAction title="当前图表数据（只读）" summary={`${model.items.length} 个${model.featureLabel} · 当前排序与数值${barStyleConfig.suffix || ''}`} open={tableOpen} onOpenChange={setTableOpen}>
       {tableOpen && <ClientDataTable ariaLabel={`${model.featureLabel}图表原始数据，只读`} rows={tableRows}
         renderRow={row => <tr key={row.id}><td>{row.id}</td><td>{row.name}</td>{model.series.map(series => <td key={series.key}>{model.tableFormatValue ? model.tableFormatValue(row[series.key]) : row[series.key]}</td>)}</tr>}>
         <thead><tr><th>{model.featureLabel} ID</th><th>{model.nameColumn || '名称 / 分类'}</th>{model.series.map(series => <th key={series.key}>{series.label}{barStyleConfig.suffix ? `（${barStyleConfig.suffix}）` : ''}</th>)}</tr></thead>
       </ClientDataTable>}
-    </ResultDisclosure></ChartSupplement> : null}
+    </ResultAction></ChartSupplement> : null}
   </>;
 }

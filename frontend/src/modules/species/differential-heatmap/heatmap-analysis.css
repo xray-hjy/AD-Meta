@@ -1,11 +1,24 @@
 .heatmap-analysis { margin-block: 12px; padding: 12px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-bg-panel); color: var(--color-text-main); font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
 .heatmap-analysis__header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .heatmap-analysis h3 { font-size: 13px; margin: 0; }
-.heatmap-analysis__summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(116px, 1fr)); gap: 8px; margin: 10px 0; }
+.heatmap-analysis { container: heatmap-metrics / inline-size; }
+.heatmap-analysis__summary { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
 .heatmap-analysis__summary div { border: 1px solid var(--color-border); padding: 6px 8px; border-radius: 6px; background: var(--workspace-header-background); }
 .heatmap-analysis dt { color: var(--color-text-muted); font-size: 11px; }
 .heatmap-analysis__summary dd { margin: 0; font-size: 15px; font-weight: 650; }
 .heatmap-analysis__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.heatmap-analysis__actions button { min-height: 34px; }
+@container heatmap-metrics (max-width: 1000px) {
+  .chart-frame .heatmap-analysis .heatmap-analysis__summary { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 10px; }
+  .chart-frame .heatmap-analysis__summary > div:nth-child(4n+1) { border-inline-start: none; }
+}
+@container heatmap-metrics (max-width: 500px) {
+  .chart-frame .heatmap-analysis .heatmap-analysis__summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chart-frame .heatmap-analysis__summary > div:nth-child(odd) { border-inline-start: none; }
+  .heatmap-analysis__actions { flex: 1 0 100%; }
+  .heatmap-analysis__actions > :is(button, .chart-toolbar-popover) { flex: 1 1 auto; }
+  .heatmap-analysis__actions > .chart-toolbar-popover > button { width: 100%; }
+}
 .heatmap-analysis__context { gap: 4px 12px; margin-bottom: 10px; }
 .heatmap-analysis__record { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0 0 12px; }
 .heatmap-analysis__record dd { margin: 0; overflow-wrap: anywhere; }

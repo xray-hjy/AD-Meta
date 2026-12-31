@@ -56,7 +56,7 @@ describe('chartRowsFromOption', () => {
     expect(container.querySelector('.echart-layout__canvas')).toContainElement(screen.getByTestId('echart'));
   });
 
-  test('keeps the expanded table in the same layout flow as the chart canvas', async () => {
+  test('opens the table in a dialog while keeping the chart canvas mounted', async () => {
     const { container } = render(
       <EChartBase option={{ series: [{ name: 'AD', data: [1, 2] }] }} />
     );
@@ -65,13 +65,16 @@ describe('chartRowsFromOption', () => {
 
     const layout = container.querySelector('.echart-layout');
     const canvas = container.querySelector('.echart-layout__canvas');
-    const table = container.querySelector('.chart-data-table');
+    const table = screen.getByRole('dialog', { name: '查看当前图表数据' });
     expect(layout.children[0]).toBe(canvas);
-    expect(layout.children[1]).toBe(table);
+    expect(layout.children[1]).toHaveAttribute('aria-haspopup', 'dialog');
     expect(table).toHaveAttribute('open');
     await waitFor(() => {
       expect(table.querySelector('.data-table-viewport')).toBeInTheDocument();
     });
+    fireEvent.click(screen.getByRole('button', { name: '关闭面板' }));
+    expect(table).not.toBeInTheDocument();
+    expect(layout.children[0]).toBe(canvas);
   });
 
   test('renders a chart-provided semantic data table instead of flattening render series', async () => {

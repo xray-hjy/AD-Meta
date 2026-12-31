@@ -119,11 +119,16 @@ export function functionOverviewOption(data, style = {}) {
 
 export function functionBarOption(items, style = {}, valueKey = 'carrierCount', unit = '携带 MAG 数') {
   const color = style.discretePalette && style.discretePalette !== 'mag-accent' ? researchColors({ palette: style.discretePalette }, 'quality')[0] : '#a44060';
-  return { ...base, grid: { left: 230, right: 55, top: 25, bottom: 60 },
+  const names = items.map(item => item.featureId || item.magId);
+  const limit = Math.min(210, Math.floor((style.containerWidth || 800) * .34));
+  const labelWidth = names.reduce((max, name) => Math.min(limit, Math.max(max, label(name).length * 7 + 6)), 64);
+  const scrollable = items.length > 24;
+  return { ...base, grid: { left: labelWidth + 14, right: (scrollable ? 32 : 12) + (style.values ? 42 : 8), top: 18, bottom: 56 },
     tooltip: { ...tip, show: style.hover !== false, formatter: p => `${p.data.featureId || p.data.magId}\n${p.data.description || p.data.taxonomyName || ''}\n${unit}：${fmt(p.value)}` },
     xAxis: { ...axis, type: 'value', min: 0, minInterval: 1, name: unit, nameLocation: 'middle', nameGap: 35, splitLine: { show: style.grid !== false, lineStyle: { color: '#e3e9f0', type: 'dashed' } } },
-    dataZoom: items.length > 24 ? [{ type: 'inside', yAxisIndex: 0, startValue: 0, endValue: 23, filterMode: 'filter', zoomOnMouseWheel: 'alt' }, { type: 'slider', yAxisIndex: 0, startValue: 0, endValue: 23, right: 4, width: 14 }] : [],
-    yAxis: { ...axis, type: 'category', inverse: true, data: items.map(r => r.featureId || r.magId), axisLabel: { ...axis.axisLabel, width: 210, overflow: 'truncate', formatter: label } },
+    dataZoom: scrollable ? [{ type: 'slider', yAxisIndex: 0, startValue: 0, endValue: 23, right: 4, width: 14,
+      filterMode: 'filter', showDataShadow: false, brushSelect: false, showDetail: false }] : [],
+    yAxis: { ...axis, type: 'category', inverse: true, data: names, axisLabel: { ...axis.axisLabel, width: labelWidth, overflow: 'truncate', formatter: label } },
     series: [{ id: 'functional-ranking', type: 'bar', barMaxWidth: 16, itemStyle: { color, borderRadius: [0, 3, 3, 0] },
       label: { show: style.values === true, position: 'right', fontSize: 11 }, data: items.map(r => ({ ...r, value: r[valueKey] })) }] };
 }

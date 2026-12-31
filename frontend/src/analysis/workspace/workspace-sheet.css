@@ -1,0 +1,338 @@
+/* The shell already reserves the top bar and gutters. Only distribute positive
+   space so long cards keep their intrinsic height and existing scroll owner. */
+.main-content:has(> :is(.chart-frame--sectioned, .joint-workspace, .mag-workspace)),
+.main-content > .joint-workspace {
+  display: flex;
+  flex-direction: column;
+}
+.main-content > :is(.chart-frame--sectioned, .joint-workspace, .mag-workspace),
+.main-content > :is(.joint-workspace, .mag-workspace) > .workspace-sheet {
+  flex: 1 0 auto;
+}
+
+/* Leave the footer at the bottom. Only opt-in charts share the spare room,
+   so data-sized grids, tables and dialog contents keep their own layout. */
+.workspace-sheet > .workspace-sheet__main,
+.main-content > .chart-frame--sectioned > .chart-frame__body,
+.workspace-sheet__main > .chart-frame__body,
+.workspace-sheet__main :is(
+  .selection-workspace-container, .selection-workspace, .selection-workspace__chart,
+  .joint-pair-view, .chart-frame__body, .chart-frame__content, .joint-cohorts
+):has(.sheet-plot--bounded),
+.workspace-sheet__main .sheet-plot--bounded,
+.sheet-plot--bounded > .result-section__body:not([hidden]),
+.sheet-plot--bounded :is(.joint-cohorts__chart-body, .joint-pair-chart-body) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+}
+.chart-frame--sectioned .chart-frame__body > .chart-frame__content { flex: 1 0 auto; }
+
+/* Carry spare height through the single-column stacks to the plot. Keep the
+   controls, readouts and notes in flow, including when details are expanded. */
+.workspace-sheet__main :is(
+  .selection-workspace-container, .selection-workspace, .selection-workspace__chart,
+  .joint-association, .joint-association-results, .joint-association-chart,
+  .chart-frame__body, .chart-frame__content, .joint-association-content
+):not([hidden]):has(.sheet-plot:not(.sheet-plot--bounded) > .result-section__body:not([hidden])),
+.workspace-sheet__main .sheet-plot:not(.sheet-plot--bounded):has(> .result-section__body:not([hidden])),
+.workspace-sheet__main .sheet-plot:not(.sheet-plot--bounded) > .result-section__body:not([hidden]),
+.workspace-sheet__main .sheet-plot :is(
+  .joint-association-content, .joint-rank-surface, .joint-correlation-comparison,
+  .mag-chart:has(> .abundance-view)
+),
+.chart-frame--sectioned .chart-frame__content:not([hidden]):has(
+  > .chart-plain, > .phylum-workspace, > .taxonomy-explorer, > .heatmap-workspace,
+  > .detection-research, > .diting-workspace, > .joint-evidence__results, > .mag-functional-panel
+),
+.chart-frame--sectioned .chart-plain:not([hidden]):has(
+  > .abundance-view, > .zoomable-chart, > .chart-viewport--ordination, > .chart-facet-surface
+),
+.chart-frame--sectioned :is(
+  .phylum-workspace, .detection-research, .detection-plot, .diting-workspace, .diting-plot,
+  .joint-evidence__results, .joint-evidence__carriers:has(.joint-mag-evidence__switch),
+  .joint-evidence__carriers > .result-section__body:has(> .joint-mag-evidence__switch),
+  .mag-functional-panel, .mag-functional-panel > .result-section:has(> .result-section__body:not([hidden]) > .mag-functional-chart),
+  .mag-functional-panel > .result-section > .result-section__body:has(> .mag-functional-chart),
+  .mag-functional-panel .mag-functional-chart
+):not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+}
+/* In a column, the horizontal action strip's flex-grow would consume height. */
+.workspace-sheet__main .joint-correlation-comparison > .joint-correlation-comparison__toolbar.chart-frame__action-strip--fill {
+  flex: none;
+}
+
+/* Auto margins split only positive space. The charts keep their individual
+   height limits and long plots still push the footer down. */
+.chart-frame--sectioned :is(
+  .chart-plain > :is(.zoomable-chart, .chart-viewport--ordination, .chart-facet-surface),
+  .phylum-workspace > :is(.chart-view-gallery, .echart-data-zoom-viewport, .heatmap-surface),
+  .chart-frame__content > .taxonomy-explorer,
+  .heatmap-panel > .heatmap-surface,
+  .detection-plot > .detection-plot__canvas, .diting-plot > :is(.research-chart-surface, .heatmap-surface),
+  .mag-heatmap-navigation + .mag-chart, .mag-functional-chart > :is(.heatmap-surface, .chart-viewport),
+  .sheet-plot:not(.sheet-plot--bounded) > .result-section__body > .mag-research-chart,
+  .joint-mag-evidence__switch + :is(.chart-view-gallery, .joint-mag-chart, [role="group"]),
+  .joint-rank-surface > .joint-rank-surface__layout,
+  .joint-association-content > .heatmap-surface,
+  .joint-correlation-comparison > :is(.joint-correlation-overview, .joint-slope-rows-viewport)
+) {
+  margin-block: auto;
+  flex: none;
+}
+
+/* Grow partway on medium screens and center the capped plot on tall screens. */
+.sheet-plot--bounded :is(.joint-cohorts__chart-body, .joint-pair-chart-body) > [role="img"],
+.sheet-plot--bounded > .result-section__body > :is(.mag-research-chart, .mag-chart) {
+  flex: 0.65 0 auto;
+  margin-block: auto;
+}
+.sheet-plot--bounded :is(.mag-chart, .mag-research-chart, .chart-viewport, .chart-viewport__canvas, .styled-chart) {
+  display: flex;
+  flex-direction: column;
+}
+.sheet-plot--bounded :is(.mag-chart, .mag-research-chart) :is(.chart-viewport, .chart-viewport__canvas, .styled-chart, [role="img"]) {
+  flex: 1 0 auto;
+}
+.sheet-plot--bounded .mag-research-chart { max-height: 744px; }
+.sheet-plot--bounded .mag-chart { max-height: 658px; }
+/* Preserve the horizontal scrollbar allowance included in the MAG data viewport. */
+.sheet-plot--bounded .mag-chart .chart-viewport--data { padding-block-end: 18px; }
+
+.workspace-sheet .workspace-sheet__main { min-width: 0; padding: 4px 20px 16px; }
+/* Keep the primary actions after any drill-downs, independent of the plot's
+   height cap and intervening selection grids. Hidden actions take no space. */
+.workspace-sheet__footer {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  margin-block-start: auto;
+}
+.workspace-sheet__footer > .chart-frame__audit { margin-block-start: var(--chart-disclosure-gap); }
+.workspace-sheet .workspace-sheet__main .chart-frame__body { padding: 0; min-width: 0; }
+.workspace-sheet__main .chart-frame__content { min-width: 0; }
+.abundance-head .sheet-source, .sheet-source__buttons, .sheet-tools, .sheet-summary, .sheet-filters { display: contents; }
+.abundance-head .sheet-source > .mag-collapse { order: 3; flex: 1 0 100%; min-width: 0; }
+.abundance-head .sheet-source__buttons > button { margin: 0; min-height: 32px; font-size: 12px; }
+.abundance-head .mag-results-anchor { position: absolute; top: 0; }
+.abundance-head__filters:has(> .abundance-head__rank:only-child > .sheet-filters:only-child:empty) { display: none; }
+.abundance-head__rank:has(> .sheet-filters:only-child:empty) { display: none; }
+.abundance-head__filters > .abundance-head__rank:only-child { flex: 1; margin-left: 0; }
+.mag-workspace .abundance-head__filters > .mag-filter-panel { padding: 0; background: none; border: 0; box-shadow: none; min-width: 0; }
+.abundance-head .mag-filter-panel__fields > .chart-context-bar { background: transparent; border: none; padding: 0; flex: 0 1 auto; }
+.abundance-head .mag-shared-search, .abundance-head .mag-inline-controls, .abundance-head .mag-distribution-picker { max-width: 100%; min-width: 0; }
+.abundance-head .sheet-pool { margin-inline-start: auto; max-width: 100%; }
+.abundance-head .selection-workspace__panel { padding: 0; background: none; border: none; flex-wrap: wrap; gap: 4px 10px; }
+.abundance-head .selection-workspace__heading h2 { display: none; }
+.abundance-head .sheet-subtitle { overflow-wrap: anywhere; min-width: 0; }
+@container (max-width: 540px) {
+  .abundance-head .sheet-subtitle { flex-basis: 100%; }
+}
+.workspace-sheet .abundance-head__meta:not(:empty) { margin-block: 6px; }
+.workspace-sheet .abundance-head__meta:has(.sheet-pool:empty):not(:has(.sheet-summary > *)) { margin: 0; }
+.abundance-head__tools > *, .abundance-head__rank > *, .sheet-tools > *, .sheet-filters > * { min-width: 0; max-width: 100%; }
+.workspace-sheet__main .result-section:not(dialog *) { border: none; box-shadow: none; background: transparent; padding: 0; border-radius: 0; }
+.workspace-sheet__main .result-section > .result-section__body { padding: 0; }
+.workspace-sheet__main .result-section > .result-section__bar { background: transparent; padding-inline: 0; border: none; }
+.sheet-plot { position: relative; }
+.sheet-plot__toggle { display: inline-flex; gap: 6px; align-items: center; background: transparent; padding: 4px; color: var(--color-text-muted); font: inherit; font-size: 12px; cursor: pointer; border-radius: 5px; border: none; }
+.sheet-plot__toggle[aria-expanded=true] { position: absolute; right: 0; top: 0; z-index: 2; width: 24px; height: 24px; opacity: .55; }
+.sheet-plot__toggle:hover, .sheet-plot__toggle:focus-visible { background: var(--workspace-accent-soft); opacity: 1; }
+.sheet-plot .chart-context-bar { padding: 2px 28px 2px 0; background: none; border: 0; }
+.abundance-head ~ .chart-frame__body :is(.heatmap-analysis, .heatmap-panel, .boxplot-settings, .diting-panel, .diting-plot, .taxonomy-explorer__chart, .taxonomy-explorer__location, .taxonomy-explorer__detail) {
+  border: none; border-radius: 0; box-shadow: none; background: none; padding: 0;
+}
+.chart-frame .heatmap-analysis__summary { background: linear-gradient(100deg,var(--workspace-accent-soft),var(--workspace-surface-muted)); border-radius: 9px; gap: 0; padding: 10px 0; }
+.chart-frame .heatmap-analysis__summary > div { border: 0; border-inline-start: 1px solid var(--workspace-divider, var(--color-border)); border-radius: 0; background: none; padding: 0 14px; }
+.chart-frame .heatmap-analysis__summary > div:first-child { border: none; }
+.chart-frame .taxonomy-explorer__setup { display: block; }
+.taxonomy-explorer .taxonomy-explorer__location { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; min-width: 0; }
+.taxonomy-explorer__location .taxonomy-explorer__path { margin: 0; }
+.taxonomy-explorer__location .taxonomy-explorer__search { width: min(100%, 360px); }
+.taxonomy-explorer__location .taxonomy-explorer__matches { flex: 1 0 100%; }
+.abundance-head .taxonomy-explorer__settings { min-width: 0; max-width: 100%; background: none; }
+.abundance-head .taxonomy-explorer__controls { display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; justify-content: flex-end; padding: 3px 8px; border-radius: 10px; gap: 6px; }
+.abundance-head .taxonomy-explorer__dimensions { flex: 0 1 auto; padding: 0; border: none; min-width: 0; max-width: 100%; gap: 8px; }
+.abundance-head .taxonomy-explorer__dimensions .chart-zoom-slider { width: 90px; min-width: 65px; }
+.abundance-head .taxonomy-explorer__dimensions > .taxonomy-explorer__height { flex: 0 1 auto; }
+.abundance-head .taxonomy-explorer__control-group > .taxonomy-explorer__height { flex: 0 1 auto; }
+.abundance-head .taxonomy-explorer__fullscreen { margin-left: 0; order: 1; }
+@media (max-width: 760px) {
+  .workspace-sheet .workspace-sheet__main { padding: 4px 10px 12px; }
+  .abundance-head__title:not(:has(.sheet-tools > *, .chart-frame-actions, .chart-frame__style-slot > *)) .abundance-head__mobile { display: none; }
+  .abundance-head .sheet-pool { margin-left: 0; }
+  .abundance-head .mag-filter-panel { width: 100%; }
+  .abundance-head .sheet-subtitle { margin-block: 4px; }
+  .abundance-head .taxonomy-explorer__controls { justify-content: flex-start; }
+}
+
+/* Controls that query their own container need an explicit share of the row. */
+.abundance-head .abundance-head__rank:has(.mag-heatmap-settings, .diting-setup) { flex: 1 1 100%; width: 100%; margin: 0; }
+.abundance-head .abundance-head__rank:has(.joint-matrix-settings, .joint-pair-picker:not(.joint-detection-pair *)) { flex: 1 1 780px; }
+.abundance-head .abundance-head__rank:has(.joint-detection-pair[open]) { flex: 1 1 930px; }
+.abundance-head .joint-detection-pair[open] .joint-pair-picker { max-width: none; }
+.abundance-head .sheet-filters > .joint-pair-picker { flex: 1 1 580px; }
+.abundance-head .joint-evidence__picker { width: 490px; max-width: 100%; }
+.abundance-head .joint-evidence__picker .joint-aux-search { flex: 1 1 220px; }
+.abundance-head .abundance-head__filters:has(.joint-matrix-settings) { align-items: flex-start; }
+.abundance-head .abundance-head__filters:has(.joint-matrix-settings) .projection-controls__group { align-self: start; }
+@container (min-width: 1050px) {
+  .abundance-head .joint-detection-pair[open] { flex: 1 1 540px; }
+}
+@container (min-width: 1820px) {
+  .abundance-head .joint-matrix-settings { grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: start; }
+}
+.abundance-head .joint-matrix-settings, .abundance-head .mag-heatmap-settings { width: 100%; }
+.abundance-head .joint-matrix-settings :is(.joint-association-browser, .joint-matrix-setup) { border: none; box-shadow: none; padding: 0; background: none; }
+.abundance-head .joint-detection-pair > summary { position: static; }
+.abundance-head .joint-detection-pair[open] { width: 100%; }
+.abundance-head .joint-detection-pair[open] > summary { margin-bottom: 8px; }
+.mag-workspace .abundance-head .mag-filter-panel { flex: 1 1 830px; }
+
+.mag-workspace .abundance-head .analysis-controls:has(.mag-shared-search) { display: grid; width: auto; flex: 1 1 330px; padding: 0; }
+.mag-workspace .abundance-head .mag-shared-search { display: flex; align-items: center; width: 100%; gap: 6px; }
+.mag-workspace .abundance-head .mag-shared-search > label:first-child { flex: 1 1 140px; max-width: none; }
+.mag-workspace .abundance-head .mag-search-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.mag-workspace .abundance-head .mag-search-context { flex: 1 0 100%; }
+.abundance-head .taxonomy-explorer__dimensions > .taxonomy-explorer__control-group { flex: 0 1 auto; }
+.abundance-head .taxonomy-explorer__dimensions .taxonomy-explorer__height { width: auto; max-width: 100%; gap: 6px; }
+.abundance-head .taxonomy-explorer__dimensions .taxonomy-explorer__height .chart-zoom-slider { flex: 0 1 90px; width: 90px; }
+.abundance-head .taxonomy-explorer__controls .taxonomy-explorer__dimensions { width: auto; flex: 0 1 auto; }
+.abundance-head .taxonomy-explorer__controls .taxonomy-explorer__fullscreen { margin: 0; }
+.abundance-head ~ .chart-frame__body :is(.detection-plot, .diting-research-context, .diting-setup, .heatmap-panel__toolbar) { border: 0; background: none; border-radius: 0; padding: 0; box-shadow: none; }
+.workspace-sheet .mag-stat-grid { display: flex; flex-wrap: wrap; gap: 6px 18px; border-block: 1px solid var(--color-border-soft); padding-block: 8px; }
+.workspace-sheet .mag-stat-grid > span { display: inline-flex; gap: 6px; align-items: baseline; border: none; background: none; padding: 0; min-height: 0; box-shadow: none; }
+.workspace-sheet .mag-stat-grid > span::before { display: none; }
+.workspace-sheet .mag-stat-grid > span strong { font-size: 13px; }
+
+.abundance-head .abundance-head__rank:has(.joint-matrix-settings, .joint-pair-picker, .diting-setup) { order: 1; }
+.abundance-head .diting-setup { container: diting-workspace / inline-size; width: 100%; border: none; background: none; gap: 6px; }
+.abundance-head .diting-panel { padding: 0; border: 0; }
+.abundance-head .diting-pool-controls .styled-select-trigger { min-width: 82px; }
+.abundance-head .diting-selection { min-width: 0; }
+.abundance-head .sheet-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.abundance-head .abundance-head__filters .projection-controls:has(.projection-controls__parameters) { flex: 0 1 auto; }
+.abundance-head .abundance-head__title .chart-frame__style-slot { max-width: 100%; }
+.abundance-head .abundance-head__tools:has(.sheet-tools:empty):not(:has(.chart-frame-actions)):has(+ .abundance-head__style .chart-frame__style-slot:empty) { display: none; }
+
+.mag-workspace .abundance-head .abundance-head__rank:has(.mag-shared-search) {
+  flex: 1 1 690px;
+  width: auto;
+  margin: 0;
+}
+.mag-workspace .abundance-head .abundance-head__rank:has(.mag-distribution-picker) { flex-basis: 1130px; }
+.mag-workspace .abundance-head .mag-workspace-toolbar { width: auto; justify-content: flex-start; }
+/* Search and download form a unit. Keep the size selector against the far edge. */
+.mag-lineage-controls .analysis-filter-form { flex: 1 1 570px; min-width: 0; max-width: 870px; }
+.mag-lineage-controls .analysis-filter-form > label:first-child { flex: 1 1 180px; min-width: 0; }
+.mag-lineage-controls .analysis-filter-form .entity-autocomplete { width: 100%; }
+.mag-lineage-controls .analysis-filter-form .styled-select-value { white-space: normal; overflow-wrap: anywhere; }
+.mag-workspace .mag-lineage-controls .analysis-button.chart-export-trigger { min-height: 34px; }
+/* The chart's SVG wrapper can keep its previous pixel width for one
+   resize cycle when the sidebar reappears at tablet widths. */
+.mag-lineage-overview .echarts-for-react > div { max-width: 100%; }
+.mag-workspace .abundance-head .mag-lineage-controls { align-items: end; }
+@container mag-workspace (min-width: 1180px) {
+  .abundance-head__rank > .sheet-filters > .mag-lineage-controls { flex: 1 1 730px; }
+  .mag-lineage-controls + .chart-style-segments { align-self: end; }
+}
+@container mag-workspace (max-width: 1179px) {
+  .mag-workspace .abundance-head .mag-lineage-controls { width: 100%; }
+  .mag-lineage-controls .analysis-filter-form > .mag-check { flex: 0 1 auto; }
+}
+/* Let the search and download buttons wrap together once the form no
+   longer fits alongside the download menu. */
+@container mag-workspace (max-width: 760px) {
+  .mag-workspace .abundance-head .mag-lineage-controls { gap: 8px; }
+  .mag-lineage-controls .analysis-filter-form { display: contents; }
+  .mag-lineage-controls .analysis-filter-form > label:first-child { flex: 2 1 max(168px, 55%); }
+  .mag-lineage-controls .analysis-filter-form > label:not(:first-child, .mag-check) { flex: 1 1 max(110px, 36%); }
+  .mag-lineage-controls .analysis-filter-form > .mag-check { margin-inline-end: auto; }
+}
+@container mag-workspace (max-width: 452px) {
+  .mag-lineage-controls .analysis-filter-form > .mag-check { flex-basis: 100%; }
+  .mag-lineage-controls + .chart-style-segments,
+  .mag-lineage-controls + .chart-style-segments .chart-style-segments__options { flex-basis: 100%; }
+  .mag-lineage-controls + .chart-style-segments .chart-style-segments__options {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  }
+  .mag-lineage-controls + .chart-style-segments button { min-height: 32px; padding-inline: 2px; white-space: normal; }
+}
+.mag-workspace .abundance-head .mag-distribution-picker { flex: 1 1 605px; }
+.mag-workspace .abundance-head .mag-distribution-picker > label { flex: 1 1 263px; white-space: nowrap; }
+.mag-workspace .abundance-head .mag-distribution-picker .entity-autocomplete { width: auto; min-width: 0; flex: 1; }
+.mag-workspace .abundance-head .mag-filter-panel__fields > .chart-context-bar { gap: 4px; }
+.mag-filter-panel__fields .chart-context-bar__summary { flex: 0 0 auto; }
+.mag-workspace .abundance-head .mag-filter-panel__toggle { width: fit-content; max-width: 100%; }
+.mag-workspace .abundance-head .mag-filter-panel__toggle > span:first-child { margin-left: 4px; }
+.mag-workspace .abundance-head__filters .mag-filter-panel__fields { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: end; }
+.mag-workspace .abundance-head .mag-filter-panel__fields .analysis-filter-form { flex: 1 1 665px; min-width: 0; }
+.mag-filter-panel__fields .analysis-filter-form > [role="alert"] {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+.mag-workspace .mag-filter-panel__fields .analysis-filter-form label { flex: 1 1 74px; min-width: 0; }
+.mag-workspace .mag-filter-panel__fields .analysis-filter-form label:has(input[type=number]) { flex-basis: 82px; }
+.mag-workspace .mag-filter-panel__fields .analysis-filter-form :is(input[type=number], .styled-select-trigger) { width: 100%; box-sizing: border-box; min-width: 0; }
+@container mag-workspace (min-width: 881px) {
+  .mag-workspace[data-view=features] .abundance-head .mag-filter-panel__toggle[aria-expanded=false] + .mag-filter-panel__fields { display: none; }
+  .mag-workspace[data-view=features] .abundance-head .analysis-controls:has(.mag-shared-search) { max-width: 550px; }
+  .mag-workspace[data-view=features] .abundance-head__rank .mag-inline-controls { margin-inline-start: auto; }
+  .mag-workspace .abundance-head__rank > .sheet-filters > .analysis-filter-form:only-child {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .mag-workspace .abundance-head__rank > .sheet-filters > .analysis-filter-form:only-child > [type=submit] { margin-inline-start: auto; }
+  .mag-workspace[data-view=features] .abundance-head .mag-filter-panel { display: contents; }
+  .mag-workspace[data-view=features] .abundance-head .mag-filter-panel__fields { order: 1; flex: 1 1 100%; }
+  .mag-workspace[data-view=features] .abundance-head .mag-filter-panel__toggle { width: auto; }
+}
+@container mag-workspace (max-width: 880px) {
+  .mag-workspace .abundance-head__filters .mag-filter-panel__toggle[aria-expanded=false] + .mag-filter-panel__fields { display: none; }
+  .mag-workspace .abundance-head .mag-filter-panel__toggle { width: 100%; }
+  .mag-workspace .abundance-head .mag-filter-panel__toggle > span:first-child { margin-left: auto; }
+  .mag-workspace .mag-filter-panel__fields .analysis-filter-form label,
+  .mag-workspace .mag-filter-panel__fields .analysis-filter-form label:has(input[type=number]) { flex: 1 1 calc((100% - 16px) / 3); }
+  .mag-workspace .abundance-head .mag-filter-panel__fields .analysis-filter-form { display: contents; }
+  .mag-workspace .abundance-head .mag-filter-panel__fields > .chart-context-bar { flex: 1 0 100%; justify-content: flex-start; }
+  .mag-workspace .abundance-head .mag-filter-panel__fields { align-items: center; gap: 8px; }
+}
+@container mag-workspace (max-width: 520px) {
+  .mag-workspace .abundance-head .mag-distribution-picker > label { flex-basis: 100%; }
+  .mag-workspace .abundance-head .mag-filter-panel__fields { align-items: end; }
+}
+@container mag-workspace (max-width: 320px) {
+  .mag-workspace .mag-filter-panel__fields .analysis-filter-form > label,
+  .mag-workspace .mag-filter-panel__fields .analysis-filter-form > label:has(input[type=number]) { flex-basis: calc((100% - 8px) / 2); }
+  .mag-workspace .abundance-head__filters .analysis-filter-form .styled-select-value { white-space: normal; overflow-wrap: anywhere; }
+}
+.abundance-head .mag-filter-panel__fields .analysis-filter-form { padding: 0; }
+.abundance-head .joint-matrix-settings .joint-pair-picker { padding: 0; border: none; background: transparent; }
+.workspace-sheet__main .chart-context-bar:not(dialog *) { background: none; border: 0; padding-block: 3px; padding-inline-start: 0; }
+.workspace-sheet__main .joint-correlation-overview { border: none; box-shadow: none; padding-inline: 0; }
+
+.workspace-sheet .sheet-detail { border-top: 1px solid var(--color-border-soft); padding-top: 12px; min-width: 0; }
+.workspace-sheet .sheet-detail > .chart-frame__header { background: none; border: none; padding: 0 0 8px; }
+.workspace-sheet .sheet-detail .chart-frame__title { font-size: 16px; }
+.abundance-head .taxonomy-explorer__search { width: min(320px, 100%); white-space: nowrap; }
+.abundance-head .taxonomy-explorer__search input { min-height: 32px; border: 1px solid var(--color-border); border-radius: 6px; background: white; padding: 0 10px; font: inherit; }
+
+/* Separate long results within the sheet without framing every subsection. */
+.workspace-sheet__main :is(.mag-detail-section, .mag-lineage-exact, .mag-evidence):not(dialog *, .mag-detail-drawer *),
+.abundance-head ~ .chart-frame__body .diting-focused-summary {
+  background: none;
+  border: none;
+  border-top: 1px solid var(--color-border-soft);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 14px 0 0;
+}
+.workspace-sheet__main :is(.mag-evidence li, .mag-status-summary > span) {
+  border: none;
+  background: transparent;
+  padding: 6px 8px;
+}

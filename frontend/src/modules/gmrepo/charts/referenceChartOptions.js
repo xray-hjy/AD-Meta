@@ -13,7 +13,7 @@ function base(labels, { left = 103, top = 10 } = {}) {
     tooltip: { trigger: 'axis', confine: true, renderMode: 'richText', axisPointer: { type: 'shadow' } },
     legend: { top: 3, left: 'center' },
     xAxis: { ...axis, name: 'Run 数', nameLocation: 'middle', nameGap: 24, minInterval: 1 },
-    yAxis: { type: 'category', inverse: true, data: labels, axisTick: { show: false }, axisLine: { show: false }, axisLabel: { color: '#172033' } },
+    yAxis: { type: 'category', inverse: true, data: labels, axisTick: { show: false }, axisLine: { show: false }, axisLabel: { color: '#172033', width: left - 12, overflow: 'truncate' } },
   };
 }
 
@@ -24,6 +24,7 @@ export function referenceChartOption(kind, data, colors) {
     const groups = ['AD', 'NC'];
     const series = groups.map(group => ({
       name: group, type: 'bar', stack: 'runs', barMaxWidth: 23, itemStyle: { color: colors[group] },
+      labelLayout: { hideOverlap: true },
       label: { show: true, position: 'inside', formatter: p => p.value ? String(p.value) : '', color: '#fff', fontWeight: 600 },
       data: cohorts.map(c => group === 'AD' ? c.adRuns : c.ncRuns),
     }));

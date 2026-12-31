@@ -1,12 +1,7 @@
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useColorVision } from '../../../../shared/accessibility/ColorVisionContext';
-import groupedPreview from './assets/grouped.webp';
-import stackedPreview from './assets/stacked.webp';
-import samplesPreview from './assets/samples.webp';
-import heatmapPreview from './assets/heatmap.webp';
-import boxPreview from './assets/box.webp';
-import differencePreview from './assets/difference.webp';
+import PhylumPreview from './PhylumPreview';
 import PhylumGroupedChart from './PhylumGroupedChart';
 import PhylumChartCanvas from './PhylumChartCanvas';
 import BoxPlot from '../../boxplot/BoxPlot';
@@ -16,7 +11,7 @@ import useChartStylePreferences from '../../../../shared/charts/appearance/useCh
 import ChartSupplement from '../../../../shared/charts/frame/ChartSupplement';
 import ChartViewGallery, { ChartViewSwitch } from '../../../../shared/charts/frame/ChartViewGallery';
 import DataTableViewport from '../../../../shared/data-display/DataTableViewport';
-import ResultDisclosure from '../../../../shared/data-display/ResultDisclosure';
+import ResultAction from '../../../../shared/data-display/ResultAction';
 import PaginationControls from '../../../../shared/data-display/PaginationControls';
 import StyledSelect from '../../../../shared/ui/selection/StyledSelect';
 import { buildPhylumOption, phylumCategoryNames, PHYLUM_VIEWS, phylumPaletteOptions, precise, shownSamples } from './phylumViews';
@@ -24,14 +19,6 @@ import { AD_NC_PALETTE_FIELD, applyAdNcPalette } from '../../../../shared/charts
 import './phylum-workspace.css';
 
 const EMPTY = [];
-const PREVIEW_IMAGES = {
-  grouped: groupedPreview,
-  stacked: stackedPreview,
-  samples: samplesPreview,
-  heatmap: heatmapPreview,
-  box: boxPreview,
-  difference: differencePreview,
-};
 
 const optionItem = (value, label) => ({ value, label });
 const SORT_OPTIONS = [optionItem('sample', '组别、样本编号'), optionItem('abundance', '组别、指定门丰度降序')];
@@ -109,20 +96,26 @@ export default function PhylumChart({ data, featureKind = 'taxonomy', initialVie
     onChange: palettePreferences.update,
     onReset: palettePreferences.reset,
   };
-  const option = useMemo(() => legacy ? null : buildPhylumOption(data || {}, view,
+  const option = useMemo(() => legacy || ['overview', 'box', 'grouped'].includes(view) ? null : buildPhylumOption(data || {}, view,
     { accessible, showLegend, showLabels, fontSize, heatTransform, sort, selectedPhylum, palette }),
   [data, legacy, view, accessible, showLegend, showLabels, fontSize, heatTransform, sort, selectedPhylum, palette]);
-  const boxData = useMemo(() => ({
+  const boxData = useMemo(() => view !== 'box' ? null : ({
     ...distributions,
-    ...(view === 'box' && distributions?.series ? { series: applyAdNcPalette(distributions.series, palette) } : {}),
+    ...(distributions?.series ? { series: applyAdNcPalette(distributions.series, palette) } : {}),
     items: (distributions?.items || []).filter(item => item.featureId === selectedPhylum),
   }), [distributions, palette, selectedPhylum, view]);
   const tableRows = useMemo(() => {
+    if (!tableOpen) return EMPTY;
     if (['samples', 'heatmap'].includes(view)) return shownSamples(data || {}, sort, selectedPhylum).flatMap(sample => items.map(item => ({ sample: sample.sample, group: sample.group, feature: item.feature, value: sample.values[item.feature] })));
     if (view === 'box') return samples.map(sample => ({ sample: sample.sample, group: sample.group, feature: selectedPhylum, value: sample.values[selectedPhylum] }));
     return items.map(item => ({ feature: item.feature, ...Object.fromEntries(series.map(group => [group.key, item.values[group.key]])), ...(dual ? { difference: item.values.AD - item.values.NC } : {}) }));
-  }, [data, view, sort, selectedPhylum, items, samples, series, dual]);
-  const filtered = tableRows.filter(row => Object.values(row).some(value => String(value).toLowerCase().includes(query.toLowerCase())));
+  }, [tableOpen, data, view, sort, selectedPhylum, items, samples, series, dual]);
+  const filtered = useMemo(() => {
+    const needle = query.toLowerCase();
+    return needle ? tableRows.filter(row => Object.values(row).some(value => String(value).toLowerCase().includes(needle))) : tableRows;
+  }, [tableRows, query]);
+  const rowCount = ['samples', 'heatmap'].includes(view) ? samples.length * items.length
+    : view === 'box' ? samples.length : items.length;
   const columns = Object.keys(tableRows[0] || {});
   const pageCount = Math.max(1, Math.ceil(filtered.length / 50));
   const visiblePage = Math.min(page, pageCount);
@@ -163,7 +156,8 @@ export default function PhylumChart({ data, featureKind = 'taxonomy', initialVie
   return <div className="phylum-workspace">
     {toolbarTarget && toolbar ? createPortal(toolbar, toolbarTarget) : toolbar}
     <div className="phylum-display-bar" role="group" aria-label="门级图形与显示设置">
-      <ChartViewSwitch views={PHYLUM_VIEWS} active={view} onChange={changeView} ariaLabel="门级图形切换" />
+      <ChartViewSwitch views={PHYLUM_VIEWS} active={view} onChange={changeView} ariaLabel="门级图形切换"
+        hint="图形示例，选择视图查看当前样本范围的结果" />
       {view === 'grouped' && relative ? <div className="phylum-display-bar__options" role="group" aria-label="分组条形图显示范围">
         <label className="analysis-button"><input type="checkbox" checked={focus} onChange={event => setFocus(event.target.checked)} />低丰度聚焦</label>
         {focus ? <>
@@ -181,16 +175,15 @@ export default function PhylumChart({ data, featureKind = 'taxonomy', initialVie
         <span className="phylum-display-bar__status" role="status">低丰度聚焦仅适用于分组条形图。当前视图显示完整范围。</span> : null}
     </div>
     {view === 'overview' ? <ChartViewGallery views={PHYLUM_VIEWS} onChange={changeView}
-      preview={item => <img src={PREVIEW_IMAGES[item.key]} alt="" width={768} height={320} decoding="async" />}
-      status={item => `${availability(item.key) || '可用 · 点击进入'} · 缩略图仅为示意`} /> : <>
+      preview={item => <PhylumPreview view={item.key} />} status={item => availability(item.key)} /> : <>
       {activeUnavailable ? <p className="chart-notice" role="status">{activeUnavailable}。可切换其他图形或调整样本范围。</p>
         : view === 'grouped' ? <PhylumGroupedChart data={data} focusMax={focus && relative ? focusPercent / 100 : null} showDataTable={false}
           palette={palette} paletteControl={paletteControl} />
           : view === 'box' ? <BoxPlot data={boxData} featureLabel="门" groupCounts={data.semantics?.groupCounts} paletteControl={paletteControl} />
             : <PhylumChartCanvas key={view} option={option} view={view} />}
-      <ChartSupplement><ResultDisclosure title="当前图表数据（只读）" summary={`${PHYLUM_VIEWS.find(item => item.key === view)?.name} · ${activeUnavailable ? '当前图不可用' : `${filtered.length} 条记录 · ${unit}`}`} open={tableOpen} onToggle={event => setTableOpen(event.currentTarget.open)}>
+      <ChartSupplement><ResultAction title="当前图表数据（只读）" summary={`${PHYLUM_VIEWS.find(item => item.key === view)?.name} · ${activeUnavailable ? '当前图不可用' : `${tableOpen ? filtered.length : rowCount} 条记录 · ${unit}`}`} open={tableOpen} onOpenChange={setTableOpen}>
         {tableOpen && !activeUnavailable ? <>
-          <div className="phylum-view-controls"><label>图表数据搜索<input aria-label="图表数据搜索" value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} /></label>
+          <div className="phylum-view-controls phylum-table-controls"><label>图表数据搜索<input aria-label="图表数据搜索" value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} /></label>
             <button type="button" onClick={() => downloadCompositionCsv(tableRows.map(row => ({ unit: relative ? 'percent' : 'source_unknown',
               ...Object.fromEntries(Object.entries(row).map(([key, value]) => [key === 'difference' && relative ? 'difference_pp' : key, typeof value === 'number' && relative ? value * 100 : value])) })), `phylum-${view}-chart-data.csv`)}>导出当前图表全部数据 CSV</button>
           </div>
@@ -200,9 +193,9 @@ export default function PhylumChart({ data, featureKind = 'taxonomy', initialVie
           </DataTableViewport>
           <PaginationControls page={visiblePage} pageCount={pageCount} onPageChange={setPage} ariaLabel="门级图表数据分页" />
         </> : activeUnavailable ? <p>{activeUnavailable}，未生成当前图表数据。</p> : null}
-      </ResultDisclosure></ChartSupplement>
+      </ResultAction></ChartSupplement>
     </>}
-    <ChartSupplement><ResultDisclosure title="门级组成口径与显示说明"
+    <ChartSupplement><ResultAction kind="info" title="门级组成口径与显示说明"
       summary={`${data.semantics?.sampleCount ?? samples.length} 个样本 · ${unit} · ${mergedPhyla.length ? `已主动合并 ${mergedPhyla.length} 个门` : '当前未发生合并，显示全部可用门'}`}>
       <p>先按样本汇总门内物种，再按组计算算术平均（含零值），沿用输入尺度。样本门级合计 {display(data.semantics?.sampleTotalMinimum ?? 0)}–{display(data.semantics?.sampleTotalMaximum ?? 0)}。缺少门注释的物种归入 Unclassified。</p>
       {mergedPhyla.length ? <p>以下门的样本平均相对丰度低于 {precise(data.merge.minimumMeanRelativeAbundance * 100)}%，已合并至 Other。完整下载保留原始门记录。<br />{mergedPhyla.join('、')}</p> : null}
@@ -211,13 +204,13 @@ export default function PhylumChart({ data, featureKind = 'taxonomy', initialVie
       {view === 'heatmap' ? <p>颜色表示{heatTransform === 'log' ? 'log10(1 + 显示丰度)' : '原始丰度'}，未经行标准化。悬停显示原始数值。</p> : null}
       {['samples', 'stacked'].includes(view) ? <p>柱高对应实际丰度合计，可低于 100%。</p> : null}
       {['samples', 'heatmap'].includes(view) ? <p>分组标记位于样本标签。全局预览和底部滑块支持浏览全部样本。图像导出覆盖全部当前门与样本，采用当前配色、图例选择和数值变换。</p> : null}
-    </ResultDisclosure></ChartSupplement>
-    {view !== 'overview' ? <ChartSupplement><ResultDisclosure title="完整门级结果下载（独立于图形与合并）" summary="当前样本范围 · 原始未合并门 · CSV">
-      <p>下载包含当前范围内所有样本和全部门，不受图形、视野、颜色变换和合并设置影响；数值保留输入尺度。全数据集种级结果查询位于下方“完整结果查询与下载”。</p>
+    </ResultAction></ChartSupplement>
+    {view !== 'overview' ? <ChartSupplement><ResultAction kind="download" label="完整门级结果下载" title="完整门级结果下载（独立于图形与合并）" summary="当前样本范围 · 原始未合并门 · CSV">
+      <p>下载包含当前范围内所有样本和全部门，不受图形、视野、颜色变换和合并设置影响；数值保留输入尺度。全数据集种级结果查询位于下方“完整结果与下载”。</p>
       <div className="chart-control-strip" role="group" aria-label="下载完整门级结果">
         <button className="analysis-button" type="button" onClick={() => exportFull('sample')}>下载完整样本级门丰度 CSV</button>
         <button className="analysis-button" type="button" onClick={() => exportFull('group')}>下载完整组汇总门丰度 CSV</button>
       </div>
-    </ResultDisclosure></ChartSupplement> : null}
+    </ResultAction></ChartSupplement> : null}
   </div>;
 }

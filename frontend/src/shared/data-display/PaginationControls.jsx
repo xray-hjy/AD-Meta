@@ -28,7 +28,8 @@ export default function PaginationControls({ page, pageCount, onPageChange, disa
   useEffect(() => { setDraftPage(String(page)); setOpenRange(null); }, [page, pageCount, disabled]);
   useEffect(() => {
     if (!openRange) return undefined;
-    panelRef.current?.querySelector('button')?.focus();
+    panelRef.current?.querySelector('button')?.focus({ preventScroll: true });
+    panelRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     const dismiss = event => { if (!navRef.current?.contains(event.target)) setOpenRange(null); };
     const escape = event => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;

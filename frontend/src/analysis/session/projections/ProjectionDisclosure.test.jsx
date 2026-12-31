@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import ProjectionDisclosure from './ProjectionDisclosure';
 
@@ -18,7 +18,7 @@ function projectionData(kind, projection = {}) {
 }
 
 describe('ProjectionDisclosure', () => {
-  it('distinguishes a single MAG from the cohort samples without implying omitted MAG results', () => {
+  it('distinguishes a single MAG from the cohort samples without implying omitted MAG results', async () => {
     const data = projectionData('mag_distribution', { sampleCount: 185, groupCounts: { AD: 122, NC: 63 },
       sourceFeatureCount: 872, returnedFeatureCount: 1, truncatedFeatureCount: 871 });
     const { rerender } = render(<ProjectionDisclosure data={data} />);
@@ -28,7 +28,7 @@ describe('ProjectionDisclosure', () => {
     const details = screen.getByText('每个散点代表一个样本的丰度');
     expect(details).not.toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: '范围与口径' }));
-    expect(details).toBeVisible();
+    await waitFor(() => expect(details).toBeVisible());
     expect(screen.queryByText(/871|1\/872/)).toBeNull();
     rerender(<ProjectionDisclosure data={{ ...data, scope: { mode: 'subset' },
       projection: { ...data.projection, sampleCount: 40, groupCounts: { AD: 20, NC: 20 } } }} />);
@@ -52,7 +52,7 @@ describe('ProjectionDisclosure', () => {
     expect(screen.getByText('丰度尺度：未提供 · 标准化方法：未提供')).toBeInTheDocument();
   });
 
-  it('distinguishes the explicit heatmap selection from eligible candidates', () => {
+  it('distinguishes the explicit heatmap selection from eligible candidates', async () => {
     render(<ProjectionDisclosure data={projectionData('heatmap', {
       eligibleFeatureCount: 137, returnedFeatureCount: 1,
       parameters: { qValueMax: 0.05, log2FcMinAbs: 1 },
@@ -61,7 +61,7 @@ describe('ProjectionDisclosure', () => {
 
     expect(screen.getByText('自选 3 个物种 · 展示 1 个')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: '范围与口径' }));
-    expect(screen.getByText(/筛得 137 个满足/)).toBeVisible();
+    await waitFor(() => expect(screen.getByText(/筛得 137 个满足/)).toBeVisible());
     expect(screen.getByText('2 个自选物种未达到当前图的展示条件')).toBeVisible();
   });
 

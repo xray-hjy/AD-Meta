@@ -1,0 +1,158 @@
+.result-action { justify-self: start; max-width: 100%; text-align: left; }
+.result-action, .result-dialog__surface > header button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 140ms, background-color 140ms;
+}
+
+.result-action svg, .result-dialog__surface > header svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.result-action svg { flex: none; color: var(--workspace-accent, #2563eb); }
+.result-action:hover, .result-action:focus-visible, .result-dialog__surface > header button:hover {
+  background: var(--workspace-accent-soft, #eff6ff);
+  color: var(--workspace-accent, #2563eb);
+}
+
+dialog.result-dialog {
+  --dialog-height: 92dvh;
+  box-sizing: border-box;
+  width: 94vw;
+  height: var(--dialog-height);
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: var(--color-bg-panel, white);
+  color: var(--color-text-main);
+  box-shadow: 0 18px 64px #10284433;
+  overflow: hidden;
+}
+
+.result-dialog::backdrop { background: rgb(13 32 60 / 31%); }
+.result-dialog__surface {
+  display: grid;
+  height: 100%;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+}
+.result-dialog__surface > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px 12px 22px;
+  border-bottom: 1px solid var(--color-border);
+}
+.result-dialog__summary { font-size: 12px; color: var(--color-text-muted); }
+.result-dialog__surface > header > div { min-width: 0; overflow-wrap: anywhere; }
+.result-dialog__surface > header h2 { margin: 0; font-size: 17px; line-height: 1.4; }
+.result-dialog__surface > header button { flex: none; width: 32px; padding: 0; }
+.result-dialog__surface > header svg { width: 20px; height: 20px; }
+.result-dialog .result-dialog__body {
+  margin: 0;
+  padding: 12px 22px 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  color: var(--color-text-main);
+  font-size: 13px;
+}
+
+dialog.result-dialog:is([data-kind="info"], [data-kind="download"]) { width: min(720px, 94vw); height: fit-content; max-height: 86dvh; }
+.result-dialog:is([data-kind="info"], [data-kind="download"]) .result-dialog__surface { height: auto; max-height: 86dvh; }
+.result-dialog__body > p { margin: 0 0 10px; line-height: 1.75; }
+.result-dialog__body > p:last-child { margin-bottom: 0; }
+.result-dialog__body .data-table-viewport { --data-table-viewport-max-height: 68dvh; }
+.result-dialog__body .result-dialog__tools {
+  justify-content: flex-start;
+  margin-bottom: 12px;
+  gap: 6px 10px;
+}
+.result-dialog__table, .result-dialog__table .data-query-table--fit {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.result-dialog__table > :not(.data-query-table--fit, .data-table-viewport) { flex: none; }
+.result-dialog__table .data-query-table--fit { flex: 0 1 auto; }
+.result-dialog__table .data-table-viewport {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: var(--data-table-viewport-max-height);
+}
+.result-dialog__table .data-table-viewport:has(tbody > tr:nth-child(5)) { min-height: 180px; }
+.result-dialog__table .data-query-table__bar,
+.result-dialog__table .data-query-table__description { flex: none; }
+/* Size static reports and table dialogs by their content. Search
+   forms have their own stable height while a query is loading. */
+dialog.result-dialog:has(.result-dialog__body--fit, .result-dialog__table, .result-dialog__body > .data-query-table:only-child) {
+  height: fit-content;
+  max-height: var(--dialog-height);
+}
+.result-dialog:has(.result-dialog__body--fit, .result-dialog__table, .result-dialog__body > .data-query-table:only-child) .result-dialog__surface {
+  height: auto;
+  max-height: var(--dialog-height);
+}
+/* Keep pagination in view for a single, collapsed table. Explicit row
+   expansion still scrolls the surrounding dialog. */
+.result-dialog__body > .data-query-table:only-child:not(:has(.data-query-table__expand[aria-expanded=true])) {
+  --data-table-preview-limit: none;
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+}
+.result-dialog__body > .data-query-table:only-child > :is(.data-query-table__bar, .data-query-table__description) { flex: none; }
+.result-dialog__body > .data-query-table:only-child > .data-table-viewport:has(tbody > tr:nth-child(5)) { min-height: min(180px, 35dvh); }
+.result-dialog__table > p:last-child { margin-top: 10px; }
+/* A small number of columns does not need the entire desktop. */
+dialog.result-dialog:has(.result-dialog__table > .data-table-viewport:only-child thead tr > :last-child:nth-child(-n+6)) {
+  max-width: 960px;
+}
+/* Leave room for the pager when long names wrap. A single page on a
+   desktop can use all 20 preview rows, with wheel handoff to the dialog. */
+:where(.result-dialog__body, .chart-data-table) .data-query-table:has(> .data-query-table__bar > .data-query-table__pagination > *) {
+  --data-table-preview-limit: max(148px, calc(var(--dialog-height, 92dvh) - 196px));
+}
+@media (max-width: 900px), (max-height: 520px) {
+  .result-dialog__body, .chart-data-table {
+    --data-table-preview-limit: max(148px, calc(var(--dialog-height, 92dvh) - 196px));
+  }
+}
+@media (max-width: 640px) {
+  dialog.result-dialog { --dialog-height: 94dvh; }
+  dialog.result-dialog, dialog.result-dialog:is([data-kind="info"], [data-kind="download"]) { width: 100%; margin-bottom: 0; border-radius: 14px 14px 0 0; }
+  .result-dialog__surface > header { padding: 9px 12px; }
+  .result-dialog__surface > header h2 { font-size: 15px; }
+  .result-dialog__surface > header button { width: 40px; min-height: 40px; margin-inline-end: -4px; }
+  .result-dialog .result-dialog__body { padding: 8px 12px max(16px, env(safe-area-inset-bottom)); }
+  .result-action { padding: 0 6px; min-height: 38px; font-size: 12px; }
+  .chart-frame__audit .result-action { justify-content: flex-start; flex: 1 1 140px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .result-dialog[open] { animation: result-dialog-in 200ms cubic-bezier(.2,.8,.3,1); }
+  .result-dialog[open]::backdrop { animation: result-dim 160ms ease-out; }
+  @keyframes result-dialog-in { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes result-dim { from { opacity: 0; } }
+}

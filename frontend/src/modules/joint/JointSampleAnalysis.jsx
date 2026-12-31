@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { memo, useId, useMemo, useState } from 'react';
 import StyledSelect from '../../shared/ui/selection/StyledSelect';
 import { JOINT_VIEWS } from './definition';
 import { koSearchPlaceholder } from './jointAssociationModel';
@@ -10,7 +10,9 @@ import useJointSampleFeatures from './useJointSampleFeatures';
 const ANALYSIS_VIEWS = JOINT_VIEWS.filter(({ key }) => ['detection', 'batch', 'evidence', 'cohorts'].includes(key));
 const renderDetectionStatus = entry => <JointSampleDetectionStatus detected={entry.detected} />;
 
-export default function JointSampleAnalysis({ context, sampleCode, onOpen }) {
+const EMPTY_CATALOG = { all: [], detected: [] };
+
+function JointSampleAnalysis({ context, sampleCode, onOpen }) {
   const fields = useId();
   const [expanded, setExpanded] = useState(false);
   const [view, setView] = useState('detection');
@@ -20,10 +22,15 @@ export default function JointSampleAnalysis({ context, sampleCode, onOpen }) {
   const needsKo = view !== 'cohorts';
   const needsPair = view === 'detection' || view === 'batch';
   const query = useJointSampleFeatures(context.runKey, sampleCode, expanded && needsKo);
-  const species = useMemo(() => sampleCatalog(context.species, query.data?.species, '物种', '相对丰度'),
-    [context.species, query.data?.species]);
-  const kos = useMemo(() => sampleCatalog(context.kos, query.data?.kos, 'KO', '标准化丰度'),
-    [context.kos, query.data?.kos]);
+  // Opening the chart or selecting a point does not require the full feature catalog.
+  const detectedSpecies = query.data?.species;
+  const detectedKos = query.data?.kos;
+  const species = useMemo(() => detectedSpecies
+    ? sampleCatalog(context.species, detectedSpecies, '物种', '相对丰度') : EMPTY_CATALOG,
+    [context.species, detectedSpecies]);
+  const kos = useMemo(() => detectedKos
+    ? sampleCatalog(context.kos, detectedKos, 'KO', '标准化丰度') : EMPTY_CATALOG,
+    [context.kos, detectedKos]);
   const filterActive = onlyDetected || !needsPair;
   const speciesCandidates = filterActive ? species.detected : species.all;
   const koCandidates = filterActive ? kos.detected : kos.all;
@@ -100,3 +107,5 @@ export default function JointSampleAnalysis({ context, sampleCode, onOpen }) {
     </div>
   </div>;
 }
+
+export default memo(JointSampleAnalysis);

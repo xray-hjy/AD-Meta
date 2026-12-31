@@ -60,6 +60,33 @@ test('supports keyboard domain selection and a scoped chapter jump', () => {
   expect(jump).toHaveBeenCalledWith({ behavior: 'instant', block: 'start' });
 });
 
+test('header shortcuts support direct entry, chapter focus, dismissal and return to the hero', () => {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  home();
+  const header = within(screen.getByRole('navigation', { name: HOME_COPY.header.navigationLabel }));
+  const toggle = header.getByRole('button', { name: HOME_COPY.header.jump });
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  const chapter = HOME_CHAPTERS.find(item => item.key === 'mag');
+  const direct = header.getByRole('link', { name: chapter.entry.direct });
+  expect(direct).toHaveAttribute('href', chapter.route);
+  fireEvent.keyDown(direct, { key: 'Escape' });
+  expect(toggle).toHaveFocus();
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(toggle);
+  fireEvent.pointerDown(document.body);
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(toggle);
+  const target = document.getElementById(chapter.id);
+  target.scrollIntoView = vi.fn();
+  fireEvent.click(header.getByRole('link', { name: HOME_COPY.header.galleryLink(chapter.label) }));
+  expect(target).toHaveFocus();
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(screen.getByRole('link', { name: HOME_COPY.brand.homeLabel }));
+  expect(document.querySelector('[data-home-section="hero"]')).toHaveFocus();
+  expect(window.scrollTo).toHaveBeenLastCalledWith({ top: 0, behavior: 'instant' });
+});
+
 test('mobile galleries cycle independently and use a controlled preview dialog', () => {
   home();
   const chapter = HOME_CHAPTERS[0];

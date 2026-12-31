@@ -55,15 +55,19 @@ export function outsidePoints(item, groups, transformKey, range) {
 }
 
 const FACET_ROW_HEIGHT = 390;
-const facetTop = width => width < 720 ? 160 : 96;
+// Exports include the full title and page context. The live controls already
+// show these, so reserve only the note and legend above the first hit target.
+const facetTop = (width, embedded) => embedded
+  ? (width < 720 ? 98 : 40)
+  : (width < 720 ? 160 : 96);
 
-export function facetBounds(index, columns, width) {
-  return { top: facetTop(width) + Math.floor(index / columns) * FACET_ROW_HEIGHT,
+export function facetBounds(index, columns, width, embedded = false) {
+  return { top: facetTop(width, embedded) + Math.floor(index / columns) * FACET_ROW_HEIGHT,
     left: index % columns * width / columns, width: width / columns, height: FACET_ROW_HEIGHT };
 }
 
-export function facetHeight(count, columns, width = 1100) {
-  return facetTop(width) + Math.ceil(count / columns) * FACET_ROW_HEIGHT;
+export function facetHeight(count, columns, width = 1100, embedded = false) {
+  return facetTop(width, embedded) + Math.ceil(count / columns) * FACET_ROW_HEIGHT;
 }
 
 function text(id, x, y, value, width, extras = {}) {
@@ -73,7 +77,7 @@ function text(id, x, y, value, width, extras = {}) {
 
 export function buildBoxplotView({ available, series, activeTransform, visibleCount, groupCounts,
   view = 'facets', axisMode = 'independent', focus = false, page = 1, pageSize = 6, columns: requestedColumns = 2, width = 1100, unitNote = '',
-  singleFacet }, computedRanges) {
+  singleFacet, embedded = false, featureLabel = '物种' }, computedRanges) {
   if (!available.length || !series.length) return null;
   const columns = available.length === 1 ? 1 : requestedColumns;
   const compact = width < 720;
@@ -81,38 +85,43 @@ export function buildBoxplotView({ available, series, activeTransform, visibleCo
   const preview = singleFacet?.preview;
   const ranges = computedRanges ?? boxplotRanges(available, series, activeTransform.key, overview ? 'shared' : axisMode, focus);
   const rangeLabel = range => `${formatAbundance(range.min)}–${formatAbundance(range.max)}`;
-  const heading = overview ? '共享纵轴总览' : available.length === 1 ? '单物种组间比较' : `物种分面 · 第 ${page}/${Math.ceil(available.length / pageSize)} 页（共 ${available.length} 个）`;
-  const header = `${preview ? '' : `${heading} · `}${activeTransform.label} · ${singleFacet?.rangeLabel || (focus ? '主体分布放大' : '完整范围')}${unitNote ? ` · ${unitNote}` : ''}`;
-  const axisNote = available.length === 1 ? '同一物种内，各组共用纵轴。' : !overview && axisMode === 'independent'
+  const heading = overview ? '共享纵轴总览' : available.length === 1 ? `单${featureLabel}组间比较` : `物种分面 · 第 ${page}/${Math.ceil(available.length / pageSize)} 页（共 ${available.length} 个）`;
+  const header = `${heading} · ${activeTransform.label} · ${singleFacet?.rangeLabel || (focus ? '主体分布放大' : '完整范围')}${unitNote ? ` · ${unitNote}` : ''}`;
+  const axisNote = available.length === 1 ? `同一${featureLabel}内，各组共用纵轴。` : !overview && axisMode === 'independent'
     ? '各分面纵轴独立；仅在同一物种内比较组间分布，请勿用跨物种箱体高度比较丰度。'
     : '所有物种使用相同纵轴范围（覆盖全部分页）。';
   const legendData = series.map(group => ({ name: group.label, icon: 'roundRect',
     itemStyle: { color: group.color || '#64748b', opacity: 1, borderWidth: 0 } }));
+  const inline = embedded || preview;
+  const legend = inline ? { top: compact ? (preview ? 44 : 60) : 2, right: 0, padding: [5, 0] } : {};
+  const caption = (id, note, extras) => inline
+    ? [text(id, 0, 6, `${note}${unitNote ? ` · ${unitNote}` : ''}`, compact ? width : width - 140, extras)]
+    : [text('heading', 16, 8, header, width - 32, { fontSize: 13, fontWeight: 'bold' }),
+      text(id, 16, compact ? 64 : 32, note, width - 32, extras)];
   if (overview) {
     const option = buildBoxScatterOption({ available, series, activeTransform, visibleCount, groupCounts, formatValue: formatAbundance });
     const outside = available.flatMap((item, index) => outsidePoints(item, series, activeTransform.key, ranges[index]));
     return { ...option, animation: false,
       series: option.series.map(entry => entry.type === 'scatter' ? { ...entry,
         name: series.find(group => entry.name.startsWith(group.label))?.label || entry.name } : entry),
-      grid: { ...option.grid, top: compact ? 164 : 110 }, legend: { ...option.legend, data: legendData, top: compact ? 128 : 65 },
+      grid: { ...option.grid, top: embedded ? facetTop(width, true) + 18 : compact ? 164 : 110 },
+      legend: { ...option.legend, data: legendData, top: compact ? 128 : 65, ...legend },
       yAxis: { ...option.yAxis, min: ranges[0].min, max: ranges[0].max },
-      graphic: [text('heading', 16, 8, header, width - 32, { fontSize: 13, fontWeight: 'bold' }),
-        text('overview-range', 16, compact ? 64 : 32, `纵轴 ${rangeLabel(ranges[0])}；${outside.length ? `视野外 ${outside.length} 个离群样本点，详见页面明细；` : ''}箱须：1.5×IQR；零值计入统计。`, width - 32)],
+      graphic: caption('overview-range', `纵轴 ${rangeLabel(ranges[0])}；${outside.length ? `视野外 ${outside.length} 个离群样本点，详见页面明细；` : ''}箱须：1.5×IQR；零值计入统计。`),
     };
   }
   const start = (page - 1) * pageSize;
   const items = available.slice(start, start + pageSize);
   const option = { animation: false, grid: [], xAxis: [], yAxis: [], series: [], dataZoom: [],
-    legend: { show: true, selectedMode: false, top: preview ? compact ? 70 : 8 : compact ? 128 : 62, right: 20, data: legendData },
-    graphic: [text('heading', 16, 8, header, width - 32, { fontSize: 13, fontWeight: 'bold' }),
-      text('axis-note', 16, preview ? 36 : compact ? 64 : 32, `${axisNote} 箱须：1.5×IQR；零值计入统计。`, width - 32, { fill: axisMode === 'independent' && available.length > 1 ? '#92400e' : '#475569' })] };
+    legend: { show: true, selectedMode: false, top: compact ? 128 : 62, right: 20, data: legendData, ...legend },
+    graphic: caption('axis-note', `${axisNote} 箱须：1.5×IQR；零值计入统计。`, { fill: axisMode === 'independent' && available.length > 1 ? '#92400e' : '#475569' }) };
   const tooltips = [];
   items.forEach((item, index) => {
     const range = singleFacet?.range || ranges[start + index];
     const outside = outsidePoints(item, series, activeTransform.key, range);
-    const { left, top, width: panelWidth } = facetBounds(index, columns, width);
-    const plotTop = preview ? compact ? 142 : 104 : top + 105;
-    const plotHeight = preview ? Math.max(120, singleFacet.height - plotTop - 88)
+    const { left, top, width: panelWidth } = facetBounds(index, columns, width, embedded);
+    const plotTop = preview ? compact ? 126 : 82 : top + 105;
+    const plotHeight = preview ? Math.max(84, singleFacet.height - plotTop - 74)
       : 190 + (singleFacet ? Math.max(0, singleFacet.height - facetHeight(1, 1, width)) : 0);
     const footTop = plotTop + plotHeight + 31;
     const base = buildBoxScatterOption({ available: [item], series, activeTransform, visibleCount: 1,
@@ -144,12 +153,14 @@ export function buildBoxplotView({ available, series, activeTransform, visibleCo
       return `${group.label} ${stats?.detectionRate == null ? '—' : `${stats.detectedCount}/${stats.validCount} (${(stats.detectionRate * 100).toFixed(1)}%)`}`;
     }).join(' · ');
     const missing = series.filter(group => item.groupStats?.[group.key]?.validCount === 0).map(group => group.label);
-    const note = `${notices ? `↑ 视野外 ${notices}；` : ''}纵轴 ${rangeLabel(range)}${range.focusFallback ? '（箱须为零，保留完整范围）' : ''}`;
+    const note = `${preview && focus ? '主体分布放大 · ' : ''}${notices ? `↑ 视野外 ${notices}；` : ''}纵轴 ${rangeLabel(range)}${range.focusFallback ? '（箱须为零，保留完整范围）' : ''}`;
     if (!preview) option.graphic.push(text(`name-${index}`, left + 16, top + 8, singleFacet?.name || `${start + index + 1}. ${item.shortName || item.fullName}`, panelWidth - 32,
-      { fontSize: 12, fontWeight: 'bold', height: 38, overflow: 'break', lineOverflow: 'truncate' }));
-    option.graphic.push(text(`range-${index}`, left + 16, plotTop - (preview ? 43 : 55), note, panelWidth - 32, { fill: notices ? '#92400e' : '#475569' }),
-    text(`detection-${index}`, left + 16, footTop, `检出 ${detection}`, panelWidth - 32, { fontSize: 10 }),
-    text(`zero-${index}`, left + 16, footTop + 22, missing.length ? `${missing.join(' / ')}：无有效数值。` : degenerate.length ? `${degenerate.join(' / ')}：箱体及箱须均为 0；离群值仍保留。` : '', panelWidth - 32, { fill: '#64748b', fontSize: 10 }));
+      { fontSize: 12, fontWeight: 'bold', height: 38, overflow: 'breakAll', lineOverflow: 'truncate' }));
+    const inset = preview ? 0 : 16;
+    const noteWidth = panelWidth - inset * 2;
+    option.graphic.push(text(`range-${index}`, left + inset, plotTop - 55, note, noteWidth, { fill: notices ? '#92400e' : '#475569' }),
+    text(`detection-${index}`, left + inset, footTop, `检出 ${detection}`, noteWidth, { fontSize: 10 }),
+    text(`zero-${index}`, left + inset, footTop + 22, missing.length ? `${missing.join(' / ')}：无有效数值。` : degenerate.length ? `${degenerate.join(' / ')}：箱体及箱须均为 0；离群值仍保留。` : '', noteWidth, { fill: '#64748b', fontSize: 10 }));
   });
   option.tooltip = { trigger: 'item', confine: true, formatter(params) {
     const entry = option.series[params.seriesIndex];
@@ -158,7 +169,7 @@ export function buildBoxplotView({ available, series, activeTransform, visibleCo
   return option;
 }
 
-export function boxplotTable(items, groups, transform, ranges) {
+export function boxplotTable(items, groups, transform, ranges, featureLabel = '物种') {
   const rows = items.flatMap((item, index) => groups.flatMap(group => {
     const value = item.values?.[group.key]?.[transform.key];
     const common = { feature: item.fullName || item.shortName, group: group.label, transform: transform.label };
@@ -168,8 +179,8 @@ export function boxplotTable(items, groups, transform, ranges) {
         viewport: point.value > ranges[index].max || point.value < ranges[index].min ? '视野外（数据保留）' : '视野内' })),
     ];
   }));
-  return { ariaLabel: '全部已选物种图表数据，可滚动', rows,
+  return { ariaLabel: `全部已选${featureLabel}图表数据，可滚动`, rows,
     columns: [{ key: 'feature', label: '完整名称' }, { key: 'group', label: '组别' }, { key: 'transform', label: '当前尺度' },
       { key: 'kind', label: '记录类型' }, { key: 'sample', label: '样本编号' }, { key: 'value', label: '数值' }, { key: 'viewport', label: '视野状态' }],
-    footer: '包含全部已选物种及全部离群点，不受图表分页、视野范围或散点开关影响；这不是逐样本完整丰度表。' };
+    footer: `包含全部已选${featureLabel}及全部离群点，不受图表分页、视野范围或散点开关影响；这不是逐样本完整丰度表。` };
 }

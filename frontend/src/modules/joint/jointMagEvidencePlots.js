@@ -86,6 +86,11 @@ export function magPhylumPlot({ rows, tiers }) {
   const summary = new Map(rows.map(row => [row.phylum, row]));
   const height = Math.max(230, rows.length * 31 + 77);
   const option = { ...common, grid: { left: 134, right: 62, top: 42, bottom: 42 },
+    media: [{ query: { maxWidth: 480 }, option: {
+      grid: { left: 88, right: 53 },
+      xAxis: { interval: .5, nameTextStyle: { fontSize: 10 } },
+      yAxis: { axisLabel: { width: 76, fontSize: 10 } },
+    } }],
     legend: { top: 2, left: 12, right: 12, type: 'scroll', selectedMode: false },
     tooltip: { ...common.tooltip, formatter: ({ name }) => {
       const row = summary.get(name);

@@ -12,34 +12,42 @@ export default function useSlidingHighlight({ containerRef, highlightRef, select
     const highlight = highlightRef.current;
     if (!enabled || !container || !highlight) return undefined;
     let frame;
+    let previous;
     const measure = () => {
       const selectors = Array.isArray(config.current.selector) ? config.current.selector : [config.current.selector];
-      const target = selectors.map(item => container.querySelector(item)).find(Boolean);
+      let target;
+      for (const selector of selectors) {
+        target = container.querySelector(selector);
+        if (target) break;
+      }
       const reset = previousReset.current !== config.current.resetKey;
       previousReset.current = config.current.resetKey;
       if (!target || target.matches(':disabled, [data-disabled], [aria-disabled="true"]')) {
+        previous = null;
         highlight.style.opacity = '0';
         container.removeAttribute('data-highlight-visible');
         return;
       }
-      const first = !container.hasAttribute('data-highlight-ready') || !container.hasAttribute('data-highlight-visible');
-      if (first || reset) highlight.style.transition = 'none';
-      // Direct children share the positioned container's content coordinates,
-      // independent of popup scaling and scrolling.
-      highlight.style.width = `${target.offsetWidth}px`;
-      highlight.style.height = `${target.offsetHeight}px`;
-      highlight.style.transform = `translate(${target.offsetLeft}px, ${target.offsetTop}px)`;
+      // Read the complete box before writing styles. A reflow can move the
+      // same choice to another line. Only animate a change of selection.
+      const { offsetWidth: width, offsetHeight: height, offsetLeft: left, offsetTop: top } = target;
+      const moved = previous && target !== previous.target;
+      if (!reset && previous && !moved && width === previous.width && height === previous.height
+        && left === previous.left && top === previous.top) return;
+      highlight.style.transition = moved && !reset && previous.width && previous.height ? '' : 'none';
+      previous = { target, width, height, left, top };
+      highlight.style.width = `${width}px`;
+      highlight.style.height = `${height}px`;
+      highlight.style.transform = `translate(${left}px, ${top}px)`;
       highlight.style.opacity = '1';
       container.setAttribute('data-highlight-visible', '');
-      if (first || reset) {
-        highlight.getBoundingClientRect();
-        container.setAttribute('data-highlight-ready', '');
-        highlight.style.transition = '';
-      }
+      container.setAttribute('data-highlight-ready', '');
     };
     measureRef.current = measure;
     const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure); };
-    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
+    // The absolutely positioned highlight is excluded from observation. It
+    // can be aligned before paint without resizing the observed controls.
+    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
     const observed = new Set();
     const observeChildren = () => {
       for (const node of observed) {
@@ -59,11 +67,11 @@ export default function useSlidingHighlight({ containerRef, highlightRef, select
     }) : null;
     mutations?.observe(container, { subtree: true, childList: true, attributes: true,
       attributeFilter: ['data-highlighted', 'data-selected', 'data-disabled', 'aria-selected'] });
-    window.addEventListener('resize', schedule);
-    measure();
+    if (!resize) window.addEventListener('resize', schedule);
     return () => {
       cancelAnimationFrame(frame); resize?.disconnect(); mutations?.disconnect();
-      window.removeEventListener('resize', schedule); measureRef.current = null;
+      if (!resize) window.removeEventListener('resize', schedule);
+      measureRef.current = null;
     };
   }, [containerRef, highlightRef, observeItems, enabled]);
   useLayoutEffect(() => { measureRef.current?.(); });

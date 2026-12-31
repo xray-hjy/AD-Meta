@@ -24,7 +24,7 @@ export default function MagFunctionDetail({ revision, magId, initialNamespace = 
         <label>功能检索<input value={query} onChange={e => { setQuery(e.target.value); setPage(1); }} /></label><a className="analysis-button" href={magFunctionDownloadUrl('features', { revision, magId, namespace, query })}>功能 CSV</a></div>
         {result.error ? <ErrorState message={result.error.message} onRetry={result.refetch} /> : result.isPending ? <LoadingState /> : <>
           <p className="mag-muted">此 MAG 携带 {result.data.total} 种匹配功能；计数为本次注释命中基因数。</p>
-          <DataTableViewport ariaLabel="单 MAG 功能列表" pagination={<PaginationControls page={page} pageCount={Math.ceil(result.data.total / 25)} onPageChange={setPage} ariaLabel="单 MAG 功能分页" />}>
+          <DataTableViewport ariaLabel="单 MAG 功能列表" className="mag-function-list" pagination={<PaginationControls page={page} pageCount={Math.ceil(result.data.total / 25)} onPageChange={setPage} ariaLabel="单 MAG 功能分页" />}>
             <thead><tr><th>功能</th><th>来源描述</th><th>基因计数</th></tr></thead><tbody>{result.data.items.map(r => <tr key={r.featureId}><td><button className="mag-functional-link" type="button" onClick={() => setFeature(r.featureId)}>{r.featureId}</button></td><td>{r.description || '未提供描述'}</td><td>{r.geneCount}</td></tr>)}</tbody>
           </DataTableViewport></>}
         <details className="mag-heatmap-methods"><summary>查看全部基因记录</summary><MagGeneEvidence revision={revision} magId={magId} /></details>

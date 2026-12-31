@@ -1,7 +1,9 @@
+import { pathwayHeight } from '../../../shared/charts/viewport/plotHeight';
+import { WorkspaceSlot } from '../../../shared/charts/frame/WorkspaceSlots';
 import { pathwaySelection, pathwayGroupSummary, pathwayCsv } from './pathwayResearch';
 import FunctionExploration from '../exploration/FunctionExploration';
 import { ditingSourceDownloadUrl, getDitingPathways } from '../api/diting';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useId, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
@@ -30,6 +32,7 @@ import SegmentedControl from '../../../shared/ui/selection/SegmentedControl';
 import ErrorState from '../../../shared/ui/feedback/ErrorState';
 import EmptyState from '../../../shared/ui/feedback/EmptyState';
 import ResultDisclosure from '../../../shared/data-display/ResultDisclosure';
+import ResultAction from '../../../shared/data-display/ResultAction';
 import ClientDataTable from '../../../shared/data-display/ClientDataTable';
 import { DatasetSemanticsNotice } from '../../../analysis/datasets/DatasetDescription';
 import './diting-pathways.css';
@@ -91,6 +94,9 @@ export default function DitingPathwayChart({ slug, revision, mode = 'overview' }
   const [params, setParams] = useSearchParams(), target = useChartFrameToolbarTarget();
   const [brushIds, setBrushIds] = useState(EMPTY), [tableOpen, setTableOpen] = useState(false), [exportStatus, setExportStatus] = useState(''), [functionOpen, setFunctionOpen] = useState(null);
   const [controlsTarget, setControlsTarget] = useState(null);
+  const [locationOpen, setLocationOpen] = useState(false);
+  const [poolOpen, setPoolOpen] = useState(false);
+  const locationId = useId();
   const [facetDetail, setFacetDetail] = useState(null);
   const preferences = useChartStylePreferences(`diting-pathway-${mode}`);
   const view = PATHWAY_VIEWS[mode].some(([key]) => key === params.get(VIEW_KEYS[mode])) ? params.get(VIEW_KEYS[mode]) : (mode === 'distribution' ? 'swarm' : PATHWAY_VIEWS[mode][0][0]);
@@ -116,10 +122,17 @@ export default function DitingPathwayChart({ slug, revision, mode = 'overview' }
       : sort === 'q' ? a.qValue - b.qValue || Math.abs(b.effect) - Math.abs(a.effect) : b.mean - a.mean
   ) || a.id.localeCompare(b.id)), [all, sort]);
   const ranks = useMemo(() => new Map(ranked.map((item, index) => [item.id, index + 1])), [ranked]);
-  const filtered = useMemo(() => ranked.filter(item => `${item.name} ${item.id}`.toLowerCase().includes(search.toLowerCase())), [ranked, search]);
+  const needle = search.toLowerCase();
+  const filtered = useMemo(() => needle ? ranked.filter(item =>
+    `${item.name} ${item.id}`.toLowerCase().includes(needle)) : ranked, [ranked, needle]);
   const rankOptions = rankedDisplayOptions(filtered.length);
   const limit = Math.min(rankOptions.max, Math.max(1, Number.parseInt(limitParam, 10) || 15));
-  const { selected: selectedItems, focused: selected, page, pages: pageCount } = useMemo(() => pathwaySelection(all, params.get('pathways'), params.get('pathway'), params.get('pathwayPage'), PAGE_SIZE), [all, params]);
+  // Searching candidates only updates the list. Keep the chart and clustering
+  // memoized until the actual pool, focus or page changes.
+  const pool = params.get('pathways'), focus = params.get('pathway'), poolPage = params.get('pathwayPage');
+  const { selected: selectedItems, focused: selected, page, pages: pageCount } = useMemo(
+    () => pathwaySelection(all, pool, focus, poolPage, PAGE_SIZE), [all, pool, focus, poolPage]);
+  const selectedIds = useMemo(() => new Set(selectedItems.map(item => item.id)), [selectedItems]);
   const universe = mode !== 'distribution' && params.get('pathwayUniverse') === 'all';
   const sortedPool = useMemo(() => [...selectedItems].sort((a, b) => ranks.get(a.id) - ranks.get(b.id)), [selectedItems, ranks]);
   const items = useMemo(() => mode === 'distribution' ? selectedItems.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE) : universe ? all : sortedPool,
@@ -139,7 +152,12 @@ export default function DitingPathwayChart({ slug, revision, mode = 'overview' }
   const world = useMemo(() => ({ width: view === 'heatmap' ? Math.max(600, (style.transposed ? items.length : heatSamples.length) * 16) : 900,
     height: view === 'heatmap' ? Math.max(360, (style.transposed ? heatSamples.length : items.length) * 27) : ['forest', 'dumbbell'].includes(view) ? Math.max(400, items.length * 32) : view === 'ridge' ? Math.max(400, items.length * 90) : 500 }), [view, heatSamples.length, items.length, style.transposed]);
   const setPool = (ids, extra = {}) => update({ pathways: ids.join(',') || 'none', pathway: ids.includes(selected?.id) ? selected.id : ids[0] || null, pathwayPage: 0, pathwayUniverse: 'pool', ...extra });
-  const toggleSelection = item => { const ids = new Set(selectedItems.map(row => row.id)); if (ids.has(item.id)) ids.delete(item.id); else ids.add(item.id); setPool([...ids]); };
+  const toggleSelection = item => {
+    const ids = new Set(selectedIds);
+    if (ids.has(item.id)) ids.delete(item.id);
+    else ids.add(item.id);
+    setPool([...ids]);
+  };
   const focusItem = id => {
     const ids = selectedItems.map(item => item.id); if (!ids.includes(id)) ids.push(id);
     update({ pathways: ids.join(','), pathway: id, pathwayPage: Math.floor(ids.indexOf(id)/PAGE_SIZE) });
@@ -219,6 +237,7 @@ export default function DitingPathwayChart({ slug, revision, mode = 'overview' }
   else if (controlsTarget) {
     const chart = <ResearchChartSurface key={`${slug}:${revision}:${view}:${items.map(item => item.id).join(',')}`} option={option} world={world}
       label={`DiTing ${viewName}`} resetKey={`${view}:${items.map(item => item.id).join(',')}:${group}:${transform}:${style.clustering}:${style.transposed}`}
+      viewportHeight={pathwayHeight(view, view === 'heatmap' && style.transposed ? heatSamples.length : items.length)}
       getFacets={facet ? getFacets : undefined} onExpandFacet={openFacet} height={chartHeight} controlsTarget={controlsTarget}
       onSelect={onSelect} onBrush={['coverage', 'significance', 'forest', 'dumbbell'].includes(view) ? onBrush : undefined} exportSpec={exportSpec} />;
     chartBody = view === 'heatmap' ? <NumericHeatmapSurface grid={style.cellBorders}>{chart}</NumericHeatmapSurface> : chart;
@@ -243,10 +262,14 @@ export default function DitingPathwayChart({ slug, revision, mode = 'overview' }
       </div>}
     </section>
 
-    <div className="diting-setup">
+    <WorkspaceSlot name="filters"><div className="diting-setup">
       <section className="diting-panel diting-panel--location" aria-label="通路定位与对象池">
-        <h3>通路定位与对象池</h3>
-        <div className="diting-location-controls">
+        <button type="button" className="diting-location-toggle" aria-expanded={locationOpen} aria-controls={locationId}
+          onClick={() => setLocationOpen(value => !value)}>
+          通路定位与对象池
+          <span>{search ? `匹配 ${filtered.length} 项 · ` : ''}{locationOpen ? '收起' : '展开'}</span>
+        </button>
+        <div id={locationId} className="diting-location-controls">
           <div className="diting-location-fields">
             <label className="diting-field diting-search">搜索通路
               <input type="search" value={search} placeholder="英文原名、指标 ID 或基因文本" aria-label="搜索通路候选"
@@ -273,7 +296,7 @@ export default function DitingPathwayChart({ slug, revision, mode = 'overview' }
                 setPool(filtered.slice(0, all ? filtered.length : next).map(item => item.id), { pathwayLimit: all ? 'all' : next });
               }} />
           </div>
-          <details className="diting-selection" inert={!ready}>
+          <details className="diting-selection" inert={!ready} onToggle={event => setPoolOpen(event.currentTarget.open)}>
             <summary>共享通路对象池 {ready && <span>已选 {selectedItems.length} 项</span>}</summary>
             <div className="diting-selection-actions">
               <button type="button" className="analysis-button" disabled={!filtered.length}
@@ -281,11 +304,11 @@ export default function DitingPathwayChart({ slug, revision, mode = 'overview' }
               <button type="button" className="analysis-button" disabled={!selected} onClick={() => setPool([selected.id])}>仅当前通路（替换对象池）</button>
               <button type="button" className="analysis-button" disabled={!selectedItems.length} onClick={() => setPool([])}>清空对象池</button>
             </div>
-            <div className="diting-selection-list">{filtered.map(item => <label key={item.id}>
-              <input type="checkbox" aria-label={`选择 ${item.name}`} checked={selectedItems.some(row => row.id === item.id)}
+            {poolOpen && <div className="diting-selection-list">{filtered.map(item => <label key={item.id}>
+              <input type="checkbox" aria-label={`选择 ${item.name}`} checked={selectedIds.has(item.id)}
                 onChange={() => toggleSelection(item)} /><span>{item.name}</span>
               <span className="ranked-result-badge" title="当前排序的全局排名">Top {ranks.get(item.id)}</span>
-            </label>)}</div>
+            </label>)}</div>}
           </details>
         </div>
         {ready && !filtered.length && <div className="diting-search-status" role="status">
@@ -295,7 +318,6 @@ export default function DitingPathwayChart({ slug, revision, mode = 'overview' }
       </section>
 
       <section className="diting-panel diting-panel--display" aria-label="图形操作与显示设置">
-        <h3>图形显示</h3>
         <div className="diting-display-options">
           <PathwayChartTypeControl views={PATHWAY_VIEWS[mode]} value={view} onChange={key => {
             setBrushIds(EMPTY);
@@ -303,7 +325,7 @@ export default function DitingPathwayChart({ slug, revision, mode = 'overview' }
           }} />
           {mode !== 'distribution' && <div className="diting-control-row">
             <span>展示范围</span>
-            <SegmentedControl role="group" aria-label="通路展示范围">
+            <SegmentedControl compact role="group" aria-label="通路展示范围">
               <button type="button" aria-pressed={!universe} aria-label="返回对象池视图"
                 onClick={() => update({ pathwayUniverse: 'pool' })}>共享对象池</button>
               <button type="button" aria-pressed={universe} aria-label="单独查看全部指标概览"
@@ -317,7 +339,7 @@ export default function DitingPathwayChart({ slug, revision, mode = 'overview' }
             onChange={value => update({ pathwaySample: value })} />}
         </div>
       </section>
-    </div>
+    </div></WorkspaceSlot>
 
     <section className="diting-plot" aria-label="通路图表">
       <div className="diting-plot__header chart-toolbar-line">
@@ -341,17 +363,11 @@ export default function DitingPathwayChart({ slug, revision, mode = 'overview' }
         </div>}
       </div>
       {distributionNotes.length === 1 && <p className="diting-data-note">{distributionNotes[0].name}：{distributionNotes[0].note}</p>}
-      {distributionNotes.length > 1 && <ResultDisclosure className="diting-plot-note" title={`${distributionNotes.length} 项分布提示`}>
+      {distributionNotes.length > 1 && <ResultAction kind="info" title={`${distributionNotes.length} 项分布提示`}>
         <ul>{distributionNotes.map(({ id, name, note }) => <li key={id}>{name}：{note}</li>)}</ul>
-      </ResultDisclosure>}
+      </ResultAction>}
       {exportStatus && <p className="diting-data-note" role="status">{exportStatus}</p>}
       {chartBody}
-      <ResultDisclosure className="diting-plot-note" title="读图说明">
-        <p>{captions[view]}{view === 'heatmap' && (style.heatScale === 'z'
-          ? ' 数值先 log10(x + 1)，再按通路计算全队列 Z，颜色截断 ±3。转置保留标准化方向。组内聚类用于查看组内模式，组间分离需经独立检验。'
-          : ' 颜色为 log10(x + 1)，以单项上游丰度为输入。')}</p>
-        {mode === 'distribution' && <p>每页最多 {PAGE_SIZE} 项。单项分面使用独立丰度轴，山脊图共用丰度轴。</p>}
-      </ResultDisclosure>
     </section>
 
     {ready && selected && <section className="diting-focused-summary" aria-label="聚焦通路统计摘要">
@@ -382,14 +398,20 @@ export default function DitingPathwayChart({ slug, revision, mode = 'overview' }
       </p>}
     </section>}
     {ready && <ChartSupplement>
-      <ResultDisclosure title="完整通路结果" summary={`${tableItems.length} 项 · ${brushIds.length ? '框选定位' : '与搜索和排序同步'}`} open={tableOpen} onToggle={e => setTableOpen(e.currentTarget.open)}>
-        {tableOpen && <ClientDataTable rows={tableItems} ariaLabel="DiTing 完整通路统计" renderRow={item => <tr key={item.id}><td><button className="diting-row-link" type="button" onClick={() => focusItem(item.id)}>{item.name}</button></td><td>{fmt(item.groups.AD.mean)}</td><td>{fmt(item.groups.NC.mean)}</td><td>{item.effect.toFixed(3)}</td><td>{item.ci.map(v => v.toFixed(3)).join(' ～ ')}</td><td>{prob(item.pValue)}</td><td>{prob(item.qValue)}</td></tr>}><thead><tr>{['通路 / 功能指标', 'AD 平均丰度', 'NC 平均丰度', 'Cliff’s δ', '95% CI', 'p 值', 'BH q 值'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead></ClientDataTable>}
-      </ResultDisclosure>
+      <ResultAction kind="info" title="读图说明">
+        <p>{captions[view]}{view === 'heatmap' && (style.heatScale === 'z'
+          ? ' 数值先 log10(x + 1)，再按通路计算全队列 Z，颜色截断 ±3。转置保留标准化方向。组内聚类用于查看组内模式，组间分离需经独立检验。'
+          : ' 颜色为 log10(x + 1)，以单项上游丰度为输入。')}</p>
+        {mode === 'distribution' && <p>每页最多 {PAGE_SIZE} 项。单项分面使用独立丰度轴，山脊图共用丰度轴。</p>}
+      </ResultAction>
+      <ResultAction title="完整通路结果" summary={`${tableItems.length} 项 · ${brushIds.length ? '框选定位' : '与搜索和排序同步'}`} open={tableOpen} onOpenChange={setTableOpen}>
+        {tableOpen && <ClientDataTable rows={tableItems} ariaLabel="DiTing 完整通路统计" renderRow={item => <tr key={item.id}><td><button className="diting-row-link" type="button" onClick={() => { setTableOpen(false); focusItem(item.id); }}>{item.name}</button></td><td>{fmt(item.groups.AD.mean)}</td><td>{fmt(item.groups.NC.mean)}</td><td>{item.effect.toFixed(3)}</td><td>{item.ci.map(v => v.toFixed(3)).join(' ～ ')}</td><td>{prob(item.pValue)}</td><td>{prob(item.qValue)}</td></tr>}><thead><tr>{['通路 / 功能指标', 'AD 平均丰度', 'NC 平均丰度', 'Cliff’s δ', '95% CI', 'p 值', 'BH q 值'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead></ClientDataTable>}
+      </ResultAction>
       <ResultDisclosure title="KO 与通路证据联动" summary="固定全队列" open={Boolean(selected && functionOpen === selected.id)}
         onToggle={event => setFunctionOpen(event.currentTarget.open ? selected?.id || null : null)}>
         {selected && functionOpen === selected.id && <FunctionExploration slug={slug} revision={revision} pathwayId={selected.name} fixedCohort />}
       </ResultDisclosure>
-      <ResultDisclosure title="数据与计算说明" summary="丰度 · 统计方法 · 数据版本">
+      <ResultAction kind="info" title="数据与计算说明" summary="丰度 · 统计方法 · 数据版本">
         <div className="diting-method">
           <section>
             <h4>丰度与检出</h4>
@@ -412,7 +434,7 @@ export default function DitingPathwayChart({ slug, revision, mode = 'overview' }
             <dl><dt>通路 SHA256</dt><dd><code>{payload.preprocessing.pathwaySha256}</code></dd><dt>数据修订</dt><dd><code>{revision}</code></dd></dl>
           </section>
         </div>
-      </ResultDisclosure>
+      </ResultAction>
     </ChartSupplement>}
     {facetDetail && <DitingPathwayFacetDialog snapshot={facetDetail} defaultStyle={DEFAULT_STYLE}
       getStyleFields={styleFields} onClose={() => setFacetDetail(null)} />}

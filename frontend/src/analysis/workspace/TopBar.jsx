@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { getAnalysisDataForFeatureKind } from '../catalog/analysisDomains';
 import { useColorVision } from '../../shared/accessibility/ColorVisionContext';
 import { Link } from 'react-router-dom';
@@ -5,10 +6,13 @@ import { ReferenceLink } from '../evidence-links/EvidenceLink';
 import AnalysisRunSelect from '../session/runs/AnalysisRunSelect';
 import BrandMark from '../../shared/brand/BrandMark';
 import SidebarToggle from '../../shared/layout/SidebarToggle';
+import { useSidebar } from '../../shared/layout/SidebarContext';
 import LoadingState from '../../shared/ui/feedback/LoadingState';
+import WorkspaceJump from './WorkspaceJump';
 
 export default function TopBar({
   featureKind,
+  navigation,
   summary,
   workspaceSubtitle = '群落物种与功能分析',
   cohortName = 'AD/NC 队列',
@@ -20,8 +24,11 @@ export default function TopBar({
   resultUnavailable = false,
   activeRun,
   activeArtifact,
+  displayedSampleCount,
   onRunChange,
 }) {
+  const mobile = useSidebar()?.mobile;
+  const actionsId = useId();
   const { colorBlindFriendly, setColorBlindFriendly } = useColorVision();
   const currentAnalysisData = getAnalysisDataForFeatureKind(featureKind);
   const failed = Boolean(runsError || resultError);
@@ -37,7 +44,9 @@ export default function TopBar({
   } else if (activeRun && !summary) {
     sampleScope = '数据摘要加载中';
   } else if (activeRun && summary) {
-    sampleScope = `运行 ${activeRun.sampleCount} 样本 · 当前结果覆盖 ${activeArtifact?.sampleCount ?? summary.totalSamples}`;
+    sampleScope = displayedSampleCount != null
+      ? `版本 ${activeRun.sampleCount} 样本 · 本图 ${displayedSampleCount}`
+      : `运行 ${activeRun.sampleCount} 样本 · 当前结果覆盖 ${activeArtifact?.sampleCount ?? summary.totalSamples}`;
     if (!resultsLoading) resultStatus = '结果已就绪';
   }
 
@@ -46,7 +55,7 @@ export default function TopBar({
     if (!summary) sampleScope = '样本范围暂不可用';
   } else if (!runsError && resultUnavailable && !loading) {
     resultStatus = '暂无可用结果';
-    if (!summary) sampleScope = '样本范围暂不可用';
+    sampleScope = '样本范围暂不可用';
   }
   const ready = resultStatus === '结果已就绪';
 
@@ -63,6 +72,7 @@ export default function TopBar({
           <span className="workspace-kicker">分析工作区</span>
           <span className="app-subtitle">{workspaceSubtitle}</span>
         </div>
+        {navigation && <WorkspaceJump navigation={navigation} />}
       </div>
       <div className="topbar-context">
         <div className="topbar-product">
@@ -79,28 +89,33 @@ export default function TopBar({
         <span className="topbar-status" role="status" data-state={failed ? 'error' : ready ? 'ready' : 'waiting'}>
           {loading ? <LoadingState variant="inline" message={resultStatus} /> : <><i aria-hidden="true" />{resultStatus}</>}
         </span>
-        <span
-          className="topbar-context__scope"
-          title={`${currentAnalysisData.label}，${currentAnalysisData.shape}`}
-        >
-          {sampleScope}
-        </span>
-        <label
-          className={`colorblind-toggle ${colorBlindFriendly ? 'colorblind-toggle--active' : ''}`}
-          title="为所有图表开启斜纹、点阵等辅助纹理"
-        >
-          <input
-            type="checkbox"
-            checked={colorBlindFriendly}
-            onChange={event => setColorBlindFriendly(event.target.checked)}
-          />
-          <span className="colorblind-toggle__track" aria-hidden="true">
-            <span className="colorblind-toggle__thumb" />
+        {mobile && <button type="button" className="topbar-home-link topbar-more" popoverTarget={actionsId}
+          aria-label="更多工作区操作">更多 <span aria-hidden="true">⌄</span></button>}
+        <div id={actionsId} className="topbar-actions" popover={mobile ? 'auto' : undefined}>
+          <span
+            className="topbar-context__scope"
+            title={`${currentAnalysisData.label}，${currentAnalysisData.shape}`}
+          >
+            {mobile && <span className="topbar-cohort">{cohortName}</span>}
+            {sampleScope}
           </span>
-          <span className="colorblind-toggle__label">色盲友好</span>
-        </label>
-        <Link className="topbar-home-link" to="/">首页</Link>
-        <ReferenceLink className="topbar-home-link">外部队列参考</ReferenceLink>
+          <label
+            className={`colorblind-toggle ${colorBlindFriendly ? 'colorblind-toggle--active' : ''}`}
+            title="为所有图表开启斜纹、点阵等辅助纹理"
+          >
+            <input
+              type="checkbox"
+              checked={colorBlindFriendly}
+              onChange={event => setColorBlindFriendly(event.target.checked)}
+            />
+            <span className="colorblind-toggle__track" aria-hidden="true">
+              <span className="colorblind-toggle__thumb" />
+            </span>
+            <span className="colorblind-toggle__label">色盲友好</span>
+          </label>
+          <Link className="topbar-home-link" to="/">首页</Link>
+          <ReferenceLink className="topbar-home-link">外部队列参考</ReferenceLink>
+        </div>
       </div>
     </header>
   );

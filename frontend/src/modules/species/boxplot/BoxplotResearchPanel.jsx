@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import ClientDataTable from '../../../shared/data-display/ClientDataTable';
-import ResultDisclosure from '../../../shared/data-display/ResultDisclosure';
+import ResultAction from '../../../shared/data-display/ResultAction';
 import ChartSupplement from '../../../shared/charts/frame/ChartSupplement';
 import { formatAbundance } from './boxplotView';
 import { groupSummaryRows } from './boxplotResearch';
@@ -10,9 +10,9 @@ export default function BoxplotResearchPanel({ model, projection, onDownload, do
   const rows = useMemo(() => groupSummaryRows(model.available, model.series, model.activeTransform, model.groupCounts), [model]);
   const count = value => value == null ? '—' : value;
   const canDownload = Boolean(projection?.projectionKey && projection.projectionRequest);
-  return <ChartSupplement><ResultDisclosure title="分组统计与复核数据"
+  return <ChartSupplement><ResultAction kind="stats" title="分组统计与复核数据"
     className="boxplot-research"
-    summary={`${model.available.length} 个对象 · ${model.activeTransform.label}`} open={open} onToggle={event => setOpen(event.currentTarget.open)}>
+    summary={`${model.available.length} 个对象 · ${model.activeTransform.label}`} open={open} onOpenChange={setOpen}>
     <p className="boxplot-view-note">当前尺度：{model.activeTransform.label}。检出定义为存储丰度 &gt; 0；检出比例分母为有效数值样本数。
       零值计入分位数和分母，缺失值排除并单列。Q1、Q3 使用线性插值，IQR = Q3 − Q1。</p>
     <p className="boxplot-view-note">{viewGuide} 各尺度使用变换后的样本值计算分位数与离群点，样本的离群归属可能随尺度变化。箱须为 1.5×IQR 范围内的最远观测值，箱体退化为零时仍显示统计。主体放大依据各组箱体上界与上须调整视野，完整统计见下表。</p>
@@ -31,7 +31,7 @@ export default function BoxplotResearchPanel({ model, projection, onDownload, do
         <dt>图表标识</dt><dd>{projection.projectionKey}</dd></dl>
       <p>统计范围为当前已应用的样本与全部绘图对象；每个尺度先变换逐样本值，再计算箱线统计。主体放大、分页及散点开关只影响图形展示。</p>
     </details> : null}
-    {open ? <ClientDataTable rows={rows} ariaLabel="物种分组统计，可滚动" footer="表中包含全部已选对象，不受图表分页影响；下载文件保留数值序列化精度。"
+    {open ? <ClientDataTable rows={rows} ariaLabel={`${model.featureLabel}分组统计，可滚动`} footer="表中包含全部已选对象，不受图表分页影响；下载文件保留数值序列化精度。"
       renderRow={row => <tr key={`${row.featureId}:${row.group}`}>
         <td><details><summary>{row.shortName}</summary><div className="boxplot-research-identity">{row.feature}<br />ID: {row.featureId}</div></details></td>
         <td>{row.group}</td><td>{count(row.validCount)} / {count(row.sampleCount)}</td><td>{count(row.missingCount)}</td>
@@ -39,5 +39,5 @@ export default function BoxplotResearchPanel({ model, projection, onDownload, do
         <td>{count(row.zeroCount)}</td><td>{formatAbundance(row.median)}</td><td>{formatAbundance(row.q1)} – {formatAbundance(row.q3)}</td><td>{formatAbundance(row.iqr)}</td>
       </tr>}><thead><tr>{['完整名称', '组别', '有效 / 组内样本', '缺失', '检出数 / 有效数（比例）', '零值数', '中位数', 'Q1 – Q3', 'IQR'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
     </ClientDataTable> : null}
-  </ResultDisclosure></ChartSupplement>;
+  </ResultAction></ChartSupplement>;
 }

@@ -378,7 +378,7 @@
 
 .admeta-home:not(.scroll-gallery) .chapter {
   min-height: 0;
-  padding-block: 90px;
+  padding-block: clamp(28px, 5vw, 48px);
 }
 
 .admeta-home:not(.scroll-gallery) .chapter h3 {
@@ -396,7 +396,6 @@
 
 @media (min-width: 1024px) {
   .admeta-home:not(.scroll-gallery) .story-layout { max-width: 1620px; padding-bottom: 40px; }
-  .admeta-home:not(.scroll-gallery) .chapter { padding-block: 48px; }
   .admeta-home:not(.scroll-gallery) .chapter-content {
     display: grid;
     grid-template-columns: minmax(300px, 2fr) minmax(0, 3fr);

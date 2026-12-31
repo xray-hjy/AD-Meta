@@ -66,28 +66,6 @@
   gap: 20px;
 }
 
-@media (max-width: 900px) {
-  .app .mobile-result-jump {
-    position: absolute;
-    transform: none;
-    top: 10px;
-    right: 14px;
-    left: auto;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 40px;
-    padding: 8px 12px;
-    border: 1px solid var(--color-accent);
-    border-radius: 6px;
-    background: #fff;
-    color: #164477;
-    font-size: var(--font-size-sm);
-    font-weight: 700;
-    text-decoration: none;
-  }
-}
-
 .analysis-nav-section {
   min-width: 0;
 }

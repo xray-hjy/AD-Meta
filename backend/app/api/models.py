@@ -92,6 +92,9 @@ class DatasetDescriptionResponse(BaseModel):
     featureLabel: str
     sampleCount: int | None = None
     featureCount: int | None = None
+    availableFeatureCount: int | None = Field(
+        default=None, description="Distinct stored feature IDs in this revision, including retained KO zeros."
+    )
     groupCounts: dict[str, int] = Field(default_factory=dict)
     abundanceScale: str = "unknown"
     normalization: str = "unknown"
@@ -327,6 +330,13 @@ class ProjectionAuditRowsResponse(BaseModel):
     offset: int = 0
 
 
+class CompleteResultGroupCounts(BaseModel):
+    """Matching stored rows by phenotype across all pages."""
+
+    AD: int = Field(ge=0)
+    NC: int = Field(ge=0)
+
+
 class CompleteResultPageResponse(BaseModel):
     model_config = ConfigDict(extra="allow")
 
@@ -339,6 +349,7 @@ class CompleteResultPageResponse(BaseModel):
     columns: list[str] = Field(default_factory=list)
     items: list[dict[str, Any]] = Field(default_factory=list)
     total: int
+    groupCounts: CompleteResultGroupCounts
     limit: int
     offset: int
     filters: dict[str, Any] = Field(default_factory=dict)

@@ -9,7 +9,7 @@ const DIRECTIONS = [
 ];
 const STICK_DEAD_ZONE = 3;
 
-export default function ChartPanJoystick({ onPan, onStep, panMode, onTogglePan, canPan, world, visible, viewport, enabled = true, embedded = false }) {
+export default function ChartPanJoystick({ onPan, onStep, panMode, onTogglePan, canPan, world, visible, viewport, enabled = true, embedded = false, axis = 'both' }) {
   const onPanRef = useRef(onPan), frameRef = useRef(null), motionRef = useRef(null), dragRef = useRef(null);
   const speeds = chartPanSpeed(world, visible, viewport);
   const speedsRef = useRef(speeds);
@@ -72,7 +72,7 @@ export default function ChartPanJoystick({ onPan, onStep, panMode, onTogglePan, 
   return <div className="chart-pan-joystick" role="group" aria-label="悬浮平移摇杆" data-speed-x={speeds.x.speed} data-speed-y={speeds.y.speed}>
     <span className="chart-pan-joystick__title">平移</span>
     <div className={`chart-pan-joystick__pad${panMode ? ' is-active' : ''}`}>
-      {DIRECTIONS.map(direction => <button key={direction.key} type="button"
+      {DIRECTIONS.filter(direction => axis === 'both' || direction[axis]).map(direction => <button key={direction.key} type="button"
         className={`chart-pan-joystick__direction is-${direction.key}${active === direction.key ? ' is-held' : ''}`}
         aria-label={direction.label} title={`${direction.label}：点按移动，长按连续移动`} disabled={!enabled || !canPan[direction.key]}
         onPointerDown={event => {
@@ -108,6 +108,6 @@ export default function ChartPanJoystick({ onPan, onStep, panMode, onTogglePan, 
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12M8 6l2-2 2 2M8 14l2 2 2-2M6 8l-2 2 2 2M14 8l2 2-2 2" /></svg>
       </button>
     </div>
-    {!embedded && <span className="chart-pan-joystick__hint">Alt + 滚轮缩放<br />Alt + 拖动平移</span>}
+    {!embedded && <span className="chart-pan-joystick__hint">拖动摇杆平移</span>}
   </div>;
 }

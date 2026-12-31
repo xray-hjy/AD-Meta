@@ -1,3 +1,4 @@
+import { WorkspaceSlot } from '../../../shared/charts/frame/WorkspaceSlots';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import SegmentedControl from '../../../shared/ui/selection/SegmentedControl';
 import StyledSelect from '../../../shared/ui/selection/StyledSelect';
@@ -7,7 +8,7 @@ import ChartViewport from '../../../shared/charts/viewport/ChartViewport';
 import ChartEvidencePicker from '../../../analysis/evidence-links/ChartEvidencePicker';
 import PaginationControls from '../../../shared/data-display/PaginationControls';
 import ClientDataTable from '../../../shared/data-display/ClientDataTable';
-import ResultDisclosure from '../../../shared/data-display/ResultDisclosure';
+import ResultAction from '../../../shared/data-display/ResultAction';
 import ChartSupplement from '../../../shared/charts/frame/ChartSupplement';
 import { boxplotRanges, boxplotTable, buildBoxplotView, facetHeight, facetLayout, formatAbundance, outsidePoints } from './boxplotView';
 import './boxplot-view.css';
@@ -21,6 +22,14 @@ import { GROUP_COLORS } from '../../../shared/charts/palettes/groupPalette';
 import BoxplotFacetSurface from './BoxplotFacetSurface';
 import BoxplotFacetDialog from './BoxplotFacetDialog';
 import BoxplotFeatureLookup from './BoxplotFeatureLookup';
+
+function FeatureName({ full, short }) {
+  if (!short || short === full) return <div className="boxplot-feature-name">{full}</div>;
+  return <details className="boxplot-feature-name">
+    <summary title={full}>{short}</summary>
+    <div>{full}</div>
+  </details>;
+}
 
 const BOXPLOT_STYLE = { key: 'species-boxplot', pointLabel: '离群点',
   pointDescription: '显示或隐藏箱须范围外的离群样本点；不改变箱线统计', formatValue: formatAbundance };
@@ -93,7 +102,7 @@ function normalizeBoxplot(data) {
     items,
     transforms: data?.valueTransforms || DEFAULT_TRANSFORMS,
     defaultTransform: data?.defaultValueTransform || 'log',
-    transformNote: data?.valueTransformNote || '数值变换仅用于箱线图展示，不改变物种选择。',
+    transformNote: data?.valueTransformNote || '数值变换仅用于箱线图展示，不改变已选对象。',
   };
 }
 
@@ -169,7 +178,7 @@ function BoxPlot({ data, featureLabel = '物种', featureSelectionConfig = {}, g
   const overview = view === 'overview' && available.length > 1;
   const visibleCount = visibleItemCount(width, available.length);
   const pageItems = available.slice((page - 1) * pageSize, page * pageSize);
-  const chartHeight = overview ? 550 : facetHeight(pageItems.length, columns, width);
+  const chartHeight = overview ? 'clamp(550px, 54dvh, 660px)' : facetHeight(pageItems.length, columns, width, true);
   const locateFeature = id => {
     const index = available.findIndex(item => String(item.featureId) === id);
     if (index < 0) return;
@@ -191,15 +200,21 @@ function BoxPlot({ data, featureLabel = '物种', featureSelectionConfig = {}, g
   const unitNote = projection && (!projection.dataSemantics?.abundanceScale || projection.dataSemantics.abundanceScale === 'unknown') ? '输入单位未提供' : '';
   const model = useMemo(() => ({
     available, series, activeTransform, visibleCount, groupCounts,
-    view, axisMode, focus, page, pageSize, columns, width, unitNote,
-  }), [available, series, activeTransform, visibleCount, groupCounts, view, axisMode, focus, page, pageSize, columns, width, unitNote]);
+    view, axisMode, focus, page, pageSize, columns, width, unitNote, featureLabel,
+  }), [available, series, activeTransform, visibleCount, groupCounts, view, axisMode, focus, page, pageSize, columns, width, unitNote, featureLabel]);
   const ranges = useMemo(() => boxplotRanges(available, series, activeTransform.key,
     overview ? 'shared' : axisMode, focus), [available, series, activeTransform.key, overview, axisMode, focus]);
-  const option = useMemo(() => buildBoxplotView(model, ranges), [model, ranges]);
+  const option = useMemo(() => buildBoxplotView({ ...model, embedded: true }, ranges), [model, ranges]);
   const outside = useMemo(() => focus
     ? available.flatMap((item, index) => outsidePoints(item, series, activeTransform.key, ranges[index])) : [],
     [available, series, activeTransform.key, ranges, focus]);
-  const tableModel = useMemo(() => boxplotTable(available, series, activeTransform, ranges), [available, series, activeTransform, ranges]);
+  const names = useMemo(() => new Map(available.map(item => [item.fullName || item.shortName, item.shortName])), [available]);
+  const tableModel = useMemo(() => {
+    const table = boxplotTable(available, series, activeTransform, ranges, featureLabel);
+    return { ...table, columns: table.columns.map(column => column.key === 'feature'
+      ? { ...column, label: featureLabel + "名称", format: value => <FeatureName full={value} short={names.get(value)} /> }
+      : column) };
+  }, [available, series, activeTransform, ranges, names, featureLabel]);
   const canReview = Boolean(projection?.projectionKey && projection.projectionRequest);
   const reviewFiles = useCallback(async (sourceOption, output) => {
     if (!canReview) throw new Error('当前结果未提供精确导出参数，请重新计算图表。');
@@ -285,7 +300,7 @@ function BoxPlot({ data, featureLabel = '物种', featureSelectionConfig = {}, g
     includeReview, canReview, reviewFiles]);
 
   const viewGuide = [
-    overview ? '总览采用共享纵轴，可拖动滑块浏览。' : available.length === 1 ? '同一物种的各组共用纵轴。'
+    overview ? '总览采用共享纵轴，可拖动滑块浏览。' : available.length === 1 ? `同一${featureLabel}的各组共用纵轴。`
       : axisMode === 'independent' ? '各物种独立定标。同一分面内可比较各组，跨分面请以刻度为准。'
         : '所有物种及分页使用相同纵轴，可比较跨物种丰度。',
     available.length > strongWarningThreshold ? '分面仅绘制当前页，导出可选择全部分面。'
@@ -302,7 +317,7 @@ function BoxPlot({ data, featureLabel = '物种', featureSelectionConfig = {}, g
         <div className="boxplot-view-controls">
           <div className="boxplot-view-controls__field">
             <span>数值变换</span>
-            <SegmentedControl className="boxplot-chart__transforms" role="group" aria-label="数值变换">
+            <SegmentedControl compact className="boxplot-chart__transforms" role="group" aria-label="数值变换">
               {normalized.transforms.map(transform => (
                 <button
                   type="button"
@@ -317,37 +332,37 @@ function BoxPlot({ data, featureLabel = '物种', featureSelectionConfig = {}, g
               ))}
             </SegmentedControl>
           </div>
-          {available.length > 1 ? <SegmentedControl role="group" aria-label="展示方式">
+          {available.length > 1 ? <SegmentedControl compact role="group" aria-label="展示方式">
             {[['facets', '物种分面'], ['overview', '共享纵轴总览']].map(([key, label]) => <button type="button" key={key}
               className={`chart-chip ${view === key ? 'chart-chip--active' : ''}`} aria-pressed={view === key}
               onClick={() => setView(key)}>{label}</button>)}
-          </SegmentedControl> : <span>单物种：组间共用纵轴</span>}
+          </SegmentedControl> : featureLabel === '物种' && <span>单物种：组间共用纵轴</span>}
           {!overview && available.length > 1 ? <label>分面纵轴 <StyledSelect aria-label="分面纵轴" value={axisMode} onChange={event => setAxisMode(event.target.value)}>
             <option value="independent">各物种独立</option><option value="shared">所有物种统一</option>
           </StyledSelect></label> : null}
           <label>视野 <StyledSelect aria-label="箱线图视野" value={focus ? 'focus' : 'full'} onChange={event => setFocus(event.target.value === 'focus')}>
             <option value="full">完整范围</option><option value="focus">主体分布放大</option>
           </StyledSelect></label>
-          {focus ? <button type="button" className="analysis-button" onClick={() => setFocus(false)}>恢复完整范围</button> : null}
           {!overview && available.length > 1 ? <label>每页 <StyledSelect aria-label="每页物种数" value={pageSizeChoice}
             onChange={event => setPageSizeChoice(event.target.value)}>
-            <option value="auto">自动（{responsive.pageSize} 个）</option>{[2, 4, 6].map(count => <option key={count} value={count}>{count} 个</option>)}
+            <option value="auto">自动 · {responsive.pageSize} 个</option>{[2, 4, 6].map(count => <option key={count} value={count}>{count} 个</option>)}
           </StyledSelect></label> : null}
+          {focus ? <button type="button" className="analysis-button" onClick={() => setFocus(false)}>恢复完整范围</button> : null}
+          {!overview && pageCount > 1 ? <div className="boxplot-pagination">
+            <span aria-live="polite">本页 {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, available.length)} / {available.length} 个{featureLabel}</span>
+            <PaginationControls compact page={page} pageCount={pageCount} onPageChange={next => setOffset((next - 1) * pageSize)} ariaLabel="物种分面分页" />
+          </div> : null}
         </div>
-        <div className="boxplot-display-status" role="status">
-          <span>共 {available.length} 个{featureLabel}{undetectedCount ? ` · 其中 ${undetectedCount} 个未检出` : ''}</span>
+        {undetectedCount || focus ? <div className="boxplot-display-status" role="status">
+          {undetectedCount ? <span>{undetectedCount} 个{featureLabel}未检出</span> : null}
           {focus ? <span>视野外共 {outside.length} 个离群样本点
             {ranges.some(range => range.focusFallback) ? ' · 箱须均为零的分面保留完整范围' : ''}</span> : null}
-        </div>
+        </div> : null}
       </div>
-      {!overview && available.length > 1 ? <div className="boxplot-pagination">
-        <span aria-live="polite">本页 {((page - 1) * pageSize) + 1}–{Math.min(page * pageSize, available.length)} / {available.length} 个{featureLabel}</span>
-        <PaginationControls page={page} pageCount={pageCount} onPageChange={next => setOffset((next - 1) * pageSize)} ariaLabel="物种分面分页" />
-      </div> : null}
       {featureLookup && projection?.runKey && projection.artifactKey && projection.scope
-        ? <div className="chart-control-strip"><BoxplotFeatureLookup projection={projection} items={available}
-          featureLookup={featureLookup} onLocate={locateFeature} /></div>
-        : <ChartEvidencePicker items={available} />}
+        ? <WorkspaceSlot name="filters"><BoxplotFeatureLookup triggerRef={featureLookup.triggerRef} projection={projection} items={available}
+          featureLookup={featureLookup} onLocate={locateFeature} /></WorkspaceSlot>
+        : featureLabel === '物种' && <ChartEvidencePicker items={available} />}
       {available.length && normalized.series.length ? (
         <BoxplotFacetSurface items={overview ? [] : pageItems} width={width} columns={columns} onOpen={openFacet}>
           <ChartViewport variant="data" minHeight={chartHeight} preferredHeight={chartHeight} maxHeight={chartHeight}>
@@ -371,12 +386,12 @@ function BoxPlot({ data, featureLabel = '物种', featureSelectionConfig = {}, g
         <div className="placeholder"><p>当前选择没有可展示的{featureLabel}</p></div>
       )}
       {focus && outside.length ? <ChartSupplement>
-        <ResultDisclosure title="查看视野外样本" summary={`${outside.length} 个点 · 全部已选${featureLabel}`} className="result-section--table">
+        <ResultAction title="查看视野外样本" summary={`${outside.length} 个点 · 全部已选${featureLabel}`} className="result-section--table">
           <ClientDataTable rows={outside} ariaLabel="视野外离群样本，可滚动" renderRow={(point, index) => <tr key={index}>
-            <td>{point.feature}</td><td>{point.group}</td><td>{point.sample}</td><td>{formatAbundance(point.value)}</td>
+            <td><FeatureName full={point.feature} short={names.get(point.feature)} /></td><td>{point.group}</td><td>{point.sample}</td><td>{formatAbundance(point.value)}</td>
             <td>{point.direction}</td><td>{formatAbundance(point.min)}–{formatAbundance(point.max)}</td>
           </tr>}><thead><tr>{['完整名称', '组别', '样本编号', activeTransform.label, '方向', '视野范围'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead></ClientDataTable>
-        </ResultDisclosure>
+        </ResultAction>
       </ChartSupplement> : null}
       {available.length ? <BoxplotResearchPanel model={model} projection={projection} onDownload={downloadReview} downloadStatus={downloadStatus} viewGuide={viewGuide} /> : null}
       {detail && <BoxplotFacetDialog snapshot={detail} onClose={() => setDetail(null)} />}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import ChartCategoryRange from '../viewport/ChartCategoryRange';
 import { echarts } from '../echarts/EChartBase';
 import { preservePageScroll } from '../echarts/chartWheel';
 import '../echarts/CartesianEChart';
@@ -88,7 +89,7 @@ export default function NativeGroupedBarSurface(props) {
       const value = current?.find(zoom => zoom.id === VALUE_ZOOM);
       const valueChanged = changes.some(change => change.dataZoomId === VALUE_ZOOM || change.dataZoomIndex === 2);
       if (valueChanged && value) valueRange.current = { start: value.start, end: value.end };
-      else {
+      else if (!live.current.alignedRange) {
         const interval = categoryZoomInterval(category, live.current.model.items.length);
         if (interval) {
           pendingZoom.current = interval;
@@ -148,8 +149,8 @@ export default function NativeGroupedBarSurface(props) {
     const current = live.current;
     const accent = readSliderAccent(host.current, sliderAccent);
     const option = nativeGroupedBarOption({ ...current, settings: { ...current.settings, groupHover: current.settings.groupHover && !current.panMode },
-      range: categoryZoomRange(current.visible, current.transposed, current.model.items.length), valueRange: valueRange.current, accent,
-      reducedMotion: reducedMotion() });
+      range: categoryZoomRange(current.visible, current.transposed, current.model.items.length, current.alignedRange), valueRange: valueRange.current, accent,
+      reducedMotion: reducedMotion() || (painted.current && paintedDirection.current !== transposed) });
     if (size.current.width !== dimensions.width || size.current.height !== dimensions.height) {
       chart.current.resize({ width: dimensions.width, height: dimensions.height, silent: true });
       size.current = dimensions;
@@ -172,11 +173,11 @@ export default function NativeGroupedBarSurface(props) {
     const dense = (transposed ? plot.width : plot.height) / Math.max(1, (range.end - range.start) / 100 * model.items.length) < 18;
     density.current = densityKey(dense, current.settings, lineMode, option.animation);
     setHover(null); refreshLayout();
-  }, [model, props.option, settings, transposed, lineMode, plot, dimensions, props.colorBlindFriendly, props.panMode, shown, refreshLayout]);
+  }, [model, props.option, settings, transposed, lineMode, plot, dimensions, props.colorBlindFriendly, props.panMode, props.alignedRange, shown, refreshLayout]);
   useEffect(() => {
     const instance = chart.current;
     if (!instance || !shown || !painted.current || !wasShown.current) return;
-    const range = categoryZoomRange(visible, transposed, model.items.length);
+    const range = categoryZoomRange(visible, transposed, model.items.length, props.alignedRange);
     const motion = nativeGroupedBarMotion({ settings, count: model.items.length, range, reducedMotion: reducedMotion() });
     const span = (range.end - range.start) / 100 * model.items.length;
     const dense = (transposed ? plot.width : plot.height) / Math.max(1, span) < 18;
@@ -195,21 +196,39 @@ export default function NativeGroupedBarSurface(props) {
         animation: { duration: motion.animation ? 80 : 0, easing: 'cubicOut', delay: 0 } }, { silent: true });
     }
     setHover(null); refreshLayout();
-  }, [visible, transposed, model, settings, lineMode, plot, shown, refreshLayout]);
+  }, [visible, transposed, model, settings, lineMode, plot, shown, refreshLayout, props.alignedRange]);
   const from = Math.min(model.items.length - 1, Math.max(0, (transposed ? visible.x : visible.y) / CATEGORY_SIZE));
   const to = Math.min(model.items.length, from + (transposed ? visible.width : visible.height) / CATEGORY_SIZE);
   const first = Math.floor(from + 1e-6);
   const end = Math.min(model.items.length, Math.max(first + 1, Math.ceil(to - 1e-6)));
+  const aligned = props.alignedRange;
+  // Move a zoomed window only on explicit selection, never during manual pan.
+  const priorSelection = useRef(null);
+  useEffect(() => {
+    if (!shown || props.selectedId == null || priorSelection.current === props.selectedId
+        || host.current?.clientWidth !== dimensions.width) return;
+    priorSelection.current = props.selectedId;
+    const index = model.items.findIndex(item => item.id === props.selectedId);
+    if (index < 0 || (index >= from && index + 1 <= to)) return;
+    const span = Math.max(1, to - from);
+    const start = Math.max(0, Math.min(model.items.length - span, index - Math.floor(span / 2)));
+    onRange(start * CATEGORY_SIZE, (start + span) * CATEGORY_SIZE);
+  }, [model, props.selectedId, from, to, onRange, shown, dimensions.width]);
   useEffect(() => {
     onVisibleItemsChange?.(first, end);
   }, [first, end, onVisibleItemsChange]);
   const hovered = hover && settings.groupHover && !props.panMode ? layout.find(item => item.index === hover.index) : null;
+  const selected = props.selectedId != null && layout.find(item => model.items[item.index]?.id === props.selectedId);
   return <div className="grouped-bar-native-surface" data-renderer="echarts-canvas" data-chart-type={lineMode ? 'line' : 'bar'} data-transposed={transposed}
     data-total-items={model.items.length} data-range-start={from} data-range-end={to}>
     <div className={`grouped-bar-native-chart${settings.animation !== false ? ` grouped-bar-native-chart--${lineMode ? 'line' : 'bar'}` : ''}`}
       ref={host} onWheelCapture={preservePageScroll} role="img" aria-label={`${model.title || `${model.featureLabel}丰度`}${lineMode ? '折线图' : '条形图'}，${model.items.length} 个${model.featureLabel}`} />
     <svg className="grouped-bar-native-markers" width={dimensions.width} height={dimensions.height} aria-hidden="true">
       <defs><clipPath id={clipId}><rect x={plot.left} y={plot.top} width={plot.width} height={plot.height} /></clipPath></defs>
+      {selected && <rect clipPath={`url(#${clipId})`} fill="var(--workspace-accent)" fillOpacity=".075"
+        x={transposed ? selected.center - selected.pitch / 2 : plot.left}
+        y={transposed ? plot.top : selected.center - selected.pitch / 2}
+        width={transposed ? selected.pitch : plot.width} height={transposed ? plot.height : selected.pitch} rx="4" />}
       {settings.groupMarkers && <g className="zoomable-bar-group-separators" clipPath={`url(#${clipId})`} stroke="#94a3b8" strokeOpacity=".45" strokeDasharray="3 4">
         {layout.map(item => <line key={item.index} x1={transposed ? item.boundary : plot.left} x2={transposed ? item.boundary : plot.left + plot.width}
           y1={transposed ? plot.top : item.boundary} y2={transposed ? plot.top + plot.height : item.boundary} />)}
@@ -223,7 +242,7 @@ export default function NativeGroupedBarSurface(props) {
     </svg>
     <div className="grouped-bar-native-accessibility">
       {model.series.map(series => <button key={series.key} type="button" aria-pressed={!hiddenSeries.includes(series.key)} onClick={() => onToggleSeries(series.key)}>{series.label}</button>)}
-      <label>浏览起点<input data-native-zoom-control type="range" min="0" max={Math.max(0, model.items.length - 1)} step="1" value={Math.floor(from)}
+      {!aligned && <><label>浏览起点<input data-native-zoom-control type="range" min="0" max={Math.max(0, model.items.length - 1)} step="1" value={Math.floor(from)}
         onChange={event => onRange(Number(event.target.value) * CATEGORY_SIZE, Math.max(Number(event.target.value) + 1, to) * CATEGORY_SIZE)} /></label>
       <label>浏览终点<input data-native-zoom-control type="range" min="1" max={model.items.length} step="1" value={Math.ceil(to)}
         onChange={event => onRange(Math.min(from, Number(event.target.value) - 1) * CATEGORY_SIZE, Number(event.target.value) * CATEGORY_SIZE)} /></label>
@@ -232,9 +251,13 @@ export default function NativeGroupedBarSurface(props) {
         if (!direction) return;
         event.preventDefault(); const next = Math.max(0, Math.min(model.items.length - (to - from), from + direction * Math.max(1, (to - from) / 10)));
         onRange(next * CATEGORY_SIZE, (next + to - from) * CATEGORY_SIZE);
-      }}>拖动浏览区间</button>
+      }}>拖动浏览区间</button></>}
     </div>
-    <span className="grouped-bar-native-range-label" style={{ right: dimensions.width - plot.left - plot.width }} aria-live="off">{first + 1}–{end} / {model.items.length}</span>
+    {aligned && <ChartCategoryRange key={String(transposed)} vertical={!transposed}
+      count={model.items.length} start={from} end={to}
+      style={transposed ? { left: plot.left, bottom: 12, width: plot.width } : { left: plot.left + plot.width + 16, top: plot.top, height: plot.height }}
+      onChange={(a, b) => onRange(a * CATEGORY_SIZE, b * CATEGORY_SIZE)} />}
+    {plot.width > 380 && <span className="grouped-bar-native-range-label" style={{ right: dimensions.width - plot.left - plot.width }} aria-live="off">{first + 1}–{end} / {model.items.length}</span>}
     {!model.series.some(series => !hiddenSeries.includes(series.key)) && <span className="grouped-bar-native-empty">点击图例选择要显示的分组</span>}
   </div>;
 }

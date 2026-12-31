@@ -37,7 +37,10 @@ export default function HomePage() {
     const navigate = () => {
       const article = pageRef.current.querySelector('#' + HOME_CHAPTERS.find(chapter => chapter.key === key).id);
       if (showcaseApi.current) showcaseApi.current.goto(key);
-      else article?.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth', block: 'start' });
+      else if (article) {
+        const nearby = Math.abs(article.getBoundingClientRect().top) <= 2 * innerHeight;
+        article.scrollIntoView({ behavior: !reducedMotion && nearby ? 'smooth' : 'instant', block: 'start' });
+      }
       const target = showcaseApi.current ? pageRef.current.querySelector('[data-stage-key="' + key + '"]') : article;
       target?.focus({ preventScroll: true });
     };
@@ -57,7 +60,7 @@ export default function HomePage() {
     }}>{HOME_COPY.hero.skip}</a>
     <HomeHeader onChapter={onChapter} onSection={onSection} />
     <main>
-      <HomeSection id="hero" size="viewport" motion={heroSectionMotion}>
+      <HomeSection id="hero" tabIndex={-1} size="viewport" motion={heroSectionMotion}>
         <HomeHero onSection={onSection} toggleStatic={toggleStatic} onReplayLogo={replayLogo} onChapter={onChapter} reducedMotion={reducedMotion} />
       </HomeSection>
       <HomeSection id="showcase" snap="managed" adapter={showcaseAdapter} anchor={showcaseAnchor} motion={showcaseSectionMotion}>

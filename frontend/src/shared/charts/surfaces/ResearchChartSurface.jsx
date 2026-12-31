@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import useEChartContainerResize from '../echarts/useEChartContainerResize';
 import EChart from '../echarts/CartesianEChart';
 import ChartFacetSurface from '../facets/ChartFacetSurface';
 import renderEChartPreview from '../echarts/renderEChartPreview';
@@ -62,7 +63,7 @@ function CameraChart({ option, world, visible, plot, dimensions, chartRef, onEve
 function FacetChart({ exportSpec, getFacets, onExpandFacet, height: defaultHeight, chartRef, legendSelected, label, events }) {
   const host = useRef(null), [width, setWidth] = useState(720);
   const height = exportSpec.displayHeight?.(width) ?? defaultHeight;
-  const chartInstance = useRef(null);
+  const resize = useEChartContainerResize();
   useLayoutEffect(() => {
     const element = host.current;
     const measure = () => { if (element.clientWidth) setWidth(element.clientWidth); };
@@ -71,10 +72,6 @@ function FacetChart({ exportSpec, getFacets, onExpandFacet, height: defaultHeigh
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  useLayoutEffect(() => {
-    const chart = chartInstance.current;
-    if (chart && !chart.isDisposed()) chart.resize({ width, height });
-  }, [width, height]);
   const option = useMemo(() => exportSpec.displayOption({ width, height }), [exportSpec, width, height]);
   const facets = useMemo(() => getFacets({ width, height }), [getFacets, width, height]);
   return <div ref={host} className="research-chart-facet-surface">
@@ -83,10 +80,7 @@ function FacetChart({ exportSpec, getFacets, onExpandFacet, height: defaultHeigh
       <EChart ref={chartRef} option={{ ...option, toolbox: { show: false },
         legend: option.legend ? { ...option.legend, selected: legendSelected } : undefined }} notMerge
         showDataTable={false} opts={{ renderer: 'svg' }} ariaLabel={label} style={{ height }} onEvents={events}
-        autoResize={false} onChartReady={chart => {
-          chartInstance.current = chart;
-          chart.resize({ width: chart.getDom().clientWidth, height: chart.getDom().clientHeight });
-        }} />
+        {...resize} />
     </ChartFacetSurface>
   </div>;
 }
@@ -95,7 +89,7 @@ function FacetChart({ exportSpec, getFacets, onExpandFacet, height: defaultHeigh
 // ECharts receives the visible data window, so text and symbols stay unscaled.
 export default function ResearchChartSurface({ option, world, resetKey, label, onSelect, onBrush, exportSpec, getFacets, onExpandFacet, height = 600,
   exportLabel = '导出通路图形', brushLabel = '框选通路', zoomInPlot = false, controlsTarget,
-  minimumPlotWidth, viewportHeight = 'clamp(500px, 68vh, 760px)', initialNavigationOpen = true, adaptViewportOption, active = true }) {
+  minimumPlotWidth, viewportHeight = 'clamp(500px, 68vh, 760px)', initialNavigationOpen = false, adaptViewportOption, active = true }) {
   const facet = Boolean(getFacets);
   const ref = useRef(null), target = useChartFrameToolbarTarget();
   const onSelectRef = useRef(onSelect), onBrushRef = useRef(onBrush);
@@ -106,7 +100,7 @@ export default function ResearchChartSurface({ option, world, resetKey, label, o
   useEffect(() => {
     ref.current?.getEchartsInstance?.()?.dispatchAction({ type: 'takeGlobalCursor', key: 'brush', brushOption: { brushType: brushing ? 'rect' : false } });
   }, [brushing]);
-  const preview = useMemo(() => facet ? '' : previewImage(option), [option, facet]);
+  const preview = useCallback(() => previewImage(option), [option]);
   const grid = list(option.grid)[0];
   const rowLabels = list(option.yAxis)[0].axisLabel;
   const sideScale = option.visualMap && option.visualMap.orient !== 'horizontal';

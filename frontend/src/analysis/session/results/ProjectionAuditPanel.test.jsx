@@ -129,7 +129,7 @@ describe('ProjectionAuditPanel', () => {
       false,
     );
 
-    fireEvent.click(screen.getByText('查看筛选与合并明细'));
+    fireEvent.click(screen.getByRole('button', { name: '筛选与合并明细' }));
 
     await waitFor(() => {
       expect(useProjectionAudit).toHaveBeenLastCalledWith(
@@ -166,7 +166,7 @@ describe('ProjectionAuditPanel', () => {
       reload: vi.fn(),
     });
     render(<ProjectionAuditPanel {...baseProps} />);
-    fireEvent.click(screen.getByText('查看筛选与合并明细'));
+    fireEvent.click(screen.getByRole('button', { name: '筛选与合并明细' }));
 
     await waitFor(() => {
       expect(useScopedAnalysisSamples).toHaveBeenLastCalledWith(
@@ -191,7 +191,7 @@ describe('ProjectionAuditPanel', () => {
 
   test('submits structured dropdown filters and sorts only sortable columns', async () => {
     render(<ProjectionAuditPanel {...baseProps} />);
-    fireEvent.click(screen.getByText('查看筛选与合并明细'));
+    fireEvent.click(screen.getByRole('button', { name: '筛选与合并明细' }));
 
     expect(await screen.findByRole('button', { name: '查询' })).toHaveClass(
       'projection-audit__query-button',
@@ -262,7 +262,7 @@ describe('ProjectionAuditPanel', () => {
         projectionData={{ projectionKey: 'taxonomy-boxplot', featureLabel: '物种' }}
       />,
     );
-    fireEvent.click(screen.getByText('查看筛选与合并明细'));
+    fireEvent.click(screen.getByRole('button', { name: '筛选与合并明细' }));
     fireEvent.click(await screen.findByLabelText('物种'));
 
     expect(screen.getByText('当前图表相关物种优先显示；输入名称可检索全部 9,460 个物种。')).toBeInTheDocument();
@@ -288,7 +288,7 @@ describe('ProjectionAuditPanel', () => {
       />,
     );
 
-    fireEvent.click(screen.getByText('查看筛选与合并明细'));
+    fireEvent.click(screen.getByRole('button', { name: '筛选与合并明细' }));
     await screen.findByRole('tab', { name: '桑基图汇总节点' });
     fireEvent.click(screen.getByRole('tab', { name: '桑基图汇总节点' }));
 
@@ -330,7 +330,7 @@ describe('ProjectionAuditPanel', () => {
         projectionData={{ projectionKey: 'pca-key', featureLabel: '物种' }}
       />,
     );
-    fireEvent.click(screen.getByText('查看筛选与合并明细'));
+    fireEvent.click(screen.getByRole('button', { name: '筛选与合并明细' }));
 
     expect(await screen.findByText('按平均相对丰度位于当前 Top N')).toBeInTheDocument();
   });

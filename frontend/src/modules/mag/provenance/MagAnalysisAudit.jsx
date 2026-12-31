@@ -1,5 +1,5 @@
 import DataTableViewport from '../../../shared/data-display/DataTableViewport';
-import ResultDisclosure from '../../../shared/data-display/ResultDisclosure';
+import ResultAction from '../../../shared/data-display/ResultAction';
 import MagDisclosure from './MagDisclosure';
 import MagResultDownload from '../charts/MagResultDownload';
 import { formatMagNumber } from '../abundance/magDistributionView';
@@ -30,7 +30,7 @@ export default function MagAnalysisAudit({ audit, params, catalog, selectedIds }
     ['检验族', `${count(audit.testedFeatureCount)} 个 MAG`],
     ['丰度阈值', audit.filters?.abundanceThresholdPercent != null ? `> ${audit.filters.abundanceThresholdPercent}%` : null],
   ];
-  return <ResultDisclosure title="方法、样本范围与运行时输入溯源" className="mag-audit" summary={catalog ? '代表 MAG 目录' : `${count(audit.sampleCount)} 个样本`}>
+  return <ResultAction kind="audit" title="方法、样本范围与运行时输入溯源" className="mag-audit result-dialog__body--fit" summary={catalog ? '代表 MAG 目录' : `${count(audit.sampleCount)} 个样本`}>
     <div className="mag-audit__body">
       <div className="mag-audit__bar">
         <h4>分析范围</h4>
@@ -80,5 +80,5 @@ export default function MagAnalysisAudit({ audit, params, catalog, selectedIds }
         </DataTableViewport>
       </MagDisclosure>}
     </div>
-  </ResultDisclosure>;
+  </ResultAction>;
 }

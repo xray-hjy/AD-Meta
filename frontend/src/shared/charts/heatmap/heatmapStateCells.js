@@ -67,10 +67,11 @@ export function presenceSeries(id, data, palette, { values, fontSize = 11 } = {}
   }, label: { show: false } };
 }
 
-export function presenceLegend(palette) {
+export function presenceLegend(palette, { horizontal = false } = {}) {
   return [{ type: 'group', right: 4, top: 4, silent: true, children: PRESENCE_STATES.flatMap((raw, index) => {
-    const y = index * 25;
-    return [presenceCell({ x: 0, y, width: 30, height: 16 }, raw, palette),
-      { type: 'text', x: 36, y: y + 3, style: { text: presenceState(raw), font: '11px sans-serif', fill: '#526075' } }];
+    const x = horizontal ? [0, 82, 198][index] : 0;
+    const y = horizontal ? 0 : index * 25;
+    return [presenceCell({ x, y, width: 30, height: 16 }, raw, palette),
+      { type: 'text', x: x + 36, y: y + 3, style: { text: presenceState(raw), font: '11px sans-serif', fill: '#526075' } }];
   }) }];
 }

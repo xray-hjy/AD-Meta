@@ -19,6 +19,27 @@ test('uses dynamic Top N, fixed 0–100% colors and explicit denominators', () =
   expect(option.series[0].data[0].value).toEqual([0,0,58/122]);
   expect(option.series[0].data[0].row.adSampleCount).toBe(122);
 });
+test('search is always visible and collapsed filters preserve the current pool until applied', () => {
+  render(<DetectionHeatmap data={data} />);
+  const search = screen.getByLabelText('搜索检出 KO');
+  const settings = screen.getByText('筛选与排序').closest('summary');
+  const plotted = () => JSON.parse(screen.getByTestId('detection-heatmap-chart').textContent).yAxis.data;
+  expect(search).toBeVisible();
+  expect(settings.parentElement).not.toHaveAttribute('open');
+  expect(screen.getByText('手动对象池与批量编号').closest('details')).not.toHaveAttribute('open');
+  fireEvent.change(search, { target: { value: 'K00368' } });
+  expect(settings).toHaveTextContent('匹配 1 项');
+  expect(plotted()).toEqual(['K00368', 'K15864']);
+  fireEvent.click(settings);
+  fireEvent.change(screen.getByLabelText('检出率下限'), { target: { value: '10' } });
+  fireEvent.click(settings);
+  fireEvent.change(search, { target: { value: '' } });
+  expect(settings).toHaveTextContent('匹配 1 项');
+  fireEvent.click(settings);
+  expect(screen.getByLabelText('检出率下限')).toHaveValue(10);
+  fireEvent.click(screen.getByRole('button', { name: '按筛选与排序选取 Top 200' }));
+  expect(plotted()).toEqual(['K00368']);
+});
 test('manual pool accepts all-zero source objects and is separate from page size', () => {
   render(<DetectionHeatmap data={data} />);
   fireEvent.change(screen.getByLabelText('批量检出 KO 编号'),{target:{value:'K00000, K00000, unknown'}});
@@ -28,6 +49,20 @@ test('manual pool accepts all-zero source objects and is separate from page size
   fireEvent.click(screen.getByRole('button',{name:'双组哑铃比较'}));
   const option=JSON.parse(screen.getByTestId('detection-heatmap-chart').textContent);
   expect(option.xAxis).toMatchObject({min:0,max:100});
+});
+test('batch feedback stays by the input and counts only new objects', () => {
+  render(<DetectionHeatmap data={data} />);
+  const batch = screen.getByLabelText('批量检出 KO 编号');
+  const add = screen.getByRole('button', { name: '加入对象池' });
+  expect(add).toBeDisabled();
+  fireEvent.change(batch, { target: { value: 'K00368 K00000 unknown' } });
+  fireEvent.click(add);
+  const feedback = screen.getByText(/已加入 1 项，已在池中 1 项/);
+  expect(batch.closest('details')).toContainElement(feedback);
+  fireEvent.click(add);
+  expect(feedback).toHaveTextContent('已加入 0 项，已在池中 2 项');
+  fireEvent.click(screen.getByRole('button', { name: '清空对象池' }));
+  expect(feedback).not.toBeInTheDocument();
 });
 test('dumbbell group colors and heatmap intensity palettes can be set independently', () => {
   render(<DetectionHeatmap data={data} />);

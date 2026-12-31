@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { WorkspaceSlots, WorkspaceSlot } from './WorkspaceSlots';
+import { useContext, useCallback, useEffect, useId, useMemo, useState } from 'react';
 import ChartFrameActionGroup from './ChartFrameActionGroup';
-import { ChartFrameActionsProvider } from './ChartFrameActionsContext';
+import { ChartFrameActionsProvider, ChartFrameFooterContext, ChartFrameSupplementContext } from './ChartFrameActionsContext';
 import '../../data-display/result-section.css';
 
-export default function CollapsibleResultSection({ title, summary, storageKey, collapsible = true, actions = null, controls = null,
+export default function CollapsibleResultSection({ primary = false, title, summary, storageKey, collapsible = true, actions = null, controls = null,
   renderChartActions = null, actionsPlacement = 'header', stackStyleControls = false, className = '', children, ref }) {
+  const sheet = useContext(WorkspaceSlots);
+  const footer = useContext(ChartFrameFooterContext);
+  const supplement = useContext(ChartFrameSupplementContext);
   const id = useId();
   const [folded, setFolded] = useState(() => {
     try { return Boolean(storageKey) && sessionStorage.getItem(storageKey) === 'collapsed'; }
@@ -39,6 +43,27 @@ export default function CollapsibleResultSection({ title, summary, storageKey, c
     <span id={`${id}-title`} className="result-section__title">{title}</span>
     {summary ? <span className="result-section__summary">{summary}</span> : null}
   </>;
+
+  if (primary && sheet) return <ChartFrameActionsProvider registerActions={registerActions}
+    footerTarget={collapsed ? null : footer} supplementTarget={collapsed ? null : supplement} toolbarTarget={collapsed ? null : sheet.style}>
+    <section ref={ref} className={`result-section sheet-plot ${className}`} aria-label={title}>
+      <WorkspaceSlot name="filters">{controls}</WorkspaceSlot>
+      <WorkspaceSlot name="tools">{actionsPlacement !== 'body' && actions}
+          {!collapsed && (renderChartActions ? renderChartActions(chartActions) : <ChartFrameActionGroup actions={chartActions} ariaLabel={`${title}操作`} />)}
+      </WorkspaceSlot>
+      <WorkspaceSlot name="summary">{summary && <span>{summary}</span>}</WorkspaceSlot>
+      {collapsible && <button type="button" className="sheet-plot__toggle"
+        title={`${collapsed ? '展开' : '收起'}${title}`} aria-label={`${collapsed ? '展开' : '收起'}${title}`}
+        aria-expanded={!collapsed} aria-controls={`${id}-body`} onClick={() => { setHasOpened(true); setFolded(value => !value); }}>
+        <svg className={`result-section__chevron${collapsed ? '' : ' is-open'}`} viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
+        {collapsed && `展开${title}`}
+      </button>}
+      <div id={`${id}-body`} className="result-section__body" hidden={collapsed}>
+        {actionsPlacement === 'body' && actions}
+        {(!collapsible || hasOpened) ? children : null}
+      </div>
+    </section>
+  </ChartFrameActionsProvider>;
 
   return <ChartFrameActionsProvider registerActions={registerActions} toolbarTarget={toolbarTarget}>
     <section ref={ref} className={`result-section${collapsible ? '' : ' result-section--fixed'} ${className}`.trim()} aria-labelledby={`${id}-title`}>

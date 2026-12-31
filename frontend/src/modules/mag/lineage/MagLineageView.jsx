@@ -16,7 +16,8 @@ import PaginationControls from '../../../shared/data-display/PaginationControls'
 import ErrorState from '../../../shared/ui/feedback/ErrorState';
 import LoadingState from '../../../shared/ui/feedback/LoadingState';
 import CollapsibleResultSection from '../../../shared/charts/frame/CollapsibleResultSection';
-import ResultDisclosure from '../../../shared/data-display/ResultDisclosure';
+import ChartTableAction from '../../../shared/charts/frame/ChartTableAction';
+import ResultAction from '../../../shared/data-display/ResultAction';
 import MagResearchChart from '../charts/MagResearchChart';
 import { lineageResearchOption } from '../charts/magResearchOptions';
 import MagSearchInput from '../abundance/MagSearchInput';
@@ -66,10 +67,10 @@ function EvidenceChain({ evidence }) {
 }
 
 function ClusterTable({ data, onSelect, pagination, page }) {
-  return <DataTableViewport ariaLabel="dRep 聚类概览，可横向滚动" resizable pagination={pagination} pageKey={page}>
+  return <DataTableViewport ariaLabel="dRep 聚类概览，可横向滚动" pagination={pagination} pageKey={page}>
     <thead><tr>{['代表 MAG / 聚类', '成员', '来源样本', 'AD / NC 成员', 'Group 来源组', 'ANI 范围', '低于 0.95', 'GTDB 物种', '完整度 / 污染率', '物种映射'].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
     <tbody>{data.items.map(row => <tr key={row.clusterId}>
-      <td><button className="analysis-text-button" onClick={() => onSelect(row)}>{row.representativeMag}</button><small>{row.clusterId}</small></td>
+      <td><button className="analysis-text-button" onClick={() => onSelect(row)}>{row.representativeMag}</button><small className="mag-cluster-id">{row.clusterId}</small></td>
       <td>{row.memberCount}</td><td>{row.sourceSampleCount}</td><td>{row.adMemberCount} / {row.ncMemberCount}</td>
       <td>{row.sourceGroups.join(' + ')}</td><td>{number(row.aniMin)}–{number(row.aniMax)}</td>
       <td>{row.below095AniCount ? <strong className="mag-low-ani">{row.below095AniCount}</strong> : '0'}</td>
@@ -107,6 +108,7 @@ function CrosswalkTable({ data, pagination, page, onSelect }) {
 
 export default function MagLineageView({ overview, initialMagId = '', onDetail }) {
   const revision = overview.provenance.dataFingerprint;
+  const [clustersOpen, setClustersOpen] = useState(false);
   const [clusterPage, setClusterPage] = useState(1);
   const [clusterDraft, setClusterDraft] = useState(initialMagId);
   const [clusterQuery, setClusterQuery] = useState(initialMagId);
@@ -145,7 +147,7 @@ export default function MagLineageView({ overview, initialMagId = '', onDetail }
 
   const activeError = clusters.error || plot.error || cluster.error || evidence.error || crosswalk.error;
   const retry = () => { clusters.refetch(); plot.refetch(); cluster.refetch(); evidence.refetch(); crosswalk.refetch(); };
-  const controls = <div className="mag-workspace-toolbar">
+  const controls = <div className="mag-workspace-toolbar mag-lineage-controls">
       <form className="analysis-filter-form" aria-label="筛选 dRep 聚类" onSubmit={event => { event.preventDefault(); setClusterQuery(clusterDraft.trim()); setSizeBin(''); setClusterPage(1); resetCluster(); }}>
         <label>聚类 / 代表 MAG / GTDB 物种<MagSearchInput revision={revision} context="lineage" label="聚类 / 代表 MAG / GTDB 物种" value={clusterDraft} onChange={setClusterDraft}
           onSelect={value => { setClusterQuery(value); setSizeBin(''); setClusterPage(1); resetCluster(); }} /></label>
@@ -175,11 +177,11 @@ export default function MagLineageView({ overview, initialMagId = '', onDetail }
       {(clusters.data || clusters.isPending) && <MagLineageOverview data={clusters.data} selected={sizeBin} loading={clusters.isFetching}
         onSelect={value => { setSizeBin(value); setClusterPage(1); resetCluster(); }} />}
       {clusters.data && (
-        <CollapsibleResultSection title="聚类结果" storageKey="admeta:mag:lineage-results:fold" className="result-section--table"
-          summary={<span role={clusters.isFetching ? undefined : 'status'}>{sizeBin ? `${clusters.data.sizeDistribution?.find(bin => bin.id === sizeBin)?.label || sizeBin} 个成员的分档 · ` : ''}{clusters.data.total} 个聚类
+        <ChartTableAction title="聚类结果" open={clustersOpen} onOpenChange={setClustersOpen}
+         summary={<span role={clusters.isFetching ? undefined : 'status'}>{sizeBin ? `${clusters.data.sizeDistribution?.find(bin => bin.id === sizeBin)?.label || sizeBin} 个成员的分档 · ` : ''}{clusters.data.total} 个聚类
             {clusters.isFetching && <> · <LoadingState variant="inline" message="正在更新" /></>}</span>}>
-          <ClusterTable data={clusters.data} onSelect={row => { resetCluster(); setSelectedCluster(row.clusterId); setSelectedMag(row.representativeMag); }} page={clusterPage} pagination={<PaginationControls page={clusterPage} pageCount={Math.ceil(clusters.data.total / PAGE_SIZE)} onPageChange={setClusterPage} disabled={clusters.isFetching} ariaLabel="dRep 聚类分页" />} />
-        </CollapsibleResultSection>
+          <ClusterTable data={clusters.data} onSelect={row => { setClustersOpen(false); resetCluster(); setSelectedCluster(row.clusterId); setSelectedMag(row.representativeMag); }} page={clusterPage} pagination={<PaginationControls page={clusterPage} pageCount={Math.ceil(clusters.data.total / PAGE_SIZE)} onPageChange={setClusterPage} disabled={clusters.isFetching} ariaLabel="dRep 聚类分页" />} />
+        </ChartTableAction>
       )}
 
       {plot.isPending && clusterId ? <LoadingState message="正在读取整簇成员比对证据..." /> : plot.data && clusterId ? <section className="mag-detail-section mag-lineage-detail">
@@ -237,7 +239,7 @@ export default function MagLineageView({ overview, initialMagId = '', onDetail }
           </div>
           <CrosswalkTable data={crosswalk.data} onSelect={onDetail} page={crosswalkPage} pagination={<PaginationControls page={crosswalkPage} pageCount={Math.ceil(crosswalk.data.total / PAGE_SIZE)} onPageChange={setCrosswalkPage} disabled={crosswalk.isFetching} ariaLabel="MAG 物种映射分页" />} />
         </> : null}
-        <ResultDisclosure title="分类对应判读"><p>“精确匹配”要求本批 Bracken 集合中存在相同的 NCBI species TaxID。未解析条目保留原证据状态。</p></ResultDisclosure>
+        <ResultAction kind="info" title="分类对应判读"><p>“精确匹配”要求本批 Bracken 集合中存在相同的 NCBI species TaxID。未解析条目保留原证据状态。</p></ResultAction>
       </section>}
     </div>
   </ChartFrame>;

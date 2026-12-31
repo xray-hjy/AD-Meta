@@ -1,3 +1,5 @@
+import ChartSupplement from '../../../shared/charts/frame/ChartSupplement';
+import ResultAction from '../../../shared/data-display/ResultAction';
 import StyledSelect from '../../../shared/ui/selection/StyledSelect';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -6,10 +8,12 @@ import { getMagHeatmap, magDownloadUrl, magHeatmapRequest } from '../api/mag';
 import { downloadBlob } from '../../../shared/lib/download';
 import ChartFrame from '../../../shared/charts/frame/ChartFrame';
 import ChartContextBar from '../../../shared/charts/frame/ChartContextBar';
+import { WorkspaceSlot } from '../../../shared/charts/frame/WorkspaceSlots';
 import ChartStyleToolbar from '../../../shared/charts/appearance/ChartStyleToolbar';
 import ProjectionLoadingState from '../../../analysis/session/projections/ProjectionLoadingState';
 import useChartStylePreferences from '../../../shared/charts/appearance/useChartStylePreferences';
 import CollapsibleResultSection from '../../../shared/charts/frame/CollapsibleResultSection';
+import ChartTableAction from '../../../shared/charts/frame/ChartTableAction';
 import DataTableViewport from '../../../shared/data-display/DataTableViewport';
 import PaginationControls from '../../../shared/data-display/PaginationControls';
 import { MagChartExportMenu, MagHeatmapCountControl } from '../charts/MagToolbar';
@@ -74,7 +78,7 @@ function HeatmapMethods({ data, applied, style }) {
       <dl><div><dt>样本</dt><dd>{data.methods?.sampleOrder || SAMPLE_ORDER_LABELS[sampleOrder]}</dd></div>
         <div><dt>MAG</dt><dd>{rowOrder === 'cluster' ? '层次聚类' : '保留选行排序'}</dd></div></dl>
     </div>
-    <details className="mag-heatmap-methods mag-heatmap-methods--audit"><summary>筛选明细与绘图方法</summary>
+    <ChartSupplement><ResultAction kind="audit" className="result-dialog__body--fit" title="筛选明细与绘图方法">
       <div className="mag-heatmap-methods__body">
         <section className="mag-heatmap-methods__card">
           <h4>显示与检验</h4>
@@ -103,7 +107,7 @@ function HeatmapMethods({ data, applied, style }) {
           <tr><th scope="row">仅因显示数量未展示</th><td>{selection.omittedCount ?? 0}</td></tr>
         </tbody>
       </DataTableViewport>}
-    </details>
+    </ResultAction></ChartSupplement>
   </>;
 }
 
@@ -139,8 +143,8 @@ export default function MagHeatmapWorkspace({ params, overview, onSelect, initia
     <div className="mag-heatmap-settings__main">
       <label>选行方式<StyledSelect aria-label="选行方式" {...field('heatmapMode')}><option value="abundance">丰度概览</option><option value="variance">变化模式</option><option value="candidate">候选对比</option></StyledSelect></label>
       <MagHeatmapCountControl {...countProps} />
-      <label>颜色含义<StyledSelect aria-label="颜色含义" {...field('colorMode')}><option value="abundance">丰度 · log10(1 + %)</option><option value="rowZ">按 MAG 标准化 · Z-score</option></StyledSelect></label>
-      <label>样本排列<StyledSelect aria-label="样本排列" {...field('sampleOrder')}><option value="group">AD/NC · 批次 · ID</option><option value="withinGroup">各组内部聚类</option><option value="cluster">全部样本聚类</option></StyledSelect></label>
+      <label className="mag-heatmap-settings__wide">颜色含义<StyledSelect aria-label="颜色含义" {...field('colorMode')}><option value="abundance">丰度 · log10(1 + %)</option><option value="rowZ">按 MAG 标准化 · Z-score</option></StyledSelect></label>
+      <label className="mag-heatmap-settings__wide">样本排列<StyledSelect aria-label="样本排列" {...field('sampleOrder')}><option value="group">AD/NC · 批次 · ID</option><option value="withinGroup">各组内部聚类</option><option value="cluster">全部样本聚类</option></StyledSelect></label>
       <label>MAG 排列<StyledSelect aria-label="MAG 排列" {...field('rowOrder')}><option value="rank">保留选行排序</option><option value="cluster">MAG 聚类</option></StyledSelect></label>
       <label>MAG ID / 分类搜索<MagSearchInput revision={params.revision} label="MAG ID / 分类搜索" value={draft.heatmapQuery}
         onChange={value => setDraft(current => ({ ...current, heatmapQuery: value }))} placeholder="输入 ID 或分类名称" /></label>
@@ -194,7 +198,7 @@ export default function MagHeatmapWorkspace({ params, overview, onSelect, initia
     layout="document" controls={controls}
     error={query.error?.message} onRetry={query.refetch}>
       {rankingControlTarget && createPortal(<MagHeatmapCountControl {...countProps} ariaLabel="对象面板热图显示 MAG 数" />, rankingControlTarget)}
-      <CollapsibleResultSection title="MAG 样本丰度热图" storageKey="admeta:mag:heatmap:fold" actions={toolbar}
+      <CollapsibleResultSection primary title="MAG 样本丰度热图" storageKey="admeta:mag:heatmap:fold" actions={<WorkspaceSlot name="style">{toolbar}</WorkspaceSlot>}
         renderChartActions={actions => <MagChartExportMenu actions={actions} format={format} size={size} onFormatChange={setFormat} onSizeChange={setSize}
           pngLabel="PNG（2× 高清）" note="完整矩阵自适应所选画布，标签按空间疏排，树枝与字号保持可读；不含导航面板。SVG 可无损放大查看全部单元格。" />}>
         <ChartContextBar summary={data ? <>
@@ -221,7 +225,7 @@ export default function MagHeatmapWorkspace({ params, overview, onSelect, initia
         </>}
       </CollapsibleResultSection>
     {data &&
-      <CollapsibleResultSection title="热图 MAG 数据列表" storageKey="admeta:mag:heatmap-table:fold" className="result-section--table"
+      <ChartTableAction title="热图 MAG 数据列表"
         actions={<><MagResultDownload kind="heatmap" params={csvParams} body={csvBody}>展示集合原始矩阵</MagResultDownload>
           <a className="analysis-button" href={magDownloadUrl('matrix', params)} download>所选样本 × 全部 MAG</a>
           <button type="button" className="analysis-button" onClick={() => downloadJson({ provenance: data.provenance, settings: data.settings,
@@ -229,13 +233,13 @@ export default function MagHeatmapWorkspace({ params, overview, onSelect, initia
             warnings: data.warnings, projectionFingerprint: data.projectionFingerprint, style,
             colorPalette: heatmapColors(style, applied.colorMode === 'rowZ'),
             dendrograms: data.dendrograms, renderingVersion: 'mag-heatmap-v5', chartNavigation: { mode: 'continuous', initialView: 'fit', minimap: true, xAxis: style.transposed ? 'MAG' : 'sample', yAxis: style.transposed ? 'sample' : 'MAG' }, imageExport: { format, size, scope: 'entire displayed MAG collection' } }, `ADMeta-heatmap-${data.projectionFingerprint?.slice(0, 12) || 'config'}.json`)}>下载配置与溯源</button></>}>
-        <DataTableViewport ariaLabel="热图 MAG 数据列表，可横向滚动" resizable pageKey={tablePage}
+        <DataTableViewport ariaLabel="热图 MAG 数据列表，可横向滚动" pageKey={tablePage}
           description="列表对应热图展示集合；列表换页不改变热图视野、样本顺序或 q 值。"
           pagination={features?.length > 300 ? <PaginationControls page={tablePage} pageCount={Math.ceil(features.length / 300)} onPageChange={setTablePage} ariaLabel="热图 MAG 列表分页" /> : null}>
           <thead><tr>{['MAG ID（查看分布）', 'GTDB 分类', '平均丰度 %', 'AD 均值 %', 'NC 均值 %', '秩效应量', 'BH-FDR q', '完整度 %', '污染率 %'].map(s => <th key={s}>{s}</th>)}</tr></thead>
           {tableBody}
         </DataTableViewport>
-      </CollapsibleResultSection>
+      </ChartTableAction>
     }
   </ChartFrame>;
 }

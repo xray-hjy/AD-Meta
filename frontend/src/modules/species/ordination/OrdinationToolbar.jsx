@@ -13,8 +13,8 @@ const selectField = (key, label, options, more = true) => ({
 
 const STYLE_FIELDS = [
   { key: 'showEllipses', label: '95% 分布椭圆', type: 'switch', description: '显示组内样本分布椭圆' },
-  { key: 'pointSize', label: '点大小', type: 'range', min: 3, max: 20, showValue: true },
   AD_NC_PALETTE_FIELD,
+  { key: 'pointSize', label: '点大小', type: 'range', min: 3, max: 20, showValue: true, more: true },
   { key: 'showGrid', label: '网格', type: 'switch', more: true },
   { key: 'showLegend', label: '图例', type: 'switch', more: true },
   { key: 'showLabels', label: '样本标签（自动避让）', type: 'switch', more: true },

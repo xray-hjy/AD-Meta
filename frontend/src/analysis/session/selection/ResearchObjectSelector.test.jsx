@@ -178,3 +178,40 @@ test('reports calculation failure against the rendered result rather than claimi
   expect(screen.getByText('计算失败，图表仍为上一版本；请在图表区重试')).toBeVisible();
   expect(screen.queryByText('选择已应用')).toBeNull();
 });
+
+test('inverts only matched items and confirms removal without affecting other objects', () => {
+  render(<Selector initial={{ ...ranked, mode: 'explicit', items: candidates }} filterBulkSelection />);
+  const search = screen.getByRole('searchbox', { name: '池内搜索' });
+  fireEvent.change(search, { target: { value: 'Beta' } });
+  const button = name => screen.getByRole('button', { name });
+  fireEvent.click(button('反选'));
+  expect(screen.getByText('待绘图 1 个')).toBeVisible();
+  expect(button('移出勾选')).toBeDisabled();
+  fireEvent.click(button('反选'));
+  fireEvent.click(button('移出勾选'));
+  fireEvent.click(button('取消'));
+  expect(screen.getByText('待绘图 2 个')).toBeVisible();
+  fireEvent.click(button('移出勾选'));
+  fireEvent.click(button('确认移出'));
+  fireEvent.change(search, { target: { value: '' } });
+  expect(screen.getByRole('checkbox', { name: '参与绘图 Alpha_species' })).toBeChecked();
+  expect(screen.queryByRole('checkbox', { name: '参与绘图 Beta_species' })).toBeNull();
+});
+
+test('respects the plot cap and supports per-page batches without changing other pages', () => {
+  const items = Array.from({ length: 55 }, (_, index) => ({
+    featureId: String(index), shortName: 'Item ' + index, included: index === 0,
+  }));
+  render(<Selector initial={{ ...ranked, mode: 'explicit', items }} maxSelected={6} filterBulkSelection />);
+  expect(screen.getByRole('button', { name: '反选' })).toBeDisabled();
+  fireEvent.click(within(screen.getByRole('navigation', { name: '对象池分页' })).getByRole('button', { name: '下一页' }));
+  fireEvent.change(screen.getByLabelText('批量操作范围'), { target: { value: 'page' } });
+  fireEvent.click(screen.getByRole('button', { name: '反选' }));
+  expect(screen.getByText('待绘图 6 个')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: '取消本页勾选' }));
+  expect(screen.getByText('待绘图 1 个')).toBeVisible();
+  fireEvent.change(screen.getByLabelText('批量操作范围'), { target: { value: 'all' } });
+  fireEvent.click(screen.getByRole('button', { name: '按顺序补选 5 项' }));
+  expect(screen.getByText('待绘图 6 个')).toBeVisible();
+  expect(screen.getByRole('checkbox', { name: '参与绘图 Item 54' })).not.toBeChecked();
+});

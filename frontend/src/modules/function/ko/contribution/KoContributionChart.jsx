@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import ZoomableGroupedBarChart from '../../../../shared/charts/bars/ZoomableGroupedBarChart';
+import BarComparisonView from '../../../../shared/charts/bars/BarComparisonView';
 import { adNcPaletteControl, applyAdNcPalette, isAdNcGroup, resolveAdNcPalette } from '../../../../shared/charts/palettes/adNcPalettes';
 import useChartStylePreferences from '../../../../shared/charts/appearance/useChartStylePreferences';
 
@@ -25,7 +25,7 @@ export default function KoContributionChart({ data }) {
 
   const model = useMemo(() => ({
     title: 'KO 相对贡献', featureLabel: 'KO', nameColumn: 'KO 名称',
-    items: items.map(item => ({ ...item, label: item.feature })),
+    items: items.map(item => ({ ...item, id: item.id ?? item.featureId ?? item.feature, label: item.feature })),
     series,
     barWidth: BAR_HEIGHT,
     barGap: '12%',
@@ -63,7 +63,7 @@ export default function KoContributionChart({ data }) {
           </span>
         ))}
       </div>
-        <ZoomableGroupedBarChart
+        <BarComparisonView
           model={model}
           barStyleConfig={{ key: 'function-ko-contribution', scale: 100, suffix: '%',
             paletteControl: series.some(isAdNcGroup) ? adNcPaletteControl(preferences, palette) : null }}

@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.database import connect
-from app.services.dataset_service import read_chart_with_metadata
+from app.services.dataset_service import read_chart_with_metadata, revision_feature_counts
 
 VERIFIED_COHORTS_PATH = Path(__file__).resolve().parents[2] / "metadata" / "verified_cohorts.json"
 
@@ -69,11 +69,12 @@ def get_dataset_description(slug: str, revision_key: str) -> dict[str, Any] | No
             SELECT datasets.current_revision_id, datasets.name, datasets.original_filename,
                    datasets.feature_kind, datasets.feature_label, datasets.feature_count,
                    datasets.sample_count, datasets.group_counts_json,
-                   dataset_revisions.id AS revision_id, dataset_revisions.revision_key,
+                   dataset_revisions.id AS dataset_revision_id, dataset_revisions.revision_key,
+                   dataset_revisions.status AS revision_status,
                    dataset_revisions.source_sha256, dataset_revisions.source_file_size,
                    dataset_revisions.abundance_scale, dataset_revisions.normalization,
                    dataset_revisions.missing_value_policy, dataset_revisions.validation_json,
-                   dataset_revisions.published_at
+                   dataset_revisions.published_at AS revision_published_at
             FROM datasets
             JOIN dataset_revisions ON dataset_revisions.dataset_id = datasets.id
             WHERE datasets.slug = ? AND datasets.status = 'published'
@@ -84,21 +85,23 @@ def get_dataset_description(slug: str, revision_key: str) -> dict[str, Any] | No
         ).fetchone()
         if row is None:
             return None
+        revision_id = row["dataset_revision_id"]
+        available_count = revision_feature_counts(conn, [row])[revision_id]
         group_rows = conn.execute(
             """
             SELECT phenotype, COUNT(*) AS count
             FROM revision_sample_info WHERE revision_id = ?
             GROUP BY phenotype
             """,
-            (row["revision_id"],),
+            (revision_id,),
         ).fetchall()
         sample_rows = conn.execute(
             "SELECT sample_code FROM revision_sample_info WHERE revision_id = ?",
-            (row["revision_id"],),
+            (revision_id,),
         ).fetchall()
 
     validation = _json_object(row["validation_json"])
-    is_current = row["current_revision_id"] == row["revision_id"]
+    is_current = row["current_revision_id"] == revision_id
     group_counts = {str(item["phenotype"]): int(item["count"]) for item in group_rows}
     if not group_counts:
         group_counts = {
@@ -128,11 +131,12 @@ def get_dataset_description(slug: str, revision_key: str) -> dict[str, Any] | No
         "sourceSha256": row["source_sha256"],
         "sourceFileName": row["original_filename"] if is_current else None,
         "sourceFileSize": row["source_file_size"],
-        "publishedAt": row["published_at"],
+        "publishedAt": row["revision_published_at"],
         "featureKind": row["feature_kind"],
         "featureLabel": row["feature_label"],
         "sampleCount": sample_count,
         "featureCount": feature_count,
+        "availableFeatureCount": available_count,
         "groupCounts": group_counts,
         "abundanceScale": row["abundance_scale"],
         "normalization": row["normalization"],

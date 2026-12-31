@@ -1,10 +1,37 @@
-.ordination-filter {
+.ordination-filter,
+.ordination-filter__editor:not([hidden]) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 9px;
   min-width: 0;
   color: var(--color-text-main);
   font-size: 12px;
+}
+.ordination-filter__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+}
+.ordination-filter__summary > strong { color: var(--workspace-accent); }
+.ordination-filter__summary > span { overflow-wrap: anywhere; }
+.ordination-filter__summary .ordination-filter__toggle {
+  margin-inline-start: auto;
+  min-height: 30px;
+  color: var(--workspace-accent);
+}
+.ordination-filter__toggle[aria-expanded=true] svg { transform: rotate(180deg); }
+@media (max-width: 580px) {
+  .ordination-filter__summary { gap: 4px 9px; }
+  .ordination-filter__summary .ordination-filter__metrics { flex-basis: 100%; }
+  .ordination-filter__summary .ordination-filter__toggle { padding-inline: 7px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ordination-filter__toggle svg { transition: transform .18s ease; }
+}
+.ordination-filter__editor {
+  border-top: 1px solid var(--color-border-soft);
+  padding-top: 9px;
 }
 .ordination-filter__fields,
 .ordination-filter__footer,
@@ -15,7 +42,7 @@
   align-items: center;
   gap: 8px 16px;
 }
-.ordination-filter__fields { align-items: flex-end; }
+.ordination-filter__fields { align-items: flex-end; gap: 8px 10px; }
 .ordination-filter__fields > :is(label, .projection-controls__group) {
   display: grid;
   gap: 5px;
@@ -26,11 +53,13 @@
 .ordination-filter__fields .projection-segments { flex-wrap: wrap; }
 .ordination-filter__fields .styled-select-trigger { min-width: min(196px, 100%); }
 .ordination-filter__fields .styled-select-trigger,
-.ordination-filter__fields input {
+.ordination-filter__fields input,
+.ordination-filter__search input {
   max-width: 100%;
-  min-height: 34px;
+  min-height: 40px;
 }
-.ordination-filter__fields input {
+.ordination-filter__fields input,
+.ordination-filter__search input {
   width: 110px;
   padding: 5px 8px;
   border: 1px solid var(--color-border);
@@ -44,7 +73,13 @@
 .ordination-filter__help,
 .ordination-filter__status,
 .ordination-filter__details p { margin: 0; line-height: 1.6; color: var(--color-text-muted); }
-.ordination-filter__status[data-pending] { color: var(--workspace-ink); }
+.ordination-filter__status[data-pending] {
+  color: var(--workspace-ink);
+  flex-basis: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ordination-filter__summary .ordination-filter__status[data-pending] { order: 1; }
 .ordination-filter__metrics {
   padding: 0;
   margin: 0;
@@ -56,12 +91,51 @@
 .ordination-filter__details { align-items: flex-start; }
 .ordination-filter__details details[open] { flex-basis: 100%; min-width: 0; }
 .ordination-filter__details summary { cursor: pointer; padding-block: 3px; color: var(--workspace-accent); }
-.ordination-filter__table {
-  overflow: auto;
-  max-height: 320px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  background: var(--color-bg-panel);
+.ordination-filter__preview { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); margin-top: 4px; }
+.ordination-filter__search { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; color: var(--color-text-muted); }
+.ordination-filter__search input { flex: 1 1 180px; min-width: 0; max-width: 380px; min-height: 34px; }
+.ordination-filter__table .data-table { min-width: 0; table-layout: fixed; font-size: 12px; }
+.ordination-filter__table .data-table :is(th, td) { white-space: normal; overflow-wrap: anywhere; padding: 6px 8px; }
+.ordination-filter__table th:first-child { width: 42%; }
+.ordination-filter__table th:last-child { width: 12%; }
+.ordination-filter__table td button {
+  border: 0; padding: 3px 0; background: none; color: var(--workspace-accent);
+  display: flex; gap: 3px; font: inherit; text-align: start; cursor: pointer; overflow-wrap: anywhere;
 }
-.ordination-filter table { border-collapse: collapse; font-size: 12px; width: 100%; }
-.ordination-filter th, .ordination-filter td { padding: 7px 9px; text-align: left; border-bottom: 1px solid var(--color-border-soft); }
+.ordination-filter__table td button::before { content: '▸ '; }
+.ordination-filter__table td button[aria-expanded=true]::before { content: '▾ '; }
+.ordination-filter__table td[colspan] { background: var(--workspace-accent-soft); }
+
+.abundance-head .ordination-filter { min-width: 0; max-width: 100%; flex: 1 0 100%; container: ordination-filter / inline-size; }
+.abundance-head .ordination-filter__fields > label { flex: 1 1 120px; }
+.abundance-head .ordination-filter__fields > label:has([aria-label="物种范围"]) { flex-basis: 200px; }
+.abundance-head .ordination-filter__fields :is(.styled-select-trigger, input) { width: 100%; min-width: 0; box-sizing: border-box; }
+/* Keep the two numeric fields together when the sample selector takes a row. */
+@container ordination-filter (max-width: 750px) {
+  .ordination-filter__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ordination-filter__fields .projection-segments { width: 100%; }
+  .ordination-filter__fields .projection-segments button { flex: 1 0 auto; }
+}
+@container ordination-filter (max-width: 535px) {
+  .ordination-filter__fields > :is(.projection-controls__group, label:first-of-type) { grid-column: 1/-1; }
+  .ordination-filter__table .data-table :is(th, td) { padding: 5px 3px; font-size: 11px; }
+  .ordination-filter__table th { text-wrap: balance; }
+  .ordination-filter__table th:first-child { width: 39%; }
+  .ordination-filter__table th:last-child { width: 13%; }
+}
+@media (pointer: coarse) {
+  .ordination-filter__preview .data-pagination.data-pagination--compact button { min-width: 40px; min-height: 44px; }
+  .ordination-filter__search input { min-height: 44px; }
+}
+@container ordination-filter (max-width: 310px) {
+  .ordination-filter__fields > label:has(input[type=number]) { font-size: 11px; }
+}
+@container ordination-filter (min-width: 1250px) {
+  .ordination-filter__editor:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .ordination-filter__editor > :not(.ordination-filter__footer, .ordination-filter__details) { grid-column: 1/-1; }
+  .ordination-filter__editor .ordination-filter__details:has(details[open]) { grid-column: 1/-1; }
+  .ordination-filter__editor .ordination-filter__footer { border: 0; padding: 0; }
+}

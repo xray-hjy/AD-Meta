@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 from collections.abc import Iterator
+from itertools import islice
 from typing import Any
 
 from app.core.database import connect
@@ -29,6 +30,18 @@ SUPPORTED_ARTIFACT_TYPES = {
 }
 
 SORT_DIRECTIONS = {"asc": "ASC", "desc": "DESC"}
+
+_CSV_QUERY_ROWS = 10_000
+
+_ARTIFACT_SAMPLES = """
+    revision_sample_info sample_info
+    JOIN analysis_run_samples run_sample
+      ON run_sample.analysis_run_id = ?
+     AND run_sample.sample_code = sample_info.sample_code
+    JOIN analysis_artifact_samples artifact_sample
+      ON artifact_sample.artifact_id = ?
+     AND artifact_sample.run_sample_id = run_sample.id
+"""
 
 
 def _escape_like(value: str) -> str:
@@ -96,17 +109,11 @@ def _result_definition(artifact_type: str) -> dict[str, Any]:
     if kind == "ko":
         return {
             "kind": kind,
-            "from": """
-                revision_ko_abundance abundance
-                JOIN revision_sample_info sample_info
-                  ON sample_info.sample_id = abundance.sample_id
-                 AND sample_info.revision_id = abundance.revision_id
-                JOIN analysis_run_samples run_sample
-                  ON run_sample.analysis_run_id = ?
-                 AND run_sample.sample_code = sample_info.sample_code
-                JOIN analysis_artifact_samples artifact_sample
-                  ON artifact_sample.artifact_id = ?
-                 AND artifact_sample.run_sample_id = run_sample.id
+            "from": f"""
+                {_ARTIFACT_SAMPLES}
+                JOIN revision_ko_abundance abundance
+                  ON abundance.sample_id = sample_info.sample_id
+                 AND abundance.revision_id = sample_info.revision_id
                 LEFT JOIN ko_anno annotation ON annotation.ko_id = abundance.ko_id
             """,
             "revision_column": "abundance.revision_id",
@@ -141,8 +148,6 @@ def _result_definition(artifact_type: str) -> dict[str, Any]:
 
 def _build_query(
     *,
-    run_id: int,
-    artifact_id: int,
     revision_id: int,
     definition: dict[str, Any],
     query: str = "",
@@ -151,7 +156,7 @@ def _build_query(
     feature_id: str = "",
 ) -> tuple[str, list[Any]]:
     where = [f"{definition['revision_column']} = ?"]
-    params: list[Any] = [run_id, artifact_id, revision_id]
+    params: list[Any] = [revision_id]
     if sample_code.strip():
         where.append("sample_info.sample_code = ?")
         params.append(sample_code.strip())
@@ -159,20 +164,32 @@ def _build_query(
         where.append("sample_info.phenotype = ?")
         params.append(phenotype.strip())
     if feature_id.strip():
-        where.append(f"CAST({definition['feature_id']} AS CHAR) = ?")
+        feature = definition["feature_id"]
+        # KO IDs are already text. Keep the composite (revision, sample, KO) key searchable.
+        where.append(f"{feature} = ?" if definition["kind"] == "ko" else f"CAST({feature} AS CHAR) = ?")
         params.append(feature_id.strip())
     if query.strip():
         pattern = f"%{_escape_like(query.strip().casefold())}%"
-        expressions = [
-            f"LOWER(COALESCE(CAST({column} AS CHAR), '')) LIKE ? ESCAPE '!'"
-            for column in definition["search_columns"]
-        ]
+        expressions = []
+        annotation_matches = []
+        for column in definition["search_columns"]:
+            expression = f"LOWER(COALESCE(CAST({column} AS CHAR), '')) LIKE ? ESCAPE '!'"
+            if definition["kind"] == "ko" and column.startswith("annotation."):
+                annotation_matches.append(expression)
+            else:
+                expressions.append(expression)
+        if annotation_matches:
+            # Match annotation text once per KO, not once per sample x KO pair.
+            expressions.append(
+                "abundance.ko_id IN (SELECT annotation.ko_id FROM ko_anno annotation "
+                f"WHERE {' OR '.join(annotation_matches)})"
+            )
         where.append(f"({' OR '.join(expressions)})")
-        params.extend([pattern] * len(expressions))
+        params.extend([pattern] * len(definition["search_columns"]))
     return " AND ".join(where), params
 
 
-def _order_by(definition: dict[str, Any], sort_by: str, direction: str) -> str:
+def _sort_column(definition: dict[str, Any], sort_by: str, direction: str) -> str:
     sort_columns = {
         "sampleCode": "sample_info.sample_code",
         "phenotype": "sample_info.phenotype",
@@ -186,10 +203,100 @@ def _order_by(definition: dict[str, Any], sort_by: str, direction: str) -> str:
     sql_direction = SORT_DIRECTIONS.get(direction.casefold())
     if sql_direction is None:
         raise FullResultError(f"Unsupported sort direction: {direction}")
-    return (
-        f"{column} {sql_direction}, sample_info.sample_code ASC, "
-        f"{definition['feature_id']} ASC"
+    return f"{column} {sql_direction}"
+
+
+def _ko_sample_rows(conn, samples, sql: str, params: list[Any], limit: int | None, offset: int) -> Iterator[Any]:
+    """Slice the globally ordered sequence of samples, then page only within each overlap."""
+    for sample in samples:
+        if limit == 0:
+            return
+        size = int(sample["matched"])
+        if offset >= size:
+            offset -= size
+            continue
+        # A MySQL DictCursor buffers the result. Bound even a full CSV export.
+        while offset < size and limit != 0:
+            take = min(size - offset, limit if limit is not None else _CSV_QUERY_ROWS)
+            yield from conn.execute(
+                f"{sql} AND abundance.sample_id = ? ORDER BY abundance.ko_id ASC LIMIT ? OFFSET ?",
+                [*params, sample["sample_id"], take, offset],
+            )
+            offset += take
+            if limit is not None:
+                limit -= take
+        offset = 0
+
+
+def _select_results(
+    conn,
+    run,
+    artifact,
+    definition: dict[str, Any],
+    *,
+    query: str,
+    sample_code: str,
+    phenotype: str,
+    feature_id: str,
+    sort_by: str,
+    sort_direction: str,
+    limit: int | None = None,
+    offset: int = 0,
+) -> tuple[dict[str, int], Iterator[Any]]:
+    """Share filters, stable ordering and sample boundaries between the table and CSV."""
+    membership = [int(run["id"]), int(artifact["id"])]
+    revision_id = int(artifact["dataset_revision_id"])
+    where, filters = _build_query(
+        revision_id=revision_id,
+        definition=definition,
+        query=query,
+        sample_code=sample_code,
+        phenotype=phenotype,
+        feature_id=feature_id,
     )
+    params = [*membership, *filters]
+    sql = f"SELECT {definition['select']} FROM {definition['from']} WHERE {where}"
+    sort_by = sort_by or "sampleCode"
+    order = _sort_column(definition, sort_by, sort_direction)
+    if sort_by != "sampleCode":
+        order += ", sample_info.sample_code ASC"
+    counts = {"AD": 0, "NC": 0}
+    sample_major = sort_by in ("sampleCode", "phenotype")
+    if definition["kind"] == "ko" and (sample_major or limit is not None):
+        # An ordered scan over the denormalized result joins millions of annotations
+        # before LIMIT. Count stored rows per eligible sample via the covering
+        # (revision_id, sample_id, ko_id) index. Never assume a rectangular matrix.
+        sample_order = f"ORDER BY {order}" if sample_major else ""
+        samples = conn.execute(
+            f"""
+            SELECT sample_info.sample_id, sample_info.phenotype,
+                   (SELECT COUNT(*) FROM revision_ko_abundance abundance
+                    WHERE abundance.sample_id = sample_info.sample_id AND {where}) AS matched
+            FROM {_ARTIFACT_SAMPLES}
+            WHERE sample_info.revision_id = ?
+            {sample_order}
+            """,
+            [*filters, *membership, revision_id],
+        ).fetchall()
+        for sample in samples:
+            counts[sample["phenotype"]] += int(sample["matched"])
+        if sample_major:
+            return counts, _ko_sample_rows(conn, samples, sql, params, limit, offset)
+    elif limit is not None:
+        for group in conn.execute(
+            f"""SELECT sample_info.phenotype, COUNT(*) AS matched
+                FROM {definition['from']} WHERE {where} GROUP BY sample_info.phenotype""",
+            params,
+        ):
+            counts[group["phenotype"]] = int(group["matched"])
+
+    sql += f" ORDER BY {order}"
+    if sort_by != "featureId":
+        sql += f", {definition['feature_id']} ASC"
+    if limit is not None:
+        sql += " LIMIT ? OFFSET ?"
+        params.extend([limit, offset])
+    return counts, iter(conn.execute(sql, params))
 
 
 def _resolve_context(conn, run_key: str, artifact_key: str):
@@ -235,31 +342,21 @@ def query_complete_results(
     safe_offset = max(0, int(offset))
     with connect() as conn:
         run, artifact, definition = _resolve_context(conn, run_key, artifact_key)
-        where, params = _build_query(
-            run_id=int(run["id"]),
-            artifact_id=int(artifact["id"]),
-            revision_id=int(artifact["dataset_revision_id"]),
-            definition=definition,
+        group_counts, rows = _select_results(
+            conn,
+            run,
+            artifact,
+            definition,
             query=query,
             sample_code=sample_code,
             phenotype=phenotype,
             feature_id=feature_id,
+            sort_by=sort_by,
+            sort_direction=sort_direction,
+            limit=safe_limit,
+            offset=safe_offset,
         )
-        count = conn.execute(
-            f"SELECT COUNT(*) AS value FROM {definition['from']} WHERE {where}",
-            params,
-        ).fetchone()
-        order_by = _order_by(definition, sort_by, sort_direction)
-        rows = conn.execute(
-            f"""
-            SELECT {definition['select']}
-            FROM {definition['from']}
-            WHERE {where}
-            ORDER BY {order_by}
-            LIMIT ? OFFSET ?
-            """,
-            [*params, safe_limit, safe_offset],
-        ).fetchall()
+        items = [dict(row) for row in rows]
     return {
         "runKey": run_key,
         "artifactKey": artifact_key,
@@ -270,8 +367,9 @@ def query_complete_results(
         "abundanceScale": artifact["abundance_scale"],
         "normalization": artifact["normalization"],
         "columns": definition["columns"],
-        "items": [dict(row) for row in rows],
-        "total": int(count["value"] or 0),
+        "items": items,
+        "total": sum(group_counts.values()),
+        "groupCounts": group_counts,
         "limit": safe_limit,
         "offset": safe_offset,
         "filters": {
@@ -299,40 +397,25 @@ def stream_complete_results_csv(
 
     with connect() as conn:
         run, artifact, definition = _resolve_context(conn, run_key, artifact_key)
-        where, params = _build_query(
-            run_id=int(run["id"]),
-            artifact_id=int(artifact["id"]),
-            revision_id=int(artifact["dataset_revision_id"]),
-            definition=definition,
+        _, rows = _select_results(
+            conn,
+            run,
+            artifact,
+            definition,
             query=str(filters.get("query") or ""),
             sample_code=str(filters.get("sample_code") or ""),
             phenotype=str(filters.get("phenotype") or ""),
             feature_id=str(filters.get("feature_id") or ""),
-        )
-        order_by = _order_by(
-            definition,
-            str(filters.get("sort_by") or "sampleCode"),
-            str(filters.get("sort_direction") or "asc"),
-        )
-        cursor = conn.execute(
-            f"""
-            SELECT {definition['select']}
-            FROM {definition['from']}
-            WHERE {where}
-            ORDER BY {order_by}
-            """,
-            params,
+            sort_by=str(filters.get("sort_by") or "sampleCode"),
+            sort_direction=str(filters.get("sort_direction") or "asc"),
         )
         buffer = io.StringIO()
         writer = SpreadsheetSafeDictWriter(buffer, definition["columns"])
         writer.writeheader()
         yield ("\ufeff" + buffer.getvalue()).encode("utf-8")
-        while True:
-            rows = cursor.fetchmany(1000)
-            if not rows:
-                break
+        while batch := list(islice(rows, 1000)):
             buffer.seek(0)
             buffer.truncate(0)
-            for row in rows:
+            for row in batch:
                 writer.writerow(dict(row))
             yield buffer.getvalue().encode("utf-8")

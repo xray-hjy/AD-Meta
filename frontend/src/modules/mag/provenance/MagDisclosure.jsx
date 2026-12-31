@@ -1,17 +1,8 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 
 export function MagCollapse({ open, id, children, label, className = '' }) {
-  const outer = useRef(null);
-  const inner = useRef(null);
-  useLayoutEffect(() => {
-    const update = () => { if (outer.current && inner.current) outer.current.style.height = open ? `${inner.current.getBoundingClientRect().height}px` : '0px'; };
-    update();
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
-    if (inner.current) observer?.observe(inner.current);
-    return () => observer?.disconnect();
-  }, [open]);
-  return <div ref={outer} id={id} className={`mag-collapse ${open ? 'is-open' : ''} ${className}`} aria-hidden={!open} inert={!open}>
-    <div ref={inner} className="mag-collapse__content" role={label ? 'region' : undefined} aria-label={label}>{children}</div>
+  return <div id={id} className={`mag-collapse ${className}`} hidden={!open} inert={!open}>
+    <div className="mag-collapse__content" role={label ? 'region' : undefined} aria-label={label}>{children}</div>
   </div>;
 }
 

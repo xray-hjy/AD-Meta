@@ -1,8 +1,13 @@
+@container mag-workspace (max-width: 520px) {
+  .mag-workspace[data-view="phylogeny"] .abundance-head__filters .analysis-filter-form > label { align-self: stretch; }
+  .mag-workspace[data-view="phylogeny"] .abundance-head__filters .styled-select-trigger { flex-grow: 1; }
+}
 .mag-phylogeny-tools, .mag-phylogeny-layout-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; min-width: 0; }
 .mag-phylogeny-layout-actions > button[aria-pressed="true"] { background: var(--workspace-accent-soft); border-color: var(--workspace-accent); color: var(--workspace-ink); }
 .mag-phylogeny-scope { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; margin: 0 0 8px; color: var(--color-text-muted); font-size: 12px; }
 .mag-phylogeny-stage { position: relative; min-width: 0; overflow-anchor: none; }
 .mag-phylogeny-stage--rail { padding-right: 30px; }
+.mag-phylogeny-navigation { position: absolute; pointer-events: none; z-index: 2; }
 .mag-phylogeny-scroll { max-width: 100%; overflow-x: auto; overflow-y: hidden; outline-offset: -2px; }
 .mag-phylogeny-scroll.is-panning { cursor: grab; touch-action: none; }
 .mag-phylogeny-scroll.is-panning:active { cursor: grabbing; }

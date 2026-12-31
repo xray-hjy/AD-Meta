@@ -57,8 +57,8 @@ function chartContext({
 }
 
 export function resolveChartMeta(chartType, contextInput = {}) {
+  if (!Object.hasOwn(CHART_REGISTRY, chartType)) return null;
   const chart = CHART_REGISTRY[chartType];
-  if (!chart) return null;
 
   const context = chartContext(contextInput);
   const policy = chart.analysisPolicy || analysisPolicy({ scopes: ALL_SCOPES });
@@ -100,8 +100,8 @@ export function getAvailableCharts(featureKind = 'taxonomy', featureLabel = '物
 }
 
 export function getChartDefinition(chartType) {
+  if (!Object.hasOwn(CHART_REGISTRY, chartType)) return null;
   const chart = CHART_REGISTRY[chartType];
-  if (!chart) return null;
   const policy = chart.analysisPolicy || analysisPolicy({ scopes: ALL_SCOPES });
   return {
     ...chart,

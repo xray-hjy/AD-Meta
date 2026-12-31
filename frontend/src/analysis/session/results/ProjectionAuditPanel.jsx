@@ -7,7 +7,7 @@ import AuditFilterSelect from './AuditFilterSelect';
 import ScopedSampleList from '../scope/ScopedSampleList';
 import PaginationControls from '../../../shared/data-display/PaginationControls';
 import DataTableViewport, { QUERY_TABLE_PAGE_SIZE } from '../../../shared/data-display/DataTableViewport';
-import ResultDisclosure from '../../../shared/data-display/ResultDisclosure';
+import ResultAction from '../../../shared/data-display/ResultAction';
 
 const PRIMARY_SECTION = {
   abundance: 'selection',
@@ -316,8 +316,8 @@ export default function ProjectionAuditPanel({
     || Object.values(filterDraft).some(Boolean);
 
   return (
-    <ResultDisclosure title="查看筛选与合并明细" summary="当前图表的筛选与聚合记录" className={`projection-audit${projectionKind === 'composition' ? ' projection-audit--composition' : ''}`} onToggle={event => setOpen(event.currentTarget.open)}>
-      {open ? (
+    <ResultAction kind="audit" label="筛选与合并明细" title="筛选与合并明细" hint="查看当前图表的筛选与聚合记录"
+      className={`projection-audit${projectionKind === 'composition' ? ' projection-audit--composition' : ''}`} open={open} onOpenChange={setOpen}>
         <div className="projection-audit__content">
           <p className="projection-audit__context">明细与当前图表参数及投影版本一致。</p>
           <div className="projection-audit__scope" aria-label="当前分析范围">
@@ -497,7 +497,6 @@ export default function ProjectionAuditPanel({
           ) : null}
           </div></div>
         </div>
-      ) : null}
-    </ResultDisclosure>
+    </ResultAction>
   );
 }

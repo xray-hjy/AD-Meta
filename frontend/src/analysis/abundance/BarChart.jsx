@@ -5,6 +5,7 @@ import { RANKED_DISPLAY_MAX, RANKED_PAGE_SIZE, rankedDisplayOptions } from '../s
 import PaginationControls from '../../shared/data-display/PaginationControls';
 import { escapeTooltipText } from '../../shared/lib/tooltipHtml';
 import { GROUP_COLORS } from '../../shared/charts/palettes/groupPalette';
+import AbundanceView from './SpeciesAbundanceView';
 
 const DEFAULT_TOP_N = 20;
 const LEGACY_RANKED_CONTROL = { min: 1, max: RANKED_DISPLAY_MAX, defaultValue: DEFAULT_TOP_N };
@@ -24,7 +25,7 @@ function taxonomyHtml(fullName) {
   return String(fullName).split('|').map(part => escapeTooltipText(part.replace(/^([a-z])__/, (_, level) => `${level}: `))).join('<br/>');
 }
 
-export default function BarChart({ data, featureLabel = '物种', abundanceScale, researchObjects }) {
+export default function BarChart({ data, featureLabel = '物种', abundanceScale, researchObjects, workspaceKind, poolActions }) {
   const isProjection = Array.isArray(data?.items) && Array.isArray(data?.series);
   const relative = (data?.dataSemantics?.abundanceScale || abundanceScale) === 'relative_abundance';
   const legacyCount = Array.isArray(data) ? data.length : 0;
@@ -51,12 +52,15 @@ export default function BarChart({ data, featureLabel = '物种', abundanceScale
         const entry = Array.isArray(params) ? params[0] : params;
         const item = items[entry?.dataIndex];
         if (!item) return '';
-        return `<b>${escapeTooltipText(item.label)}</b><br/>${item.fullName !== item.label ? `${taxonomyHtml(item.fullName)}<br/>` : ''}${escapeTooltipText(entry.seriesName)}: ${formatNumber(item.values[series[entry.seriesIndex]?.key])}${relative ? '%' : ''}`;
+        const value = item.values[series[entry.seriesIndex]?.key];
+        return `<b>${escapeTooltipText(item.label)}</b><br/>${item.fullName !== item.label ? `${taxonomyHtml(item.fullName)}<br/>` : ''}${escapeTooltipText(entry.seriesName)}: ${formatNumber(value)}${relative && value != null ? '%' : ''}`;
       } };
   }, [data, isProjection, start, end, featureLabel, relative]);
   if (!model.items.length || !model.series.length) return <div className="placeholder">
     <p>{researchObjects?.mode === 'explicit' ? `当前自选${featureLabel}暂无可展示丰度数据` : `暂无${featureLabel}丰度数据`}</p>
   </div>;
+  if (workspaceKind && isProjection) return <AbundanceView taxonomy={workspaceKind === 'taxonomy'} model={model} relative={relative}
+    projection={data.projection} scope={data.scope} poolActions={poolActions} />;
   return <div className="chart-plain">
     {!isProjection && <div className="chart-toolbar chart-toolbar--bar">
       <AnalysisTopNControl control={LEGACY_RANKED_CONTROL} label="展示数量" featureLabel={featureLabel}

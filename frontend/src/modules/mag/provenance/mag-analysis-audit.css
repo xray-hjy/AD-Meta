@@ -15,3 +15,18 @@
 .mag-audit__samples li { min-width: 0; padding: 4px 7px; border: 1px solid var(--color-border-soft); border-radius: 5px; overflow-wrap: anywhere; }
 .mag-audit__files .data-table :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
 .mag-audit__files code { font-size: 11px; user-select: all; }
+@media (max-width: 680px) {
+  .mag-audit__metrics.mag-data-card__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mag-audit__metrics > div:only-child { grid-column: 1 / -1; }
+  .mag-audit__panels .mag-audit__panel {
+    background: none;
+    padding: 10px 0 0;
+    border: none;
+    border-top: 1px solid var(--color-border-soft);
+    border-radius: 0;
+  }
+  .mag-audit__panel .mag-data-card__audit > div {
+    grid-template-columns: minmax(80px, 32%) minmax(0, 1fr);
+    gap: 8px;
+  }
+}

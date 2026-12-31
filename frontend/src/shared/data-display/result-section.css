@@ -43,6 +43,24 @@
   cursor: pointer;
 }
 .result-section__toggle:hover { color: var(--workspace-ink, var(--color-text-main)); }
+/* A folded chart keeps its controls accessible without a full-width tinted bar. */
+.result-section:has(> .result-section__body[hidden]) {
+  border-color: transparent;
+}
+.result-section:has(> .result-section__body[hidden]) > .result-section__bar {
+  min-height: 34px;
+  background: transparent;
+  padding: 0;
+}
+.result-section__lead .result-section__toggle[aria-expanded="false"] {
+  width: fit-content;
+  padding-inline: 8px;
+  border-radius: 7px;
+  color: var(--workspace-accent, #2563eb);
+}
+.result-section__toggle[aria-expanded="false"]:is(:hover, :focus-visible) {
+  background: var(--workspace-accent-soft, #eff6ff);
+}
 .result-section__toggle:focus-visible { outline: 2px solid var(--color-text-muted); outline-offset: 2px; border-radius: 3px; }
 .result-section__chevron { flex: 0 0 14px; width: 14px; height: 14px; fill: none; stroke: var(--color-text-muted); stroke-width: 1.5; transition: transform 140ms ease; }
 .result-section__chevron.is-open { transform: rotate(90deg); }
@@ -73,6 +91,12 @@
   justify-content: flex-start;
   gap: 4px 6px;
   padding: 0;
+}
+/* A growing action strip still needs to align its contents with the chart edge. */
+@container result-toolbar (min-width: 850px) {
+  .result-section__bar--toolbar > .result-section__actions.chart-frame__action-strip--fill {
+    justify-content: flex-end;
+  }
 }
 .result-section__bar--toolbar > .result-section__actions:has(> .chart-frame__style-slot:empty + .chart-style-toolbar + .chart-frame-actions) { flex-wrap: nowrap; }
 .result-section__bar--toolbar > .result-section__actions[hidden],
@@ -117,26 +141,35 @@
   --color-accent: var(--workspace-accent);
   margin: 0;
   padding: 0;
-  border: 1px solid var(--color-border);
+  border: 0;
+  max-width: 100%;
   color: var(--color-text-main);
   font-size: 12px;
-  background: var(--color-bg-panel);
+  background: transparent;
 }
 .result-section + .result-section {
   margin-block-start: var(--chart-disclosure-gap, var(--space-3));
 }
 .result-section.result-section--disclosure > summary.result-section__bar {
   box-sizing: border-box;
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 12px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 4px 10px;
+  gap: 4px 6px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
   flex-wrap: wrap;
   list-style: none;
-  color: var(--color-text-main);
+  color: var(--color-text-muted);
   cursor: pointer;
   font-weight: 400;
   text-align: left;
 }
+.result-section--disclosure > summary .result-section__chevron { color: var(--workspace-accent); }
+.result-section--disclosure[open] > summary.result-section__bar { background: var(--workspace-accent-soft); }
+.result-section--disclosure[open] > .result-section__body { margin-top: 6px; border: 1px solid var(--color-border-soft); border-radius: 8px; }
 .result-section--disclosure > summary::-webkit-details-marker { display: none; }
 .result-section--disclosure > summary:hover { background: color-mix(in srgb, var(--workspace-accent) 10%, #f8fafc); }
 .result-section--disclosure > summary:focus-visible { outline: 2px solid var(--workspace-accent); outline-offset: 2px; }

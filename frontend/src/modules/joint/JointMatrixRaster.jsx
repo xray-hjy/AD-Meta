@@ -1,3 +1,4 @@
+import { rowViewport } from '../../shared/charts/viewport/plotHeight';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { rgb, scaleLinear } from 'd3';
 import { chartTextMetrics, shortenChartLabel } from '../../shared/charts/appearance/chartLabel';
@@ -5,7 +6,7 @@ import { HEATMAP_CELL_GRID } from '../../shared/charts/heatmap/heatmapCellStyle'
 import NumericHeatmapViewport from '../../shared/charts/heatmap/NumericHeatmapViewport';
 import EmptyState from '../../shared/ui/feedback/EmptyState';
 import { HeatmapScale, HeatmapTooltip } from '../../shared/charts/heatmap/HeatmapSurface';
-import { heatmapLabelStep } from '../../shared/charts/heatmap/heatmapGeometry';
+import { heatmapLabelStep, transposeCellCamera } from '../../shared/charts/heatmap/heatmapGeometry';
 import { useChartFrameActions } from '../../shared/charts/frame/ChartFrameActionsContext';
 import { downloadBlob } from '../../shared/lib/download';
 import { formatCorrelation } from './jointAssociationModel';
@@ -250,9 +251,13 @@ export default function JointMatrixRaster({ buffer: sourceBuffer, axes: sourceAx
       热图显示 {axes.species.length.toLocaleString('zh-CN')} 个物种 × {axes.ko.length.toLocaleString('zh-CN')} 个 KO，
       已隐藏 {hiddenSpecies.toLocaleString('zh-CN')} 个物种和 {hiddenKo.toLocaleString('zh-CN')} 个 KO。
     </p>}
-    <NumericHeatmapViewport palette={palette.value} grid={borders} extraBottom={labels ? 70 : 0}
-      world={world} resetKey={`${viewKey}:${transposed}:${width}×${height}`} preview={preview} previewStretch insets={insets}
-      viewportHeight={height === 1 ? '200px' : 'clamp(380px, 66vh, 820px)'}
+    <NumericHeatmapViewport palette={palette.value} grid={borders}
+      navigationBottomInset={labels ? (transposed ? 120 : 78) : 16}
+      transposed={transposed} remapCamera={view => transposeCellCamera(view, cellAspect)}
+      world={world} resetKey={`${viewKey}:${axes.species.length}×${axes.ko.length}`} preview={preview} previewStretch insets={insets}
+      viewportHeight={height === 1 ? '200px' : rowViewport(height, {
+        chrome: labels ? (transposed ? 178 : 136) : 74, row: 38, min: 255, max: 800, preferred: '64dvh',
+      })}
       initialNavigationOpen={false} touchPan ariaLabel="物种与 KO 关联矩阵">
       {viewport => <RasterViewport {...viewport} world={world} tiles={tiles} axes={axes} values={values} features={features}
         metric={metric} colors={colors} onPairChange={onPairChange} heatmapStyle={heatmapStyle} details={details}

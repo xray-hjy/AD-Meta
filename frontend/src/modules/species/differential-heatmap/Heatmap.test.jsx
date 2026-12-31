@@ -69,8 +69,8 @@ test('renders one SVG at a time and switches between all four views', () => {
   const adToolbar = screen.getByRole('toolbar', { name: 'AD 组丰度热图操作' });
   expect(adToolbar.querySelector('button[aria-label="放大AD 组丰度热图"]')).toBeTruthy();
   expect(adToolbar.querySelector('button[aria-label="导出AD 组丰度热图"]')).toBeTruthy();
-  const actionStrip = adToolbar.closest('.chart-frame__action-strip');
-  expect(actionStrip).not.toContainElement(screen.getByRole('toolbar', { name: '图形缩放与导航' }));
+  const actionStrip = adToolbar.closest('.heatmap-panel__toolbar');
+  expect(adToolbar).not.toContainElement(screen.getByRole('toolbar', { name: '图形缩放与导航' }));
   expect(document.querySelectorAll('.heatmap-svg')).toHaveLength(1);
   expect(document.querySelectorAll('canvas')).toHaveLength(0);
   expect(firstSvg().querySelector('[data-heatmap-cells] path')).toBeTruthy();
@@ -140,8 +140,9 @@ test('defaults to 20 visible rows and allows expansion without dropping heatmap 
     />
   );
 
-  const details = screen.getByText('查看差异热图 (AD − NC 平均 log 丰度)数据表')
-    .closest('details');
+  const name = '查看差异热图 (AD − NC 平均 log 丰度)数据表';
+  fireEvent.click(screen.getByRole('button', { name }));
+  const details = screen.getByRole('dialog', { name });
   const viewport = details.querySelector('.data-table-viewport');
   expect(viewport).toHaveAttribute('data-visible-rows', '20');
   expect(details.querySelectorAll('tbody tr')).toHaveLength(30);
@@ -227,6 +228,8 @@ test('transposes clustered features, sample groups and hover coordinates togethe
   expect(svg).toHaveAttribute('data-column-groups', 'NC,AD,AD');
   expect(svg).toHaveAttribute('data-row-dendrogram', 'true');
   expect(svg).toHaveAttribute('data-column-dendrogram', 'true');
+  expect(document.querySelector('.chart-minimap image')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: '展开全局预览' }));
   expect(document.querySelector('.chart-minimap image')).toHaveAttribute('href', 'data:image/png;base64,fixture');
 
   const { L, ch, totalW: width, totalH: height } = buildHeatmapLayout({

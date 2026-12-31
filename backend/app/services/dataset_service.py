@@ -2,8 +2,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+from contextlib import ExitStack
+from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
+from threading import Lock
 
+from app.core import database
 from app.core.config import BACKEND_ROOT, CACHE_ROOT, PUBLIC_CHART_TYPES
 from app.core.database import connect
 
@@ -33,16 +38,71 @@ def cache_metrics() -> dict[str, int]:
     return dict(CACHE_METRICS)
 
 
-def count_revision_features(conn, revision_id: int) -> int | None:
-    row = conn.execute(
-        f"""
-        SELECT {REVISION_FEATURE_COUNT_SQL} AS feature_count
-        FROM dataset_revisions JOIN datasets ON datasets.id = dataset_revisions.dataset_id
-        WHERE dataset_revisions.id = ?
-        """,
-        (revision_id,),
-    ).fetchone()
-    return row["feature_count"] if row is not None else None
+@dataclass
+class _FeatureCount:
+    value: int | None = None
+    lock: Lock = field(default_factory=Lock)
+
+
+@lru_cache(maxsize=256)
+def _published_count(engine, revision_id, revision_key, feature_kind, published_at) -> _FeatureCount:
+    # Only immutable, published revisions can outlive a request. Engine identity
+    # keeps a replacement database isolated even when numeric IDs are reused.
+    return _FeatureCount()
+
+
+def _feature_count_slot(revision) -> _FeatureCount:
+    if database.is_mysql() and revision["revision_status"] == "published" and revision["revision_key"]:
+        return _published_count(
+            database.get_engine(), revision["dataset_revision_id"], revision["revision_key"],
+            revision["feature_kind"], revision["revision_published_at"],
+        )
+    return _FeatureCount()
+
+
+def remember_complete_feature_count(revision, count: int) -> None:
+    """Reuse a fresh, full-revision aggregation for later scoped requests."""
+    slot = _feature_count_slot(revision)
+    # A concurrent count query already filling this slot should not delay the chart.
+    if slot.value is None and slot.lock.acquire(blocking=False):
+        try:
+            if slot.value is None:
+                slot.value = count
+        finally:
+            slot.lock.release()
+
+
+def revision_feature_counts(conn, revisions) -> dict[int, int | None]:
+    """Count the actual stored feature IDs once per distinct bound revision."""
+    slots: dict[int, _FeatureCount] = {}
+    for revision in revisions:
+        revision_id = revision["dataset_revision_id"]
+        if revision_id is None or revision_id in slots:
+            continue
+        slots[revision_id] = _feature_count_slot(revision)
+
+    # A catalog and a scoped projection can arrive together. Lock only cold
+    # revisions, in a stable order, and batch all misses into one round trip.
+    with ExitStack() as locks:
+        missing = []
+        for revision_id, slot in sorted(slots.items()):
+            if slot.value is None:
+                locks.enter_context(slot.lock)
+                if slot.value is None:
+                    missing.append(revision_id)
+        if missing:
+            placeholders = ", ".join("?" for _ in missing)
+            rows = conn.execute(
+                f"""
+                SELECT dataset_revisions.id, {REVISION_FEATURE_COUNT_SQL} AS feature_count
+                FROM dataset_revisions JOIN datasets ON datasets.id = dataset_revisions.dataset_id
+                WHERE dataset_revisions.id IN ({placeholders})
+                """,
+                missing,
+            ).fetchall()
+            for row in rows:
+                slots[row["id"]].value = row["feature_count"]
+    return {revision_id: slot.value for revision_id, slot in slots.items()}
 
 
 def _loads(value: str, fallback):

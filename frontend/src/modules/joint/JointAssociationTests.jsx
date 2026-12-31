@@ -20,7 +20,8 @@ function AssociationTestResults({ data, context, onPairOpen, onPlotOpen }) {
   const species = useMemo(() => new Map(data.species.map(item => [item.id, item.name])), [data.species]);
   const kos = useMemo(() => new Map(data.kos.map(item => [item.id, item.name])), [data.kos]);
   const sensitivityByPair = useMemo(() => new Map(sensitivity.rows.map(row => [pairKey(row), row])), [sensitivity.rows]);
-  const passedBoth = rows.filter(row => passes(row.qValue, fdrThreshold) && passes(sensitivityByPair.get(pairKey(row))?.qValue, fdrThreshold)).length;
+  const passedBoth = useMemo(() => rows.reduce((n, row) => n + Number(passes(row.qValue, fdrThreshold) &&
+    passes(sensitivityByPair.get(pairKey(row))?.qValue, fdrThreshold)), 0), [rows, fdrThreshold, sensitivityByPair]);
   const visible = useMemo(() => {
     const term = search.trim().toLocaleLowerCase();
     return rows.filter(row => (filter === 'all' || (passes(row.qValue, fdrThreshold) &&
@@ -50,11 +51,11 @@ function AssociationTestResults({ data, context, onPairOpen, onPlotOpen }) {
     downloadBlob(new Blob([JSON.stringify(record, null, 2)], { type: 'application/json' }), 'joint-association-test-record.json');
   };
 
-  return <CollapsibleResultSection title="关联检验结果" className="joint-matrix-section" collapsible={false}
+  return <CollapsibleResultSection primary title="关联检验结果" className="joint-matrix-section" collapsible={false}
     actions={<ChartDataDownloads label="下载检验结果" actions={[
       { label: '完整配对结果 CSV', onClick: downloadCsv }, { label: '分析记录 JSON', onClick: downloadRecord },
     ]} description={`包含全部 ${count(data.familySize)} 对、数据版本、样本范围和校正信息。`} />}>
-    <div className="joint-association-content">
+    <div className="joint-association-content joint-test-results">
       <ChartContextBar label="检验方法与适用范围" summary={<>
         <strong>主分析通过 {count(data.passedCount)} 对</strong><span>两种分层均通过 {count(passedBoth)} 对</span>
         <span>可检验 {count(data.testedCount)} / {count(data.familySize)} 对</span>
@@ -78,15 +79,18 @@ function AssociationTestResults({ data, context, onPairOpen, onPlotOpen }) {
         <span role="status" className="joint-association-note">{count(visible.length)} 对匹配</span>
         {filter !== 'all' && <button type="button" className="analysis-button" onClick={() => onPlotOpen(filter, search)}>在关联点图查看</button>}
       </div>
-      {visible.length ? <ClientDataTable rows={visible} ariaLabel="关联检验配对" renderRow={row => <tr key={pairKey(row)}>
-        <td>{species.get(row.speciesId)}</td><td>{row.koId}</td><td>{formatCorrelation(row.coefficient)}</td>
+      {visible.length ? <ClientDataTable rows={visible} ariaLabel="关联检验配对" pageSize={50} renderRow={row => <tr key={pairKey(row)}>
+        <td>{species.get(row.speciesId)}</td>
+        <td>{data.sampleCount > 0 ? <button type="button" className="joint-test-link"
+          aria-label={`查看 ${species.get(row.speciesId)} 与 ${row.koId} 配对`} onClick={() => onPairOpen(row, data.sampleCodes)}>
+          {row.koId}<span aria-hidden="true">→</span>
+        </button> : row.koId}</td>
+        <td>{formatCorrelation(row.coefficient)}</td>
         <td>{row.coDetected}</td><td>{formatProbability(row.pValue)}</td><td>{formatProbability(row.qValue)}</td>
         <td>{formatProbability(sensitivityByPair.get(pairKey(row))?.qValue)}</td>
-        <td>{data.sampleCount > 0 && <button type="button" className="analysis-button joint-association-row-action"
-          aria-label={`查看 ${species.get(row.speciesId)} 与 ${row.koId} 配对`} onClick={() => onPairOpen(row, data.sampleCodes)}>查看配对</button>}</td>
       </tr>}>
-        <thead><tr><th scope="col">物种</th><th scope="col">KO</th><th scope="col">层内秩相关</th><th scope="col">共同检出 n</th>
-          <th scope="col">双侧 p 值</th><th scope="col" aria-sort="ascending">主分析 q 值</th><th scope="col">敏感性 q 值</th><th scope="col">样本明细</th></tr></thead>
+        <thead><tr><th scope="col">物种</th><th scope="col">KO{data.sampleCount > 0 && ' · 明细'}</th><th scope="col">层内秩相关</th><th scope="col">共同检出 n</th>
+          <th scope="col">双侧 p 值</th><th scope="col" aria-sort="ascending">主分析 q 值</th><th scope="col">敏感性 q 值</th></tr></thead>
       </ClientDataTable> : <p className="joint-association-note">{search.trim() ? '没有匹配的配对。' : '当前筛选下没有配对，可查看全部候选。'}</p>}
     </div>
   </CollapsibleResultSection>;

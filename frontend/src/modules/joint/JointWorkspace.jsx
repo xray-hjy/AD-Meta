@@ -1,3 +1,4 @@
+import WorkspaceSheet from '../../analysis/workspace/WorkspaceSheet';
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
@@ -9,7 +10,6 @@ import { readProjectionState, projectionSearchUpdates } from '../../analysis/ses
 import { samplesForScope, scopeForMode } from '../../analysis/session/scope/analysisPolicy';
 import ProjectionLoadingState from '../../analysis/session/projections/ProjectionLoadingState';
 import { fetchJson } from '../../shared/api/client';
-import ChartContextBar from '../../shared/charts/frame/ChartContextBar';
 import ChartFrame from '../../shared/charts/frame/ChartFrame';
 import AppShell from '../../shared/layout/AppShell';
 import MainWorkspace from '../../shared/layout/MainWorkspace';
@@ -149,7 +149,6 @@ export default function JointWorkspace({ datasets, onDatasetChange, onDomainChan
   const requestedDotSource = params.get('jointDotSource');
   const dotSource = matrixView === 'dots' && associationView === 'matrix' && ['primary', 'both'].includes(requestedDotSource) ? requestedDotSource : 'explore';
   const fixedTestView = activeView === 'association-tests' || dotSource !== 'explore';
-  const fullRunView = fixedTestView || activeView === 'cohorts' || activeView === 'evidence';
   const requestedSample = params.get('jointSample');
   const activeSample = (fixedTestView ? samples : selectedSamples).some(sample => sample.sampleCode === requestedSample) ? requestedSample : '';
   const sampleLink = params.get('jointSampleLink');
@@ -168,10 +167,6 @@ export default function JointWorkspace({ datasets, onDatasetChange, onDomainChan
     adSamples: context.groupCounts.AD,
     ncSamples: context.groupCounts.NC,
   };
-  const scopedCounts = selectedSamples.reduce((counts, sample) => {
-    counts[sample.group] = (counts[sample.group] || 0) + 1;
-    return counts;
-  }, {});
 
   const activeError = query.error;
   const unavailable = [404, 409, 422].includes(activeError?.status);
@@ -232,43 +227,37 @@ export default function JointWorkspace({ datasets, onDatasetChange, onDomainChan
     }
 
     content = <div className="joint-workspace">
-      <section className="joint-workspace__context" aria-labelledby="joint-workspace-title">
-        <div className="joint-workspace__heading">
-          <h1 id="joint-workspace-title">物种与 KO 联合分析</h1>
-          <ChartContextBar inline label="数据版本" summary={<>
-            <strong>{fullRunView ? context.samples.length : selectedSamples.length} 个配对样本</strong>
-            <span>AD {(fullRunView ? context.groupCounts : scopedCounts).AD || 0} · NC {(fullRunView ? context.groupCounts : scopedCounts).NC || 0}</span>
-            <span>{context.species.length.toLocaleString()} 个物种 · {context.kos.length.toLocaleString()} 个 KO</span>
-          </>}>
-            <dl className="joint-workspace__sources">
+      <WorkspaceSheet description={<dl className="joint-workspace__sources">
+              <div><dt>全队列配对样本</dt><dd>{context.samples.length} 个 · AD {context.groupCounts.AD || 0} · NC {context.groupCounts.NC || 0}</dd></div>
+              <div><dt>数据规模</dt><dd>{context.species.length.toLocaleString()} 个物种 · {context.kos.length.toLocaleString()} 个 KO</dd></div>
               <div><dt>物种</dt><dd>{context.sources.species.datasetSlug} · <code>{context.sources.species.revision}</code></dd></div>
               <div><dt>KO</dt><dd>{context.sources.ko.datasetSlug} · <code>{context.sources.ko.revision}</code></dd></div>
-            </dl>
-          </ChartContextBar>
+            </dl>} scope={<>
           {activeView === 'evidence' && selectedSpecies && selectedKo && !evidenceKo &&
             <button type="button" className="analysis-button" onClick={() => openChart('association-heatmap')}>
               返回物种–KO 关联
             </button>}
-        </div>
         {(matrixView || activeView === 'summary' || pairAnalysisView) && !invalidScope && !fixedTestView &&
           <AnalysisScopeToolbar scopeContext={runKey} scope={scope} topN={20} samples={samples} supportedScopes={SCOPES}
             featureLabel="联合特征" showTopN={false} onChange={changeScope}
             scopeDescription={linkedPairSample ? '图表按当前分析范围统计。联动样本用于筛选候选、定位和查看明细。' : undefined} />}
-      </section>
+      </>}>
       <Suspense fallback={<ProjectionLoadingState message="正在打开联合分析视图…" />}>{view}</Suspense>
+      </WorkspaceSheet>
     </div>;
   }
 
-  return <AppShell tone="joint"
-    topbar={<TopBar featureKind="joint" workspaceSubtitle="物种与 KO 联合分析" summary={summary} activeRun={activeRun}
+  const navigation = {
+    featureKind: 'joint', datasets, charts: JOINT_VIEWS, activeChart: activeView,
+    onDomainChange, onDatasetChange, onChartChange: openChart,
+  };
+  return <AppShell tone="joint" compactNavigation
+    topbar={<TopBar featureKind="joint" navigation={navigation} workspaceSubtitle="物种与 KO 联合分析" summary={summary} activeRun={activeRun}
       cohortName={context?.cohortName || context?.cohortKey} runs={runs} runsLoading={query.isPending}
       runsError={activeError?.message} resultsLoading={query.isPending} onRunChange={run => {
         if (run && run !== runKey) updateSearch({ run, jointSample: null, ...CLEAR_SAMPLE_LINK }, false);
       }} />}
-    sidebar={<Sidebar featureKind="joint" featureLabel="联合特征" summary={summary} datasets={datasets}
-      charts={JOINT_VIEWS} activeChart={activeView}
-      onDatasetChange={onDatasetChange} onDomainChange={onDomainChange}
-      onChartChange={openChart} />}
+    sidebar={<Sidebar {...navigation} featureLabel="联合特征" summary={summary} />}
     main={<MainWorkspace chartKey="joint">{content}</MainWorkspace>}
   />;
 }

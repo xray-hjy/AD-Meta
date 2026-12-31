@@ -33,7 +33,8 @@ test('real KO detection Top 50/200, manual pool, shared views and exports preser
   await page.mouse.move(box.x+60+(box.width-100)*.55,box.y+45+(520-115)*.45);await page.mouse.down();
   await page.mouse.move(box.x+60+(box.width-100)*.75,box.y+45+(520-115)*.60,{steps:8});await page.mouse.up();
   await expect(panel).toContainText('已框选 1 项');
-  await panel.locator('summary').filter({hasText:'完整检出统计查询'}).click();await panel.getByRole('button',{name:'K00368',exact:true}).click();
+  await page.getByRole('button',{name:'完整检出统计查询'}).click();
+  await page.getByRole('dialog',{name:'完整检出统计查询'}).getByRole('button',{name:'K00368',exact:true}).click();
   await expect(panel).toContainText('AD 58/122（47.54%），NC 41/63（65.08%）');
   await page.setViewportSize({width:390,height:844});await expect.poll(()=>panel.locator('canvas').first().evaluate(c=>c.clientWidth)).toBeLessThan(350);await page.screenshot({path:test.info().outputPath('opt009-mobile.png')});
   await panel.getByRole('button',{name:'查看 K00368 样本原值与统计证据',exact:true}).click();

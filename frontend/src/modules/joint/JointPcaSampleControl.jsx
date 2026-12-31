@@ -29,7 +29,8 @@ export default function JointPcaSampleControl({ points, value, selectionEnabled,
         <span aria-hidden="true">⌄</span>
       </Popover.Trigger>
       <Popover.Portal container={host}>
-        <Popover.Positioner align="end" sideOffset={6} collisionPadding={12} className="joint-pca-positioner">
+        <Popover.Positioner positionMethod="fixed" align="end" sideOffset={6}
+          collisionPadding={{ top: 66, right: 12, bottom: 12, left: 12 }} className="joint-pca-positioner">
           <Popover.Popup className="joint-pca-panel" aria-label="选中样本">
             <JointSamplePicker points={points} value={value} onChange={selectSample} disabled={!selectionEnabled} />
             <div className="joint-pca-sample-panel__options">

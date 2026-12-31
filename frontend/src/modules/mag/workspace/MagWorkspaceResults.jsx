@@ -12,6 +12,7 @@ import {
   magRobustnessDownloadUrl,
 } from '../api/mag';
 import ChartFrame from '../../../shared/charts/frame/ChartFrame';
+import ChartTableAction from '../../../shared/charts/frame/ChartTableAction';
 import ChartContextBar from '../../../shared/charts/frame/ChartContextBar';
 import ChartDataDownloads from '../../../shared/charts/export/ChartDataDownloads';
 import ProjectionDisclosure from '../../../analysis/session/projections/ProjectionDisclosure';
@@ -23,7 +24,8 @@ import { addFeatureToPool, editFeaturePool, getFeaturePool, EMPTY_FEATURES } fro
 import DataTableViewport, { QUERY_TABLE_PAGE_SIZE } from '../../../shared/data-display/DataTableViewport';
 import PaginationControls from '../../../shared/data-display/PaginationControls';
 import CollapsibleResultSection from '../../../shared/charts/frame/CollapsibleResultSection';
-import ResultDisclosure from '../../../shared/data-display/ResultDisclosure';
+import ChartSupplement from '../../../shared/charts/frame/ChartSupplement';
+import ResultAction from '../../../shared/data-display/ResultAction';
 import StyledSelect from '../../../shared/ui/selection/StyledSelect';
 import LoadingState from '../../../shared/ui/feedback/LoadingState';
 import ErrorState from '../../../shared/ui/feedback/ErrorState';
@@ -54,10 +56,10 @@ function DownloadIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v11m0 0 4-4m-4 4-4-4M4 16v5h16v-5" /></svg>;
 }
 
-function SampleTable({ items, distribution = false, selectedSample }) {
-  return <DataTableViewport ariaLabel="MAG 样本数据" className={distribution ? 'mag-sample-table' : ''} resizable>
+function SampleTable({ items, distribution = false, selectedSample, sampleRow }) {
+  return <DataTableViewport ariaLabel="MAG 样本数据" className={distribution ? 'mag-sample-table' : ''}>
     <thead><tr>{['样本 ID', 'disease', '年龄', '性别', 'HPC_Batch', ...(distribution ? ['丰度 %'] : ['映射 %', '未映射 %', '超过阈值的 MAG 数'])].map(v => <th scope="col" key={v}>{v}</th>)}</tr></thead>
-    <tbody>{items.map(s => <tr key={s.sampleId} data-sample-id={s.sampleId} tabIndex={-1} className={selectedSample === s.sampleId ? 'mag-sample-selected' : undefined}>
+    <tbody>{items.map(s => <tr key={s.sampleId} ref={selectedSample === s.sampleId ? sampleRow : null} data-sample-id={s.sampleId} tabIndex={-1} className={selectedSample === s.sampleId ? 'mag-sample-selected' : undefined}>
       <td>{s.sampleId}</td><td>{s.disease}</td><td>{s.age}</td><td>{s.gender}</td><td>{s.batch}</td>
       {distribution ? <td>{number(s.abundancePercent)}</td> : <><td>{number(s.mappedPercent)}</td><td>{number(s.unmappedPercent)}</td><td>{s.aboveThresholdMagCount}</td></>}
     </tr>)}</tbody>
@@ -92,7 +94,6 @@ export default function MagWorkspaceResults({ overview, scope, view, setView, se
   const [taxonomyTopN, setTaxonomyTopN] = useState(20);
   const [rankPage, setRankPage] = useState(null);
   const [heatmapRankTarget, setHeatmapRankTarget] = useState(null);
-  const [comparisonZoomToolbarTarget, setComparisonZoomToolbarTarget] = useState(null);
   const [taxonomyRank, setTaxonomyRank] = useState('phylum');
   const [taxonSelection, setTaxonSelection] = useState(null);
   const [brushSelection, setBrushSelection] = useState([]);
@@ -101,7 +102,10 @@ export default function MagWorkspaceResults({ overview, scope, view, setView, se
   const [poolSearch, setPoolSearch] = useState('');
   const [heatmapPool, setHeatmapPool] = useState({ ids: null, sequence: 0 });
   const [plottedHeatmapIds, setPlottedHeatmapIds] = useState(EMPTY_FEATURES);
-  const sampleSection = useRef(null);
+  const sampleRow = useRef(null);
+  const [samplesOpen, setSamplesOpen] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
+  useEffect(() => { setListOpen(false); setSamplesOpen(false); }, [view, selectedMag]);
   const [format, setFormat] = useState('svg');
   const [size, setSize] = useState('standard');
   const columnStorageKey = `admeta:mag:columns:${overview.provenance.dataFingerprint}`;
@@ -147,11 +151,10 @@ export default function MagWorkspaceResults({ overview, scope, view, setView, se
   const magId = selectedMag || firstDistributionMag;
   const selectSample = sampleId => {
     setSelectedSample(sampleId);
-    const section = sampleSection.current;
-    section?.querySelector('button[aria-expanded="false"]')?.click();
+    setSamplesOpen(true);
     requestAnimationFrame(() => {
-      const row = [...(section?.querySelectorAll('[data-sample-id]') || [])].find(element => element.dataset.sampleId === sampleId);
-      row?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); row?.focus({ preventScroll: true });
+      const row = sampleRow.current;
+      row?.scrollIntoView?.({ block: 'center' }); row?.focus({ preventScroll: true });
     });
   };
   const distribution = useQuery({ queryKey: ['mag', 'distribution', params, magId], queryFn: ({ signal }) => getMagDistribution(magId, params, { signal }), enabled: view === 'distribution' && Boolean(magId) });
@@ -186,6 +189,7 @@ export default function MagWorkspaceResults({ overview, scope, view, setView, se
       selection => addFeatureToPool(selection, magPoolItem(id, taxonomy))));
   };
   const openDistribution = id => {
+    setListOpen(false);
     setSelectedMag(id);
     setDistributionFocus(false);
     setSelectedSample('');
@@ -206,7 +210,7 @@ export default function MagWorkspaceResults({ overview, scope, view, setView, se
     setHeatmapPool(previous => previous.ids ? { ...previous, ids: null } : previous);
   }, []);
   const workspace = chart => RESEARCH_VIEWS.has(view) ? <SelectionWorkspace
-    initiallyCollapsed={window.innerWidth < 1380} editing={research.isDirty}
+    initiallyCollapsed editing={research.isDirty}
     summary={<><span>对象池 {pool.length} 个 MAG</span><span>{view === 'features' && !chartIsManual ? '按丰度排名' : `当前图表 ${plottedItems.length} 个 MAG`}</span></>}
     controls={<div className="mag-research-selection">
       <label>查找代表 MAG<MagSearchInput revision={params.revision} value={poolSearch} onChange={setPoolSearch} taxa={false}
@@ -219,7 +223,7 @@ export default function MagWorkspaceResults({ overview, scope, view, setView, se
           {useRankedForHeatmap ? (pagedRanking ? '用当前排名批次绘制热图' : '用当前排名结果绘制热图') : '用已应用对象绘制热图'}</button>
       </div>
       <ResearchObjectSelector value={research.value} onChange={research.update} onApply={applyResearch} onReset={research.reset}
-        plottedItems={plottedItems} pool={pool} rankedItems={rankedItems} featureLabel="MAG" showRankedControls={false} pagedRanking={pagedRanking}
+        plottedItems={plottedItems} pool={pool} rankedItems={rankedItems} featureLabel="MAG" showRankedControls={false} filterBulkSelection pagedRanking={pagedRanking}
         rankingControl={view === 'features' ? <MagRankedCountControl {...comparisonCountProps} ariaLabel="对象面板 Top N MAG" />
           : view === 'heatmap' ? <div ref={setHeatmapRankTarget} /> : null}
         ranks={chartRanks}
@@ -261,7 +265,7 @@ export default function MagWorkspaceResults({ overview, scope, view, setView, se
             : '映射比例与超过所设丰度阈值的 MAG 数；该阈值不是生物学检出界限，映射比例也不是覆盖度、完整度或污染度。';
   const controls = <div className="analysis-controls">
     {(view === 'features' || view === 'distribution') ? <form className="analysis-filter-form mag-shared-search" aria-label="搜索 MAG" onSubmit={e => { e.preventDefault(); setQuery(draftQuery.trim()); setPage(1); }}>
-      <label>MAG 搜索<MagSearchInput revision={params.revision} label="MAG 搜索" value={draftQuery} onChange={setDraftQuery}
+      <label><span className="mag-search-label">MAG 搜索</span><MagSearchInput revision={params.revision} label="MAG 搜索" value={draftQuery} onChange={setDraftQuery}
         onSelect={value => { setQuery(value); setPage(1); }} placeholder="输入 MAG ID 或 GTDB 分类名称" /></label>
       <button type="submit" className="analysis-button">搜索</button>
       {query && <div className="mag-search-context"><span role={features.isFetching ? undefined : 'status'}><strong>{query}</strong> ·
@@ -269,7 +273,7 @@ export default function MagWorkspaceResults({ overview, scope, view, setView, se
         <button type="button" className="analysis-button" onClick={() => { setDraftQuery(''); setQuery(''); setPage(1); }}>清除搜索</button></div>}
     </form> : null}
   </div>;
-  const taxonomyControls = view === 'taxonomy' && <div className="mag-inline-controls">
+  const taxonomyControls = view === 'taxonomy' && <div className="mag-inline-controls mag-taxonomy-controls">
     <label>分类层级<StyledSelect aria-label="分类层级" value={taxonomyRank} onChange={event => setTaxonomyRank(event.target.value)}>{TAXONOMY_RANKS.map(([key, label]) => <option value={key} key={key}>{label}</option>)}</StyledSelect></label>
     <MagRankedCountControl topN={taxonomyTopN} onTopNChange={value => { setTaxonomyTopN(value); setRankPage(null); }}
       matchedCount={taxonomy.data?.distinctTaxonCount ?? 0} loading={taxonomy.isFetching}
@@ -310,25 +314,22 @@ export default function MagWorkspaceResults({ overview, scope, view, setView, se
       <p>两个范围均使用全部 {data.samples.length} 个样本统计，包含零值。点击散点定位样本明细，导出图片标注当前纵轴范围。</p></>}
     {view === 'features' && <p>图表与候选表独立排序。点击柱条查看 MAG 研究证据。</p>}
   </ProjectionDisclosure>;
-  return workspace(<ChartFrame title={title} subtitle={subtitle} layout="document" controls={featuresEnabled ? controls : empty || active.isError ? taxonomyControls : null}
+  return workspace(<ChartFrame disclosure={disclosure} title={title} subtitle={subtitle} layout="document" controls={featuresEnabled ? controls : empty || active.isError ? taxonomyControls : null}
     refreshing={view === 'features' && comparison.isFetching && Boolean(data)}
     refreshError={view === 'features' && data ? comparison.error?.message : null}
     error={!(view === 'features' && data) ? (active.error || selectionError)?.message : null}
     onRetry={() => { active.refetch(); if (featuresEnabled) features.refetch(); }} empty={empty}
     audit={<MagAnalysisAudit audit={audit} params={auditParams} catalog={!sampleScoped}
       selectedIds={view === 'features' && manualMode && manualComparison.data?.items.map(row => row.magId) || null} />}>
-      {view === 'features' ? <CollapsibleResultSection title={MAG_RESULT_TITLES[view]} storageKey="admeta:mag:comparison:fold"
-        className="mag-comparison-section" key={view} summary={data ? chartIsManual
-          ? `自选对象 · 展示 ${data.items.length} 个 MAG` : `展示 ${data.items.length} / ${data.total ?? audit.magCount} 个匹配 MAG` : null}
+      {view === 'features' ? <CollapsibleResultSection primary title={MAG_RESULT_TITLES[view]} storageKey="admeta:mag:comparison:fold"
+        className="mag-comparison-section" key={view} summary={chartIsManual ? '自选对象' : null}
         controls={<MagChartControls {...comparisonCountProps} chartSortBy={chartSortBy}
           onRankChange={value => { setChartSortBy(value); setRankPage(null); if (manualMode) research.applyRanked(); }} />}
         renderChartActions={actions => <MagChartExportMenu actions={actions} format={format} size={size} onFormatChange={setFormat} onSizeChange={setSize}
           pngLabel="PNG（按图形尺寸适配）" note="导出当前图表批次，不含导航面板。" />}>
-        {disclosure}
         {rankPagination}
-        <div className="mag-heatmap-navigation" ref={setComparisonZoomToolbarTarget} />
-        {data ? <Suspense fallback={chartLoading}><MagChart view={view} data={data} format={format} size={size} onSelect={selectMag} toolbarTarget={comparisonZoomToolbarTarget} /></Suspense> : chartLoading}
-      </CollapsibleResultSection> : view === 'distribution' ? <CollapsibleResultSection title={MAG_RESULT_TITLES[view]} storageKey="admeta:mag:distribution:fold" className="mag-distribution-section" key={view}
+        {data ? <Suspense fallback={chartLoading}><MagChart view={view} data={data} format={format} size={size} onSelect={selectMag} /></Suspense> : chartLoading}
+      </CollapsibleResultSection> : view === 'distribution' ? <CollapsibleResultSection primary title={MAG_RESULT_TITLES[view]} storageKey="admeta:mag:distribution:fold" className="mag-distribution-section sheet-plot--bounded" key={view}
         actions={<><button type="button" className="analysis-button" disabled={!data} onClick={() => { onHeatmapCandidate(magId); setView('heatmap'); }}>加入热图清单并打开</button>
           {overview.capabilities?.lineage ? <button type="button" className="analysis-button" disabled={!data} onClick={() => setView('lineage')}>查看该 MAG 来源与去冗余</button> : null}</>}
         controls={<div className="mag-distribution-picker">
@@ -340,25 +341,23 @@ export default function MagWorkspaceResults({ overview, scope, view, setView, se
           <MagDistributionRangeControl focused={distributionFocus} onChange={setDistributionFocus} disabled={!data} />
         </div>}
         renderChartActions={actions => <MagChartExportMenu actions={actions} format={format} size={size} onFormatChange={setFormat} onSizeChange={setSize} ariaLabel="单 MAG 分布操作" />}>
-        {disclosure}
         {data ? <><Suspense fallback={chartLoading}><MagChart view={view} data={data} format={format} size={size} onSelect={selectMag} distributionFocus={distributionFocus} onSampleSelect={selectSample} /></Suspense>
           <DistributionSummary data={data} /></> : chartLoading}
-      </CollapsibleResultSection> : <CollapsibleResultSection title={MAG_RESULT_TITLES[view]}
-        storageKey={`admeta:mag:${view}:fold`} className="mag-catalog-chart-section" key={view}
+      </CollapsibleResultSection> : <CollapsibleResultSection primary title={MAG_RESULT_TITLES[view]}
+        storageKey={`admeta:mag:${view}:fold`} className={view === 'mapping' ? 'mag-catalog-chart-section sheet-plot--bounded' : 'mag-catalog-chart-section'} key={view}
         controls={taxonomyControls}
         actions={view === 'mapping' ? <ChartDataDownloads actions={[
           { label: '下载全部候选 CSV', href: magDownloadUrl('features', downloadParams), download: true },
           { label: '下载样本映射与阈值 CSV', href: magDownloadUrl('samples', params), download: true },
         ]} /> : <a className="analysis-button" href={magDownloadUrl(view, staticParams)} download>{view === 'taxonomy' ? '下载完整分类 CSV' : '下载完整质量 CSV'}</a>}
         renderChartActions={actions => <MagChartExportMenu actions={actions} format={format} size={size} onFormatChange={setFormat} onSizeChange={setSize} ariaLabel={`${title}操作`} />}>
-        {disclosure}
         {view === 'taxonomy' ? rankPagination : null}
         {data ? <Suspense fallback={chartLoading}><MagChart view={view} data={data} format={format} size={size}
           onSelect={view === 'taxonomy' ? label => setTaxonSelection({ rank: taxonomyRank, label }) : view === 'quality' ? selectMag : undefined}
           onBrush={view === 'quality' ? onBrush : undefined} selected={view === 'quality' ? brushSelection : undefined} /></Suspense> : chartLoading}
       </CollapsibleResultSection>}
     {data ? <>
-      {featuresEnabled ? <CollapsibleResultSection title="MAG 结果列表" storageKey="admeta:mag:results:fold" className="result-section--table"
+      {featuresEnabled ? <ChartTableAction title="MAG 结果列表" open={listOpen} onOpenChange={setListOpen}
         summary={features.data ? `${features.data.total} 个 MAG · ${page} / ${Math.max(1, Math.ceil(features.data.total / QUERY_TABLE_PAGE_SIZE))} 页` : '正在读取列表'}
         actions={<><MagListSort sortBy={sortBy} direction={direction} onSortChange={changeSort} onDirectionChange={value => { setDirection(value); setPage(1); }} />
           <MagColumnSettings value={visibleColumns} onChange={setVisibleColumns} />
@@ -383,23 +382,23 @@ export default function MagWorkspaceResults({ overview, scope, view, setView, se
                 <button type="button" className="analysis-button" disabled={robustness.isFetching} onClick={() => robustness.refetch()}>重新读取校正结果</button></>}
         </div>}
         <MagFeatureTable data={features.data} onSelect={selectMag} page={page} visibleColumns={visibleColumns} adjustedByMag={adjustedByMag} ranks={chartRanks}
-          poolIds={poolIds} onAddToPool={addResearchMag} onViewDistribution={openDistribution}
+          poolIds={poolIds} onAddToPool={(id, taxonomy) => { addResearchMag(id, taxonomy); setListOpen(false); }} onViewDistribution={openDistribution}
           description={`点击查看 MAG 研究证据 · 当前范围 Mann–Whitney U（未校正）· 检验族 ${features.data.provenance.testedFeatureCount} 个 MAG · 搜索与排序不重新计算 q 值${view === 'features' ? ` · 图表${manualMode ? '自选' : topN === 0 ? '全部匹配' : ` Top ${topN}`} ${manualMode ? data.items.length : selectedRankedCount} 个 MAG，独立于列表分页` : ' · 分页不改变当前所选 MAG'}`}
           pagination={<PaginationControls page={page} pageCount={Math.ceil(features.data.total / QUERY_TABLE_PAGE_SIZE)} onPageChange={setPage} disabled={features.isFetching} ariaLabel="MAG 列表分页" />} />
         </> : null}
-      </CollapsibleResultSection> : null}
-      {view === 'distribution' ? <CollapsibleResultSection ref={sampleSection} title="样本丰度明细" storageKey="admeta:mag:distribution-samples:fold" className="result-section--table"
+      </ChartTableAction> : null}
+      {view === 'distribution' ? <ChartTableAction title="样本丰度明细" open={samplesOpen} onOpenChange={setSamplesOpen}
         summary={`${data.samples.length} 个样本 · AD ${audit.groupCounts.AD} / NC ${audit.groupCounts.NC}`}
         actions={<button type="button" className="analysis-button" onClick={() => downloadDistributionCsv(data)}>下载当前 MAG 样本丰度 CSV</button>}>
-        <SampleTable items={data.samples} distribution selectedSample={selectedSample} />
-      </CollapsibleResultSection> : null}
-      {view === 'mapping' ? <CollapsibleResultSection title="样本映射明细" storageKey="admeta:mag:mapping-samples:fold" className="result-section--table"
+        <SampleTable items={data.samples} distribution selectedSample={selectedSample} sampleRow={sampleRow} />
+      </ChartTableAction> : null}
+      {view === 'mapping' ? <ChartTableAction title="样本映射明细"
         summary={`${data.items.length} 个样本 · 丰度 > ${audit.filters.abundanceThresholdPercent}%`}>
         <div className="mag-stat-grid mag-mapping-summary" aria-label="映射证据摘要">
         {['AD', 'NC'].map(group => { const rows = data.items.filter(row => row.disease === group); const average = key => rows.length ? rows.reduce((total, row) => total + row[key], 0) / rows.length : null;
           return <span key={group}><strong>{group} · {rows.length} 样本</strong>平均映射 {number(average('mappedPercent'))}% · 平均超阈值 {number(average('aboveThresholdMagCount'))} 个 MAG</span>; })}
         </div><SampleTable items={data.items} />
-      </CollapsibleResultSection> : null}
+      </ChartTableAction> : null}
       {view === 'taxonomy' ? <div className="mag-stat-grid" aria-label="MAG 分类统计">
         <span><strong>{data.distinctTaxonCount}</strong> 个所选层级分类</span>
         <span><strong>{data.resolvedMagCount}</strong> 个已解析</span>
@@ -414,7 +413,7 @@ export default function MagWorkspaceResults({ overview, scope, view, setView, se
         <span><strong>{data.summary.referenceBandCount}</strong> 个位于参考区间</span>
         <span><strong>{number(data.summary.completenessMinPercent)}–{number(data.summary.completenessMaxPercent)}%</strong> 完整度</span>
         <span><strong>{number(data.summary.contaminationMinPercent)}–{number(data.summary.contaminationMaxPercent)}%</strong> 污染率</span>
-      </div><ResultDisclosure title="质量参考区间与判读"><p>{data.referenceBand.label}；图中阈值不替代包含 rRNA/tRNA 等条件的完整 MIMAG 质量标准。</p></ResultDisclosure>
+      </div><ChartSupplement><ResultAction kind="info" title="质量参考区间与判读"><p>{data.referenceBand.label}；图中阈值不替代包含 rRNA/tRNA 等条件的完整 MIMAG 质量标准。</p></ResultAction></ChartSupplement>
         <MagCatalogExplorer revision={staticParams.revision} kind="quality" selected={brushSelection} onSelect={onDetail} /></> : null}
     </> : null}
   </ChartFrame>);

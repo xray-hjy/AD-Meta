@@ -1,3 +1,5 @@
+import { WorkspaceSlot } from '../../../../shared/charts/frame/WorkspaceSlots';
+import ChartSupplement from '../../../../shared/charts/frame/ChartSupplement';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import ReactECharts from '../../../../shared/charts/echarts/HeatmapEChart';
 import '../../../../shared/charts/echarts/CartesianEChart';
@@ -14,6 +16,7 @@ import { NumericHeatmapSurface } from '../../../../shared/charts/heatmap/Heatmap
 import { numericHeatmapOption } from '../../../../shared/charts/heatmap/heatmapPresentation';
 import ClientDataTable from '../../../../shared/data-display/ClientDataTable';
 import ResultDisclosure from '../../../../shared/data-display/ResultDisclosure';
+import ResultAction from '../../../../shared/data-display/ResultAction';
 import SegmentedControl from '../../../../shared/ui/selection/SegmentedControl';
 import StyledSelect from '../../../../shared/ui/selection/StyledSelect';
 import { DETECTION_SORTS, detectionRows, filterDetection, parseDetectionIds, detectionPercent as pct, detectionTooltip } from './detectionResearch';
@@ -40,13 +43,17 @@ export default function DetectionHeatmap({ data, projection, ranking, onInspectK
   const all = (data?.rankedDisplay?.mode ?? ranking?.mode) === 'all';
   const [view, setView] = useState('heatmap'), [sort, setSort] = useState('gap'), [search, setSearch] = useState(''), [field, setField] = useState('overall');
   const styleField = STYLE_FIELDS[view];
-  const [minimum, setMinimum] = useState(0), [maximum, setMaximum] = useState(100), [manual, setManual] = useState(null), [batch, setBatch] = useState(''), [message, setMessage] = useState(''), [page, setPage] = useState(0), [pageSize, setPageSize] = useState(25), [focused, setFocused] = useState('');
+  const [minimum, setMinimum] = useState(0), [maximum, setMaximum] = useState(100), [manual, setManual] = useState(null), [batch, setBatch] = useState(''), [message, setMessage] = useState(null), [page, setPage] = useState(0), [pageSize, setPageSize] = useState(25), [focused, setFocused] = useState('');
   const rankKey = projection?.projectionKey ?? `${all}:${top}`;
   const pool = manual?.key === rankKey ? manual.ids : null;
-  const setPool = next => setManual(previous => ({
-    key: rankKey, ids: typeof next === 'function' ? next(previous?.key === rankKey ? previous.ids : null) : next,
-  }));
+  const setPool = next => {
+    setMessage(null);
+    setManual(previous => ({
+      key: rankKey, ids: typeof next === 'function' ? next(previous?.key === rankKey ? previous.ids : null) : next,
+    }));
+  };
   const chartRef = useRef(null), host = useRef(null);
+  const [tableOpen, setTableOpen] = useState(false);
   const [plotWidth, setPlotWidth] = useState(0);
   const filters = { search, field, minimum, maximum, sort };
   const filtered = useMemo(() => filterDetection(rows, { search, field, minimum, maximum, sort }), [rows, search, field, minimum, maximum, sort]);
@@ -55,8 +62,9 @@ export default function DetectionHeatmap({ data, projection, ranking, onInspectK
     return rows.filter(row => row.chartRank > 0 && row.chartRank <= data.rankedDisplay.selectedCount)
       .sort((a, b) => a.chartRank - b.chartRank).map(row => row.koId);
   }, [data, rows]);
-  const ids = pool ?? defaultIds, byId = new Map(rows.map(r => [r.koId, r]));
-  const selected = useMemo(() => { const index = new Map(rows.map(r => [r.koId,r])); return ids.map(id => index.get(id)).filter(Boolean); }, [ids,rows]);
+  const ids = pool ?? defaultIds;
+  const byId = useMemo(() => new Map(rows.map(row => [row.koId, row])), [rows]);
+  const selected = useMemo(() => ids.map(id => byId.get(id)).filter(Boolean), [ids, byId]);
   const ordered = useMemo(() => pool == null && sort === 'gap' ? selected : filterDetection(selected, { sort, minimum: -100, maximum: 100 }), [selected, sort, pool]);
   const pages = Math.max(1, Math.ceil(ordered.length / pageSize));
   const currentPage = Math.min(page?.key === rankKey ? page.index : 0, pages - 1);
@@ -87,10 +95,13 @@ export default function DetectionHeatmap({ data, projection, ranking, onInspectK
       series: [...shown.map((r,i) => ({ type: 'line', silent: true, symbol: 'none', lineStyle: { color: '#94a3b8' }, data: [[r.adDetectionRate * 100, i], [r.ncDetectionRate * 100, i]] })),
         ...['AD','NC'].map((g,i) => ({ name: g, type: 'scatter', symbolSize: 9, itemStyle: { color: colors[g] }, data: shown.map((r,j) => ({ value: [(i ? r.ncDetectionRate : r.adDetectionRate) * 100,j], row: r })) }))] };
   }, [view, filtered, shown, search, plotWidth, groupPalette, ratePalette]);
-  const height = view === 'scatter' ? 520 : Math.max(360, shown.length * 30 + 125);
+  const rowHeight = view === 'gap' ? 24 : 30;
+  const height = view === 'scatter' ? 520 : Math.max(360, shown.length * rowHeight + 125);
+  const screenHeight = view === 'scatter' ? 'clamp(520px, 56dvh, 680px)'
+    : `clamp(${height}px, 56dvh, ${Math.max(height, Math.min(700, shown.length * (rowHeight + 10) + 145))}px)`;
   useEffect(() => {
     const element = host.current; if (!element) return undefined;
-    let frame; const resize = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { setPlotWidth(element.clientWidth); const c = chartRef.current?.getEchartsInstance?.(); if (c && !c.isDisposed()) c.resize({ width: element.clientWidth, height }); }); };
+    let frame; const resize = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { setPlotWidth(element.clientWidth); const c = chartRef.current?.getEchartsInstance?.(); if (c && !c.isDisposed()) c.resize({ width: element.clientWidth, height: element.clientHeight }); }); };
     const observer = new ResizeObserver(resize); observer.observe(element); resize(); return () => { observer.disconnect(); cancelAnimationFrame(frame); };
   }, [height]);
   const record = { datasetRevision: projection?.datasetRevision, projectionKey: projection?.projectionKey, scope: projection?.scope, groups: data?.groups, samples: data?.samples,
@@ -124,11 +135,11 @@ export default function DetectionHeatmap({ data, projection, ranking, onInspectK
       }),
     }),
   };
-  const chart = <ReactECharts ref={chartRef} option={option} notMerge style={{ width: '100%', height }} ariaLabel="KO 检出率比较图" showDataTable={false}
+  const chart = <ReactECharts ref={chartRef} option={option} notMerge style={{ width: '100%', height: screenHeight }} ariaLabel="KO 检出率比较图" showDataTable={false}
     onEvents={{ click: p => { if (p.data?.row) setFocused(p.data.row.koId); }, brushSelected: e => {
       const indices = e.batch?.[0]?.selected?.[0]?.dataIndex || [];
-      setMessage(`已框选 ${indices.length} 项`);
       if (indices.length) add(indices.map(index => filtered[index].koId));
+      setMessage({ key: rankKey, brush: `已框选 ${indices.length} 项` });
     } }} />;
   return <section className="detection-research" aria-label="KO 检出率研究工作区">
     <ChartContextBar label="检出口径与读图说明" summary={<>
@@ -141,49 +152,65 @@ export default function DetectionHeatmap({ data, projection, ranking, onInspectK
       <p>已核验通路关联可在 KO 详情中查看。对象池仅使用明确选取的编号。</p>
       <p>统计明细记录快捷排名首批。对象池、排序和翻页后的结果可在图表工具栏下载。</p>
     </ChartContextBar>
-    <div className="detection-controls detection-controls--settings" role="group" aria-label="检出候选筛选与选取">
-      <label>搜索 KO<input aria-label="搜索检出 KO" value={search} onChange={e => setSearch(e.target.value)} /></label>
-      <label>筛选指标<StyledSelect aria-label="检出率筛选指标" value={field} onChange={e => { setField(e.target.value); setMinimum(e.target.value === 'gap' ? -100 : 0); }}>
-        {[['overall', '总体检出率 %'], ['ad', 'AD 检出率 %'], ['nc', 'NC 检出率 %'], ['gap', 'AD−NC 百分点']].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </StyledSelect></label>
-      <label>下限<input aria-label="检出率下限" type="number" min={-100} max={100} value={minimum} onChange={e => setMinimum(Number(e.target.value))} /></label>
-      <label>上限<input aria-label="检出率上限" type="number" min={-100} max={100} value={maximum} onChange={e => setMaximum(Number(e.target.value))} /></label>
-      <label>排序<StyledSelect aria-label="检出对象排序" value={sort} onChange={e => setSort(e.target.value)}>
-        {Object.entries(DETECTION_SORTS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </StyledSelect></label>
-      <button type="button" className="analysis-button" onClick={() => { setPool(filtered.slice(0, all ? filtered.length : top).map(row => row.koId)); selectPage(0); }}>
-        {all ? '选取全部筛选匹配' : `按筛选与排序选取 Top ${top}`}
-      </button>
-      <button type="button" className="analysis-button" onClick={() => { setPool(null); selectPage(0); }}>{all ? '恢复快捷全部匹配' : '恢复快捷 Top N'}</button>
-      {manual?.ids && manual.key !== rankKey && <button type="button" className="analysis-button"
-        onClick={() => { setPool(manual.ids); selectPage(0); }}>恢复手动对象池</button>}
+    <div className="detection-tools">
+      <label className="detection-search">搜索 KO
+        <input type="search" aria-label="搜索检出 KO" placeholder="输入 KO 编号" value={search} onChange={e => setSearch(e.target.value)} />
+      </label>
+      <ResultDisclosure title="筛选与排序" summary={`匹配 ${filtered.length} 项 · ${DETECTION_SORTS[sort]}`}>
+        <div className="detection-controls detection-controls--settings" role="group" aria-label="检出候选筛选与选取">
+          <label>筛选指标<StyledSelect aria-label="检出率筛选指标" value={field} onChange={e => { setField(e.target.value); setMinimum(e.target.value === 'gap' ? -100 : 0); }}>
+            {[['overall', '总体检出率 %'], ['ad', 'AD 检出率 %'], ['nc', 'NC 检出率 %'], ['gap', 'AD−NC 百分点']].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </StyledSelect></label>
+          <label>排序<StyledSelect aria-label="检出对象排序" value={sort} onChange={e => setSort(e.target.value)}>
+            {Object.entries(DETECTION_SORTS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </StyledSelect></label>
+          <label>下限<input aria-label="检出率下限" type="number" min={-100} max={100} value={minimum} onChange={e => setMinimum(Number(e.target.value))} /></label>
+          <label>上限<input aria-label="检出率上限" type="number" min={-100} max={100} value={maximum} onChange={e => setMaximum(Number(e.target.value))} /></label>
+          <button type="button" className="analysis-button" onClick={() => { setPool(filtered.slice(0, all ? filtered.length : top).map(row => row.koId)); selectPage(0); }}>
+            {all ? '选取全部筛选匹配' : `按筛选与排序选取 Top ${top}`}
+          </button>
+          <button type="button" className="analysis-button" onClick={() => { setPool(null); selectPage(0); }}>{all ? '恢复快捷全部匹配' : '恢复快捷 Top N'}</button>
+          {manual?.ids && manual.key !== rankKey && <button type="button" className="analysis-button"
+            onClick={() => { setPool(manual.ids); selectPage(0); }}>恢复手动对象池</button>}
+        </div>
+      </ResultDisclosure>
+      <ResultDisclosure title="手动对象池与批量编号" summary={`已选 ${selected.length} 项`}>
+        <div className="detection-controls">
+          <label>批量输入 KO 编号<textarea rows={1} aria-label="批量检出 KO 编号" value={batch} onChange={e => { setBatch(e.target.value); setMessage(null); }} /></label>
+          <button type="button" className="analysis-button" disabled={!batch.trim()} onClick={() => {
+            const parsed = parseDetectionIds(batch, rows);
+            const current = new Set(ids);
+            const additions = parsed.valid.filter(id => !current.has(id));
+            const duplicates = parsed.valid.length - additions.length;
+            if (additions.length) add(additions);
+            setMessage({ key: rankKey, batch: `已加入 ${additions.length} 项${duplicates ? `，已在池中 ${duplicates} 项` : ''}；未知编号 ${parsed.unknown.join('、') || '无'}` });
+          }}>加入对象池</button>
+          <button type="button" className="analysis-button" disabled={!selected.length} onClick={() => setPool([])}>清空对象池</button>
+        </div>
+        {message?.key === rankKey && message.batch && <p className="detection-batch-note" role="status">{message.batch}</p>}
+        <div className="detection-pool">
+          {(selected.length > 50 ? shown : selected).map(row => <button type="button" className="analysis-button" key={row.koId} onClick={() => setPool(ids.filter(id => id !== row.koId))}>
+            移除 {row.koId} {row.chartRank > 0 && <span className="ranked-result-badge" aria-label={`全局排名 ${row.chartRank}`}>Top {row.chartRank}</span>}
+          </button>)}
+        </div>
+      </ResultDisclosure>
     </div>
-    <ResultDisclosure title="手动对象池与批量编号" summary={`已选 ${selected.length} 项`}>
-      <div className="detection-controls">
-        <label>批量输入 KO 编号<textarea aria-label="批量检出 KO 编号" value={batch} onChange={e => setBatch(e.target.value)} /></label>
-        <button type="button" className="analysis-button" onClick={() => {
-          const parsed = parseDetectionIds(batch, rows);
-          add(parsed.valid); setMessage(`已加入 ${parsed.valid.length} 项；未知编号 ${parsed.unknown.join('、') || '无'}`);
-        }}>加入对象池</button>
-        <button type="button" className="analysis-button" onClick={() => setPool([])}>清空对象池</button>
-      </div>
-      <div className="detection-pool">
-        {(selected.length > 50 ? shown : selected).map(row => <button type="button" className="analysis-button" key={row.koId} onClick={() => setPool(ids.filter(id => id !== row.koId))}>
-          移除 {row.koId} {row.chartRank > 0 && <span className="ranked-result-badge" aria-label={`全局排名 ${row.chartRank}`}>Top {row.chartRank}</span>}
-        </button>)}
-      </div>
-    </ResultDisclosure>
+    {search && view !== 'scatter' && <p className="detection-search-note" role="status">
+      匹配 {filtered.length} 项。打开「筛选与排序」选取候选后更新对象池。
+    </p>}
     <div className="detection-plot">
       <div className="detection-plot__header chart-toolbar-line">
         <SegmentedControl className="detection-segments" role="group" aria-label="检出率图形类型">
           {Object.entries(VIEWS).map(([value, label]) => <button type="button" key={value} aria-pressed={view === value} onClick={() => setView(value)}>{label}</button>)}
         </SegmentedControl>
-        <div className="chart-frame__action-strip chart-frame__action-strip--fill" role="group" aria-label="检出率图表工具">
+        <WorkspaceSlot name="style">
           {styleField && <ChartStyleToolbar fields={[styleField]} values={{ palette: groupPalette.value, heatPalette: ratePalette.value }}
             onChange={preferences.update} onReset={() => preferences.update(styleField.key, styleField.options[0].value)} />}
+        </WorkspaceSlot>
+        <WorkspaceSlot name="tools"><div className="sheet-actions" role="group" aria-label="检出率图表工具">
           <ChartExportMenu action={imageAction} storageKey="admeta:ko-detection:export" />
           <ChartDataDownloads actions={dataActions} label="下载检出数据" description="当前页、对象池与全部源 KO 使用不同范围。工作区下方的完整结果查询仍为样本级原始记录。" />
-        </div>
+        </div></WorkspaceSlot>
       </div>
       <div className="detection-plot__controls">
         {view === 'scatter' ? <>
@@ -199,7 +226,7 @@ export default function DetectionHeatmap({ data, projection, ranking, onInspectK
           <span>第 {currentPage + 1}/{pages} 页{shown.length > 0 && ` · 显示 ${currentPage * pageSize + 1}–${currentPage * pageSize + shown.length}`}</span>
           <button type="button" className="analysis-button" disabled={currentPage === pages - 1} onClick={() => selectPage(currentPage + 1)}>下一页</button>
         </nav>}
-        {message && <span role="status">{message}</span>}
+        {view === 'scatter' && message?.key === rankKey && message.brush && <span role="status">{message.brush}</span>}
       </div>
       <div ref={host} className="detection-plot__canvas">
         {view === 'heatmap' ? <NumericHeatmapSurface>{chart}</NumericHeatmapSurface> : chart}
@@ -209,9 +236,9 @@ export default function DetectionHeatmap({ data, projection, ranking, onInspectK
         {onInspectKO && <button type="button" className="analysis-button" onClick={() => onInspectKO(focus.koId)}>查看 {focus.koId} 样本原值与统计证据</button>}
       </div>}
     </div>
-    <ResultDisclosure title="完整检出统计查询" summary={`当前匹配 ${filtered.length} 项`}>
+    <ChartSupplement><ResultAction open={tableOpen} onOpenChange={setTableOpen} title="完整检出统计查询" summary={`当前匹配 ${filtered.length} 项`}>
       <ClientDataTable rows={filtered} ariaLabel="完整 KO 检出统计" renderRow={row => <tr key={row.koId}>
-        <td><button className="analysis-button" type="button" onClick={() => setFocused(row.koId)}>{row.koId}</button>
+        <td><button className="analysis-button" type="button" onClick={() => { setFocused(row.koId); setTableOpen(false); }}>{row.koId}</button>
           {row.chartRank > 0 && row.chartRank <= data.rankedDisplay?.selectedCount &&
             <span className="ranked-result-badge" title="快捷排名的全局名次">Top {row.chartRank.toLocaleString()}</span>}</td>
         <td>{row.adDetectedSamples}/{row.adSampleCount}（{pct(row.adDetectionRate)}）</td>
@@ -219,9 +246,9 @@ export default function DetectionHeatmap({ data, projection, ranking, onInspectK
         <td>{(row.rateGap * 100).toFixed(2)}</td>
         <td><div className="detection-controls">
           <button className="analysis-button" type="button" onClick={() => add([row.koId])}>添加 {row.koId}</button>
-          {onInspectKO && <button className="analysis-button" type="button" onClick={() => onInspectKO(row.koId)}>详情 {row.koId}</button>}
+          {onInspectKO && <button className="analysis-button" type="button" onClick={() => { setTableOpen(false); onInspectKO(row.koId); }}>详情 {row.koId}</button>}
         </div></td>
       </tr>}><thead><tr>{['KO', 'AD 检出/分母（率）', 'NC 检出/分母（率）', 'AD−NC 百分点', '对象操作'].map(label => <th key={label}>{label}</th>)}</tr></thead></ClientDataTable>
-    </ResultDisclosure>
+    </ResultAction></ChartSupplement>
   </section>;
 }

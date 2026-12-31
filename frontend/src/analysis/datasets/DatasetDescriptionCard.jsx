@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 
-export default function DatasetDescriptionCard({ open, onOpenChange, subtitle = '当前数据版本、样本来源与丰度口径', children }) {
+export default function DatasetDescriptionCard({ open, onOpenChange, subtitle = '当前数据版本、样本来源与丰度口径', children, compact = false }) {
   const id = useId();
   const [localOpen, setLocalOpen] = useState(false);
   const expanded = open ?? localOpen;
@@ -8,7 +8,7 @@ export default function DatasetDescriptionCard({ open, onOpenChange, subtitle = 
     if (onOpenChange) onOpenChange(!expanded);
     else setLocalOpen(!expanded);
   };
-  return <section className="chart-frame dataset-description-card" aria-label="数据说明卡片">
+  return <section className="chart-frame dataset-description-card" aria-label="数据说明卡片" data-compact={compact || undefined}>
     <header className="chart-frame__header">
       <button type="button" className="dataset-description-card__toggle" aria-label="数据说明"
         aria-expanded={expanded} aria-controls={id} onClick={toggle}>

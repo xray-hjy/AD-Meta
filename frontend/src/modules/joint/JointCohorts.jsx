@@ -7,8 +7,11 @@ import CartesianEChart from '../../shared/charts/echarts/CartesianEChart';
 import useEChartContainerResize from '../../shared/charts/echarts/useEChartContainerResize';
 import ChartDataDownloads from '../../shared/charts/export/ChartDataDownloads';
 import ChartContextBar from '../../shared/charts/frame/ChartContextBar';
+import ChartSupplement from '../../shared/charts/frame/ChartSupplement';
+import ResultAction from '../../shared/data-display/ResultAction';
 import ChartFrame from '../../shared/charts/frame/ChartFrame';
 import CollapsibleResultSection from '../../shared/charts/frame/CollapsibleResultSection';
+import ChartTableAction from '../../shared/charts/frame/ChartTableAction';
 import { AD_NC_PALETTE_FIELD, resolveAdNcPalette } from '../../shared/charts/palettes/adNcPalettes';
 import { COLORBLIND_GROUP_COLORS, GROUP_COLORS } from '../../shared/charts/palettes/groupPalette';
 import DataTableViewport from '../../shared/data-display/DataTableViewport';
@@ -78,7 +81,7 @@ function coverageOption({ rows, view, percent, colors, values, linkedBatch, titl
         rich: { linkedBatch: { color: '#845b16', fontWeight: 'bold' } },
         formatter: label => label === linkedBatch ? `{linkedBatch|${label}}` : label } },
     series: view.names.map((name, index) => ({
-      name, type: 'bar', stack: 'sample-coverage', barMaxWidth: 27, itemStyle: { color: colors[index] },
+      name, type: 'bar', stack: 'sample-coverage', barMaxWidth: title ? 27 : 42, itemStyle: { color: colors[index] },
       labelLayout: { hideOverlap: true },
       label: { show: values, position: 'inside', color: '#111827', backgroundColor: 'rgba(255,255,255,.93)',
         borderRadius: 3, padding: [2, 4], formatter: ({ data }) => data.count && data.count / data.total >= .12
@@ -116,8 +119,8 @@ export default function JointCohorts({ context, linkedSample }) {
 
   return <ChartFrame title="队列覆盖" subtitle={`${cohortName || cohortKey} · ${runName || runKey}`} layout="document">
     <div className="joint-cohorts">
-      <CollapsibleResultSection title="样本覆盖" summary={`${formatCount(samples.length)} 个配对样本`} className="joint-cohorts__chart"
-        actions={<><ChartStyleToolbar compact fields={[paletteField, LABEL_FIELD]} values={style}
+      <CollapsibleResultSection primary title="样本覆盖" summary={`${formatCount(samples.length)} 个配对样本`} className="joint-cohorts__chart sheet-plot--bounded"
+        actions={<><ChartStyleToolbar compact foldable fields={[paletteField, LABEL_FIELD]} values={style}
           onChange={preferences.update} onReset={preferences.reset} />
           <ChartDataDownloads label="下载覆盖数据" actions={[{ label: `${view.label} CSV`, onClick: download }]}
             description="导出当前视图的分层样本数、分母和数据版本。" /></>}>
@@ -138,7 +141,7 @@ export default function JointCohorts({ context, linkedSample }) {
             </SegmentedControl>
           </div>
           <CartesianEChart {...resize} option={option} notMerge ariaLabel={`${view.label}条形图`} frameActions showDataTable={false}
-            style={{ height, width: '100%' }} exportConfig={{ fileName: `joint-cohort-${active}`,
+            style={{ height, maxHeight: height + Math.min(220, rows.length * 96), width: '100%' }} exportConfig={{ fileName: `joint-cohort-${active}`,
               buildOption: () => coverageOption({ ...plotInput, title: `${cohortName || cohortKey} · ${view.label}`,
                 subtitle: `${runKey} · ${percent ? `比例分母为${view.denominator}` : '单位为样本数'}` }),
               menu: { ...jointImageExportMenu('导出覆盖图', `导出当前「${view.label}」图形。`), text: '导出图像',
@@ -146,7 +149,7 @@ export default function JointCohorts({ context, linkedSample }) {
             }} />
         </div>
       </CollapsibleResultSection>
-      <CollapsibleResultSection title={`${view.label}明细`} className="result-section--table" summary={`${rows.length} 项`}>
+      <ChartTableAction title={`${view.label}明细`} summary={`${rows.length} 项`}>
         <DataTableViewport ariaLabel={`${view.label}数据表`} maxHeight={440}>
           <thead><tr><th scope="col">{active === 'batches' ? '批次' : active === 'layers' ? '数据层' : '协变量'}</th>
             <th scope="col">样本数</th>{view.names.map(name => <th key={name} scope="col">{name} n（%）</th>)}</tr></thead>
@@ -155,8 +158,8 @@ export default function JointCohorts({ context, linkedSample }) {
             <td>{formatCount(row.total)}</td>
             {row.counts.map((count, index) => <td key={view.names[index]}>{formatCount(count)}（{formatShare(count, row.total)}）</td>)}</tr>)}</tbody>
         </DataTableViewport>
-      </CollapsibleResultSection>
-      <CollapsibleResultSection title="数据来源与修订" summary={runName || runKey}>
+      </ChartTableAction>
+      <ChartSupplement><ResultAction kind="info" title="数据来源与修订" summary={runName || runKey}>
         <div className="joint-cohorts__sources">
           {MATERIALS.map(([axis, label]) => <div key={axis} className="joint-cohorts__source">
             <h4>{label}</h4>
@@ -179,7 +182,7 @@ export default function JointCohorts({ context, linkedSample }) {
             </dl>
           </div>
         </div>
-      </CollapsibleResultSection>
+      </ResultAction></ChartSupplement>
       <div className="joint-cohorts__footer">
         <Link className="analysis-button" to="/reference/gmrepo">浏览外部参考队列</Link>
         <p>跨队列对照需要具备可配对的样本和一致的特征口径。此页展示当前分析版本的队列。</p>

@@ -24,9 +24,13 @@ export default function MagCatalogExplorer({ revision, kind, rank, taxon, shownT
       && (exactId ? row.magId.toLowerCase() === query.trim().toLowerCase() : searchable.includes(query.trim().toLowerCase()));
   }); }, [catalog.data, rank, taxon, shownTaxa, selected, query, band]);
   return <section className="mag-catalog-explorer" aria-label="目录 MAG 明细">
-    <div className="mag-section-heading"><div><span className="mag-kicker">目录证据 · 点击 MAG 查看详情</span><h3>{taxon || (kind === 'quality' ? '质量与组装明细' : '分类成员')}</h3></div><span>{rows.length} 个 MAG{selected.length ? ' · 来自框选' : ''}</span></div>
-    <div className="analysis-filter-form"><label>检索目录<MagSearchInput revision={revision} label="检索目录 MAG" value={query} onChange={setQuery} placeholder="MAG ID / 分类名称" /></label>
-      {kind === 'quality' && <label>参考区间<StyledSelect aria-label="质量参考区间筛选" value={band} onChange={event => setBand(event.target.value)}><option value="all">全部代表 MAG</option><option value="reference">完整度≥90% 且污染率≤5%</option><option value="remaining">其余已筛选代表 MAG</option></StyledSelect></label>}
+    <div className="mag-catalog-explorer__toolbar">
+      <h3>{taxon || (kind === 'quality' ? '质量与组装明细' : '分类成员')}</h3>
+      <span>{rows.length} 个 MAG{selected.length ? ' · 来自框选' : ''}</span>
+      <span>目录证据 · 点击 MAG 查看详情</span>
+      <div className="analysis-filter-form"><label>检索目录<MagSearchInput revision={revision} label="检索目录 MAG" value={query} onChange={setQuery} placeholder="MAG ID / 分类名称" /></label>
+        {kind === 'quality' && <label>参考区间<StyledSelect aria-label="质量参考区间筛选" value={band} onChange={event => setBand(event.target.value)}><option value="all">全部代表 MAG</option><option value="reference">完整度≥90% 且污染率≤5%</option><option value="remaining">其余已筛选代表 MAG</option></StyledSelect></label>}
+      </div>
     </div>
     {catalog.isPending ? <LoadingState message="正在读取目录证据…" /> : catalog.error ? <ErrorState message={catalog.error.message} onRetry={catalog.refetch} /> : rows.length === 0 ? <p role="status">当前筛选没有匹配的 MAG。</p> : <ClientDataTable rows={rows} ariaLabel="分类与质量 MAG 列表"
       renderRow={row => <tr key={row.magId}><td><button type="button" className="analysis-text-button" onClick={() => onSelect(row.magId)}>{row.magId}</button></td>

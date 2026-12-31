@@ -8,6 +8,7 @@ function scrollParents(element) {
   const parents = [];
   const root = document.scrollingElement || document.documentElement;
   for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+    if (parent.tagName === 'DIALOG') return parents;
     if (parent !== root && parent !== document.body && /(auto|scroll|overlay)/.test(getComputedStyle(parent).overflowY)) parents.push(parent);
   }
   parents.push(root);
@@ -93,7 +94,11 @@ export default function DataTableViewport({
   const fitFooter = footer && visibleRows === rowHeights.length;
   const classes = ['data-table-viewport', className].filter(Boolean).join(' ');
   const style = resizable
-    ? { '--data-table-header-height': `${headerHeight}px`, maxHeight: 'none', height: viewportHeight && !fitFooter ? `${viewportHeight + viewportPadding}px` : undefined }
+    ? {
+      '--data-table-header-height': `${headerHeight}px`,
+      maxHeight: expanded ? 'none' : 'var(--data-table-preview-limit, none)',
+      height: viewportHeight && !fitFooter ? `${viewportHeight + viewportPadding}px` : undefined,
+    }
     : maxHeight
     ? { '--data-table-viewport-max-height': typeof maxHeight === 'number' ? `${maxHeight}px` : maxHeight }
     : undefined;
@@ -113,7 +118,16 @@ export default function DataTableViewport({
       {footer ? <div className="data-table-viewport__footer">{footer}</div> : null}
     </div>
   );
-  if (!resizable) return table;
+  if (!resizable) {
+    if (!description && !pagination) return table;
+    return <div className="data-query-table data-query-table--fit">
+      {table}
+      {description && <div className="data-query-table__description">{description}</div>}
+      {pagination && <div className="data-query-table__bar">
+        <div className="data-query-table__pagination">{pagination}</div>
+      </div>}
+    </div>;
+  }
 
   const setMaximum = value => {
     setMaximumRows(Math.max(DEFAULT_ROWS, Math.min(QUERY_TABLE_PAGE_SIZE, value)));

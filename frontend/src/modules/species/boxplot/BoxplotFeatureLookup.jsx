@@ -10,6 +10,8 @@ import LoadingState from '../../../shared/ui/feedback/LoadingState';
 import EntityLookupDialog, { LookupIcon } from '../../../shared/ui/selection/EntityLookupDialog';
 import '../../../shared/ui/selection/selection-controls.css';
 
+import { useLookupBatch } from './useLookupBatch';
+
 const PAGE_SIZE = 25;
 const nameOf = feature => feature.shortName || feature.fullName || feature.featureId;
 
@@ -70,10 +72,13 @@ function LookupDialog({ projection, featureLookup, items, onLocate, onClose, fea
   const queriedMappings = useSpeciesMappings(!evidenceEnabled || pageMappings ? [] : rows, { runKey, artifactKey });
   const mappings = pageMappings ? { data: pageMappings } : queriedMappings;
 
+  const batch = useLookupBatch({ runKey, artifactKey, request, catalogKey, rows, total, poolById,
+    maxSelected, onPoolChange, setNotice, disabled: Boolean(loading || error || applying) });
+
   function changeFilter(setFilter, value) {
     setFilter(value);
     setPagination({ key: '', page: 1 });
-    setNotice('');
+    setNotice(batch.selection.size ? '筛选条件已更改，已清空查找列表中的勾选。' : '');
   }
 
   useEffect(() => {
@@ -108,9 +113,9 @@ function LookupDialog({ projection, featureLookup, items, onLocate, onClose, fea
           : <span>{error ? `${featureLabel}目录加载失败` : `${total.toLocaleString('zh-CN')} 个${hasCriteria ? '匹配结果' : featureLabel}`}</span>}
         <span>当前图表 {items.length} 个 · 对象池 {pool.length} 个</span>
         {evidenceEnabled && <SpeciesMappingNotice mappings={mappings} />}
-      </>} resultsRef={results} resultsLabel={`${featureLabel}查询结果`} busy={loading} footer={<>
-        <span role="status">{notice || applyHint || `在研究对象区应用选择后，图表会按已勾选的${featureLabel}更新。`}</span>
-        <PaginationControls page={page} pageCount={pageCount} ariaLabel={`${featureLabel}查询分页`} disabled={loading || Boolean(error)}
+      </>} toolbar={batch.toolbar} resultsRef={results} resultsLabel={`${featureLabel}查询结果`} busy={loading} footer={<>
+        <span role="status">{notice || (batch.selection.size > 0 ? '翻页保留勾选，切换筛选条件会清空。按住 Shift 可在本页连续选择。' : '') || applyHint || `在研究对象区应用选择后，图表会按已勾选的${featureLabel}更新。`}</span>
+        <PaginationControls page={page} pageCount={pageCount} ariaLabel={`${featureLabel}查询分页`} disabled={loading || Boolean(error) || batch.busy}
           onPageChange={next => setPagination({ key: pageKey, page: next })} />
       </>}>
         {error ? <div className="entity-lookup__empty" role="alert"><span>{error}</span>
@@ -122,7 +127,10 @@ function LookupDialog({ projection, featureLookup, items, onLocate, onClose, fea
           const rank = globalRanks ? globalRanks[id] : rankLimit != null
             ? feature.rank <= rankLimit ? feature.rank : null
             : isRanked && plotted ? feature.rank : null;
-          return <div className="entity-lookup__row" role="listitem" tabIndex={-1} key={id}>
+          return <div className="entity-lookup__row" role="listitem" tabIndex={-1} key={id} data-checked={batch.selection.has(id) || undefined}>
+            <input type="checkbox" className="lookup-choice" aria-label={`选择 ${name}`} title="按住 Shift 点击可连续勾选本页多项"
+              checked={batch.selection.has(id)} disabled={batch.locked}
+              onChange={event => batch.toggle(feature, event.nativeEvent.shiftKey)} />
             <div className="entity-lookup__identity">
               <strong>{name}</strong>
               {feature.fullName && feature.fullName !== name && <small title={feature.fullName}>{feature.fullName}</small>}
@@ -134,7 +142,7 @@ function LookupDialog({ projection, featureLookup, items, onLocate, onClose, fea
                   onClick={() => { dialog.current.close(); onLocate(id); }}>定位分面</button>}
                 {!plotted && rank > 0 && onRankPage && <button type="button" className="analysis-button" aria-label={`定位排名结果 ${name}`}
                   onClick={() => { dialog.current.close(); onRankPage(rank); }}>定位结果页</button>}
-                {!poolItem && <button type="button" className="analysis-button" aria-label={`快捷加入对象池 ${name}`} disabled={applying}
+                {!poolItem && <button type="button" className="analysis-button" aria-label={`快捷加入对象池 ${name}`} disabled={batch.locked}
                   onClick={event => {
                     event.currentTarget.closest('[role="listitem"]')?.focus({ preventScroll: true });
                     onPoolChange(current => addFeatureToPool(current, feature, maxSelected));
@@ -151,10 +159,10 @@ function LookupDialog({ projection, featureLookup, items, onLocate, onClose, fea
     </EntityLookupDialog>;
 }
 
-export default function BoxplotFeatureLookup({ featureLabel = '物种', evidenceEnabled = true, maxSelected = MAX_PLOTTED_FEATURES, disabled = false, ...props }) {
+export default function BoxplotFeatureLookup({ triggerRef, featureLabel = '物种', evidenceEnabled = true, maxSelected = MAX_PLOTTED_FEATURES, disabled = false, ...props }) {
   const [open, setOpen] = useState(false);
   return <>
-    <button type="button" className="analysis-button entity-lookup-trigger" aria-haspopup="dialog" disabled={disabled} onClick={() => setOpen(true)}>
+    <button ref={triggerRef} type="button" className="analysis-button entity-lookup-trigger" aria-haspopup="dialog" disabled={disabled} onClick={() => setOpen(true)}>
       <LookupIcon />
       查找{featureLabel}
     </button>

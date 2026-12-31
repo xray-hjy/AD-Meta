@@ -10,12 +10,11 @@
   gap: 28px;
   height: var(--home-header-height);
   padding: 0 clamp(20px, 4vw, 80px);
-  background: rgba(255,255,255,.94);
+  background: #fff;
   border: 0;
   border-bottom: 1px solid var(--line);
   border-radius: 0;
   box-shadow: 0 2px 12px rgba(26,53,94,.045);
-  backdrop-filter: blur(16px);
 }
 
 .admeta-home .brand {
@@ -41,12 +40,22 @@
   font-size: 13px;
   font-weight: 700;
 }
-.admeta-home .header-nav a {
+.admeta-home .header-nav a, .admeta-home .home-jump button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
   text-decoration: none;
   color: #4a5870;
   white-space: nowrap;
 }
-.admeta-home .header-nav a:hover { color: var(--blue); }
+.admeta-home .header-nav a:hover,
+.admeta-home .home-jump button:is(:hover, [aria-expanded="true"]) { color: var(--blue); }
+.admeta-home:has(> main > [data-home-section="foundation"][data-home-active]) .header-nav > [href="#home-evidence"],
+.admeta-home:has(> main > [data-home-section="showcase"][data-home-active]) .header-nav > [href="#home-showcase"] {
+  color: var(--blue);
+  box-shadow: inset 0 -2px var(--blue);
+}
 .admeta-home .header-cta {
   border: 1px solid #b9ccef;
   border-radius: 9px;
@@ -55,15 +64,79 @@
 }
 .admeta-home .header-cta:hover { background: var(--blue-soft); }
 
+.admeta-home .home-jump { position: relative; }
+.admeta-home .home-jump button { background: none; border: 0; border-radius: 6px; padding: 0; }
+.admeta-home .home-jump button:focus-visible { outline-width: 2px; }
+.admeta-home .home-jump button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.admeta-home .home-jump-links {
+  position: absolute;
+  top: calc(50% + var(--home-header-height) / 2 + 6px);
+  left: -12px;
+  width: min(328px, 100vw - 24px);
+  max-height: calc(100dvh - var(--home-header-height) - 20px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 12px 34px rgba(23,49,93,.15);
+  font-size: 13px;
+}
+.admeta-home .home-jump-columns, .admeta-home .home-jump-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  column-gap: 4px;
+}
+.admeta-home .home-jump-columns { font-size: 12px; color: var(--muted); margin: 4px 0; }
+.admeta-home .home-jump-columns span { padding-inline: 10px; }
+.admeta-home .home-jump-row + .home-jump-row, .admeta-home .home-jump-foundation {
+  border-top: 1px solid #edf1f8;
+}
+.admeta-home .home-jump-links a {
+  padding: 6px 10px;
+  min-height: 42px;
+  white-space: normal;
+  border-radius: 7px;
+  scroll-margin: 6px;
+}
+.admeta-home .home-jump-row a:first-child::before {
+  content: '';
+  flex: 0 0 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--chapter-accent);
+  margin-right: 4px;
+}
+.admeta-home .home-jump-row a:last-child { color: var(--blue); justify-content: space-between; }
+.admeta-home .home-jump-links a:is(:hover, :focus-visible) { background: var(--blue-soft); }
+@media (min-width: 761px) {
+  .admeta-home .header-nav .home-jump-foundation { display: none; }
+}
+@keyframes admeta-home-jump-in {
+  from { opacity: 0; transform: translateY(-5px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .admeta-home[data-static="false"] .home-jump-links { animation: admeta-home-jump-in .14s ease-out; }
+  .admeta-home[data-static="false"] .home-jump button svg { transition: transform .14s ease-out; }
+}
 @media (max-width: 900px) {
   .admeta-home .site-header { gap: 16px; }
   .admeta-home .header-nav { gap: 14px; font-size: 12px; }
 }
+@media (max-width: 760px) {
+  .admeta-home .header-nav > a:not(.header-cta):not(.header-reference) { display: none; }
+  .admeta-home .home-jump { position: static; }
+  .admeta-home .home-jump-links { left: auto; top: calc(100% + 7px); right: 12px; }
+}
 @media (max-width: 640px) {
-  .admeta-home .site-header { gap: 12px; padding-inline: 13px; }
-  .admeta-home .brand { font-size: 15px; }
+  .admeta-home .site-header { gap: 8px; padding-inline: 12px; }
+  .admeta-home .brand { font-size: 15px; gap: 6px; }
   .admeta-home .brand img, .admeta-home .brand-mark { width: 31px; height: 31px; }
-  .admeta-home .header-nav { gap: 8px; font-size: 11px; }
-  .admeta-home .header-nav a:not(.header-cta):not(.header-reference) { display: none; }
+  .admeta-home .header-nav { gap: 10px; }
   .admeta-home .header-cta { padding: 8px 10px; }
+}
+@media (max-width: 420px) {
+  .admeta-home .header-nav .header-reference { display: none; }
 }

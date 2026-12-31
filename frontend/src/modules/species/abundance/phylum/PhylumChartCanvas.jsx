@@ -24,12 +24,14 @@ export default function PhylumChartCanvas({ option, view }) {
   const gridTop = Math.max(option.grid.top, option.legend.show ? legendGridTop : 0);
   const plotHeight = Math.max(260, itemCount * (option.yAxis.axisLabel.fontSize + 6));
   const minHeight = Math.max(520, gridTop + option.grid.bottom + plotHeight);
+  const autoLimit = { stacked: 600, samples: 740, heatmap: 180 + itemCount * 34, difference: 160 + itemCount * 42 };
   const samplePosition = percent => 1 + Math.round(percent / 100 * (columns - 1));
 
   const chart = <EChartDataZoomViewport chart={HeatmapEChart} option={option} showNavigation={hasPreview} showZoomToolbar={hasPreview}
+    navigationAxis={view === 'heatmap' ? 'both' : 'x'}
     formatRange={({ start, end }) => `${samplePosition(start)}–${samplePosition(end)} / ${columns} 个样本`}
     onLayout={option.legend.show ? fitLegendRows : undefined}
-    minHeight={minHeight} preferredHeight={600} maxHeight={Math.max(800, minHeight)} minWidth={view === 'heatmap' ? 720 : 640}
+    minHeight={minHeight} preferredHeight={600} maxHeight={Math.max(minHeight, Math.min(780, autoLimit[view] ?? 680))} minWidth={view === 'heatmap' ? 720 : 640}
     ariaLabel="门级图形画布，窄屏可左右滚动"
     chartProps={{
       style: { height: '100%', width: '100%' }, notMerge: true, showDataTable: false, frameActions: true,

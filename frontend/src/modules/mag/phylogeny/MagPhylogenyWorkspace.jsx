@@ -46,12 +46,12 @@ export default function MagPhylogenyWorkspace({ overview, onDetail }) {
         {view === 'tracks' && <><label>分支排布<StyledSelect value={mode} onChange={e => setMode(e.target.value)}><option value="topology">拓扑层级</option><option value="length">累计原始分支长度</option></StyledSelect></label>
           <label>功能检索<input value={draftQuery} onChange={e => setDraftQuery(e.target.value)} placeholder="KO / 描述" /></label><label>固定 KO<input value={draftFeatures} onChange={e => setDraftFeatures(e.target.value)} placeholder="逗号分隔，最多展示 8 项" /></label><button className="analysis-button analysis-button--primary" type="submit">应用功能</button></>}
       </form>}>
-    <CollapsibleResultSection title="系统发育与研究证据" summary={current && `${current.leafIds.length} 个叶节点`} storageKey="admeta:mag:phylogeny-tracks:fold">
+    <CollapsibleResultSection primary title="系统发育与研究证据" summary={current && `${current.leafIds.length} 个叶节点`} storageKey="admeta:mag:phylogeny-tracks:fold">
       {activeError ? <ErrorState message={activeError.message} onRetry={trees.error ? trees.refetch : matrix.refetch} />
         : pending ? <ProjectionLoadingState message={trees.isPending ? '正在读取系统发育树…' : '正在读取树图功能轨道…'} />
         : current && (view === 'tracks' ? <MagPhylogenyTracks key={current.id} data={data} mode={mode} onSelect={selectEvidence} />
           : <><ChartContextBar summary={<span>拓扑树 · 水平距离表示层级</span>} label="树图读法">
-            <p>点击内部节点展开分支，点击 MAG 叶节点查看证据。拖动可平移，按住 Alt（Mac 上的 Option）滚动可缩放树图。</p>
+            <p>点击内部节点展开分支，点击 MAG 叶节点查看证据。在全局预览中滚轮缩放、拖动定位。</p>
           </ChartContextBar>
           <MagFunctionalChart kind="phylogeny-tree" data={data} buildOption={collapsibleTreeOption} height={collapsiblePhylogenyHeight(current.leafIds.length)}
             label="MAG 可折叠拓扑树" onSelect={selectEvidence} /></>)}

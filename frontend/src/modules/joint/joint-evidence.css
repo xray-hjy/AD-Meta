@@ -12,10 +12,37 @@
 .joint-mag-annotation-status[data-annotation-status='unknown'] { --status-lamp-color: #b9771a; }
 .entity-option .joint-mag-annotation-status { align-self: flex-start; }
 .joint-evidence__annotation-state:empty { display: none; }
+.joint-evidence__picker .entity-lookup-trigger { padding-inline: 10px; }
 
-.joint-evidence__carriers > .result-section__bar {
-  background: var(--workspace-surface-muted);
+@container evidence-heading (max-width: 330px) {
+  .abundance-head .joint-evidence__picker { gap: 6px; }
+  .abundance-head .joint-evidence__picker .joint-aux-search { flex-basis: 180px; }
 }
+@container result-toolbar (max-width: 335px) {
+  .joint-evidence__carriers .result-section__actions .chart-export-trigger { padding-inline: 6px; gap: 4px; }
+  .joint-evidence__carriers .chart-context-bar { column-gap: 5px; }
+  .joint-evidence__carriers .chart-context-bar__toggle { gap: 3px; padding-inline-end: 0; }
+}
+@container result-toolbar (max-width: 720px) {
+  .joint-evidence__carriers > .result-section__bar > .result-section__lead { display: contents; }
+  .joint-evidence__carriers > .result-section__bar .result-section__controls {
+    order: 1;
+    flex: 1 0 100%;
+  }
+  .joint-evidence__carriers .chart-context-bar__toggle { padding-inline-start: 0; }
+}
+
+.joint-evidence__empty {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  border-inline-start: 3px solid var(--workspace-accent);
+  background: var(--workspace-surface-muted);
+  color: var(--color-text-main);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.joint-evidence__empty p { margin: 0; }
 
 .joint-evidence__carrier-toolbar {
   display: flex;
@@ -41,12 +68,39 @@
   min-width: 660px;
 }
 
+/* IDs should leave a visible part of the next column on narrow screens. */
+.joint-evidence__table .data-table tbody :is(th, td):first-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 144px;
+  max-width: clamp(150px, 47vw, 420px);
+  line-height: 1.5;
+}
+.joint-evidence__table--carriers .data-table tbody td:nth-child(2) {
+  white-space: normal;
+  min-width: 144px;
+  max-width: 260px;
+  overflow-wrap: anywhere;
+}
+dialog.result-dialog:has(.joint-evidence__table--genes) { max-width: 960px; }
+
 .joint-mag-evidence__switch {
+  container: evidence-views / inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
   min-width: 0;
-  padding: 8px;
-  border: 1px solid var(--color-border);
+  padding: 6px 8px;
   border-radius: 8px;
-  background: var(--workspace-header-background);
+  background: var(--workspace-surface-muted);
+}
+@container evidence-views (max-width: 600px) {
+  .chart-view-switch.sliding-choice-group:not([data-overview]) { flex-basis: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .chart-view-switch .chart-chip { padding-inline: 3px; }
+}
+@container evidence-views (max-width: 330px) {
+  .chart-view-switch.sliding-choice-group { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .joint-mag-evidence__plot-note { margin: 8px 0 4px; }

@@ -4,7 +4,7 @@ import StyledSelect from '../../../shared/ui/selection/StyledSelect';
 export function PathwayChartTypeControl({ views, value, onChange }) {
   return <div className="diting-control-row">
     <span>图形类型</span>
-    <SegmentedControl role="group" aria-label="通路图形类型">
+    <SegmentedControl compact role="group" aria-label="通路图形类型">
       {views.map(([key, label]) => <button key={key} type="button" aria-pressed={value === key}
         onClick={() => onChange(key)}>{label}</button>)}
     </SegmentedControl>
@@ -22,7 +22,7 @@ export function PathwayGroupControl({ value, onChange }) {
 export function PathwayTransformControl({ value, onChange, label = '通路丰度变换' }) {
   return <div className="diting-control-row">
     <span>丰度变换</span>
-    <SegmentedControl role="group" aria-label={label}>
+    <SegmentedControl compact role="group" aria-label={label}>
       {[['log', 'log10(x + 1)'], ['raw', '原始丰度']].map(([key, text]) =>
         <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)}>{text}</button>)}
     </SegmentedControl>

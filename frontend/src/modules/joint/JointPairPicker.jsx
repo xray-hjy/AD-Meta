@@ -42,14 +42,14 @@ export default function JointPairPicker({ context, speciesId, koId, onPairChange
       {lookup.isError && <button type="button" className="analysis-button" onClick={() => lookup.refetch()}>重试检出状态</button>}
       <button type="button" className="analysis-button joint-pair-picker__unlink" onClick={onClearSampleLink}>解除样本联动</button>
     </div>}
-    <div className="joint-pair-picker__input">
+    <div className="joint-pair-picker__input" data-anchor={fixedAxis === 'species' || undefined}>
       <label htmlFor={`${fields}-species`}>{fixedAxis === 'species' ? '起点物种' : compact ? '物种' : '快捷选择物种'}</label>
       <JointCatalogPicker {...catalogProps} id={`${fields}-species`} label="快捷选择物种" noun="物种" placeholder="输入物种名称或编号" displaySelectedLabel
         recommendedIds={context.suggestedSpeciesIds} entries={species.all} candidates={filterActive ? species.detected : species.all}
         directoryEntries={species.all} sortOptions={sortDirectories ? directorySorts.species : undefined} value={validSpecies}
         onChange={id => selectEntry(id, species, 'speciesId')} />
     </div>
-    <div className="joint-pair-picker__input">
+    <div className="joint-pair-picker__input" data-anchor={fixedAxis === 'ko' || undefined}>
       <label htmlFor={`${fields}-ko`}>{fixedAxis === 'ko' ? '起点 KO' : compact ? 'KO' : '快捷选择 KO'}</label>
       <JointCatalogPicker {...catalogProps} id={`${fields}-ko`} label="快捷选择 KO" noun="KO" lookupLabel="筛选 KO" placeholder={koSearchPlaceholder(kos.all)}
         recommendedIds={context.suggestedKoIds} entries={kos.all} candidates={filterActive ? kos.detected : kos.all}

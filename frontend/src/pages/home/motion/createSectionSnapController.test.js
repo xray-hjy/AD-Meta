@@ -36,6 +36,19 @@ test('settles near a section, preserves gallery reading, and enters its last sto
   await scroll(6400); await scroll(6190); expect(y).toBe(6000);
 });
 
+test('long section jumps skip intermediate gallery stops, while nearby jumps animate', async () => {
+  start();
+  controller.goto('foundation');
+  expect(y).toBe(7000);
+  expect(window.scrollTo).toHaveBeenCalledTimes(1);
+  controller.goto('hero');
+  expect(y).toBe(0);
+  controller.goto('showcase');
+  await vi.advanceTimersByTimeAsync(130);
+  expect(y).toBeGreaterThan(0);
+  expect(y).toBeLessThan(1000);
+});
+
 test('new wheel input immediately cancels an in-flight snap without consuming the gesture', async () => {
   start(); window.scrollTo({ top: 820 }); await vi.advanceTimersByTimeAsync(300);
   expect(y).toBeGreaterThan(820); expect(y).toBeLessThan(1000);

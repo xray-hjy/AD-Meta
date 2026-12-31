@@ -1,6 +1,6 @@
 import { forwardRef, useImperativeHandle } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { setPlatformAPI } from 'zrender/lib/core/platform';
 import { echarts } from '../../../shared/charts/echarts/EChartBase';
 import { HeatmapChart } from 'echarts/charts';
@@ -11,7 +11,8 @@ import { functionMatrixOption } from './magFunctionOptions';
 vi.mock('../../../shared/charts/echarts/HeatmapEChart', () => ({
   default: forwardRef(function Surface({ option, opts }, ref) {
     useImperativeHandle(ref, () => ({ getEchartsInstance: () => ({ getOption: () => option }) }));
-    return <output data-testid="functional-surface">{JSON.stringify({ grid: option.grid, zoom: option.dataZoom, opts })}</output>;
+    const legend = option.graphic?.[0]?.children?.filter(item => item.type === 'text').map(({ x, y, style }) => ({ x, y, text: style.text }));
+    return <output data-testid="functional-surface">{JSON.stringify({ grid: option.grid, zoom: option.dataZoom, opts, legend })}</output>;
   }),
 }));
 vi.mock('../../../shared/charts/viewport/ZoomableChartViewport', () => ({
@@ -20,10 +21,12 @@ vi.mock('../../../shared/charts/viewport/ZoomableChartViewport', () => ({
 }));
 
 beforeEach(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   localStorage.clear();
   echarts.use([HeatmapChart, VisualMapComponent]);
   setPlatformAPI({ measureText: text => ({ width: String(text).length * 7 }) });
 });
+afterEach(() => vi.restoreAllMocks());
 
 it('renders a functional matrix using the shared viewport contract, which does not return world', () => {
   const data = { projectionFingerprint: 'tiny', namespace: 'kofam_ko', valueKind: 'presence',
@@ -37,6 +40,11 @@ it('renders a functional matrix using the shared viewport contract, which does n
   expect(rendered.opts).toMatchObject({ width: 1000, height: 600 });
   expect(rendered.zoom[0].start).toBe(0);
   expect(rendered.zoom[1].end).toBe(100);
+  expect(rendered.legend.map(item => item.text)).toEqual(['1 命中', '0 本次未命中', '不可评价']);
+  expect(new Set(rendered.legend.map(item => item.y)).size).toBe(1);
+  expect(rendered.legend[0].x).toBeLessThan(rendered.legend[1].x);
+  expect(rendered.legend[1].x).toBeLessThan(rendered.legend[2].x);
+  expect(functionMatrixOption(data).graphic[0].children.filter(item => item.type === 'text').map(item => item.y)).toEqual([3, 28, 53]);
   expect(JSON.stringify(rendered)).not.toContain('null');
 });
 

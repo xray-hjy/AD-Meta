@@ -43,7 +43,7 @@ export function axisBounds(points, ellipses, oneDimensional) {
 }
 
 export function equalAspectGrid(bounds, size) {
-  const margin = BASE_GRID;
+  const margin = size.width <= 520 ? { ...BASE_GRID, left: 66, right: 22 } : BASE_GRID;
   const xSpan = bounds.xMax - bounds.xMin || 1;
   const ySpan = bounds.yMax - bounds.yMin || 1;
   const availableWidth = Math.max(120, size.width - margin.left - margin.right);

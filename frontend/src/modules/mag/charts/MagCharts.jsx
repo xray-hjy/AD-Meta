@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import useEChartContainerResize from '../../../shared/charts/echarts/useEChartContainerResize';
 import CartesianEChart from '../../../shared/charts/echarts/CartesianEChart';
 import MagZoomableHeatmap from '../heatmap/MagZoomableHeatmap';
 import ChartViewport from '../../../shared/charts/viewport/ChartViewport';
@@ -6,7 +7,7 @@ import { GROUP_COLORS } from '../../../shared/charts/palettes/groupPalette';
 import { adNcGroupColors, adNcPaletteControl, resolveAdNcPalette } from '../../../shared/charts/palettes/adNcPalettes';
 import useChartStylePreferences from '../../../shared/charts/appearance/useChartStylePreferences';
 import { buildGroupedBarOption } from '../../../shared/charts/bars/GroupedBarChart';
-import ZoomableGroupedBarChart from '../../../shared/charts/bars/ZoomableGroupedBarChart';
+import BarComparisonView from '../../../shared/charts/bars/BarComparisonView';
 import BoxScatterChart, { buildBoxScatterOption } from '../../../shared/charts/boxplot/BoxScatterChart';
 import { buildMagHeatmapOption } from '../heatmap/magHeatmapOption';
 import MagResearchChart from './MagResearchChart';
@@ -157,6 +158,7 @@ export function qualityOption(data) {
 }
 
 export default function MagChart({ view, data, format, size, onSelect, heatmapStyle, toolbarTarget, onBrush, selected, distributionFocus = false, onSampleSelect }) {
+  const resize = useEChartContainerResize(view === 'distribution');
   const palettePreferences = useChartStylePreferences(view === 'distribution' ? 'mag-boxplot-palette' : null);
   const groupPalette = resolveAdNcPalette(palettePreferences.values.palette);
   const model = useMemo(() => view === 'features' ? comparisonModel(data.items)
@@ -191,11 +193,14 @@ export default function MagChart({ view, data, format, size, onSelect, heatmapSt
     };
   }, [data, format, size, view, heatmapStyle, distributionFocus]);
   if (view === 'heatmap') return <div className="mag-chart"><MagZoomableHeatmap data={data} heatmapStyle={heatmapStyle} exportConfig={exportConfig} onSelect={onSelect} toolbarTarget={toolbarTarget} /></div>;
-  if (view === 'features') return <div className="mag-chart"><ZoomableGroupedBarChart model={model} initialNavigationOpen={false} barStyleConfig={barStyles.features} exportConfig={exportConfig} onSelect={onSelect} toolbarTarget={toolbarTarget} /></div>;
+  if (view === 'features') return <div className="mag-chart">
+    <BarComparisonView model={model} barStyleConfig={barStyles.features}
+      exportConfig={exportConfig} groupCounts={data.provenance?.groupCounts} actionLabel="查看研究证据" onSelect={onSelect} /></div>;
   if (['taxonomy', 'quality', 'mapping'].includes(view)) return <MagResearchChart key={view} kind={view} data={data}
     buildOption={view === 'taxonomy' ? taxonomyOption : view === 'quality' ? qualityOption : mappingResearchOption}
     exportConfig={exportConfig} onSelect={onSelect} onBrush={onBrush} selected={selected}
-    height={view === 'taxonomy' ? Math.max(430, data.items.length * 28 + 100) : 480} />;
+    height={view === 'taxonomy' ? Math.max(430, data.items.length * 28 + 100)
+      : view === 'quality' ? 'clamp(480px, 48dvh, 620px)' : 480} />;
   const Chart = view === 'distribution' ? BoxScatterChart : CartesianEChart;
   const height = view === 'features' ? Math.max(430, data.items.length * 34 + 104)
     : view === 'taxonomy' ? Math.max(500, data.items.length * 28 + 120)
@@ -205,7 +210,7 @@ export default function MagChart({ view, data, format, size, onSelect, heatmapSt
     ariaLabel="MAG 图表，可横向滚动">
     <Chart {...(model ? { model, ...(view === 'features' ? { onSelect } : {}) } : { option })} barStyleConfig={barStyles[view]}
       boxStyleConfig={view === 'distribution' ? { ...distributionStyle, paletteControl: adNcPaletteControl(palettePreferences, groupPalette) } : null}
-      opts={chartInitOptions} notMerge frameActions showDataTable={false} exportConfig={exportConfig}
+      {...resize} opts={chartInitOptions} notMerge frameActions showDataTable={false} exportConfig={exportConfig}
       onEvents={view === 'distribution' ? { click: event => { if (event.seriesType === 'scatter' && event.data?.sample) onSampleSelect?.(event.data.sample); } } : undefined}
       ariaLabel={`MAG ${view} 图表`} style={{ height }} />
   </ChartViewport></div>;

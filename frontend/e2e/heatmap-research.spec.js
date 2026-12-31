@@ -32,9 +32,10 @@ test('real-source zero, exploratory, single candidate and prespecified sensitivi
   await page.locator('.heatmap-analysis').screenshot({ path: test.info().outputPath('opt007-zero-result.png') });
 
   await page.getByRole('button', { name: '查看完整统计结果', exact: true }).click();
-  await expect(page.locator('details.projection-audit')).toHaveAttribute('open', '');
+  await expect(page.getByRole('dialog', { name: '筛选与合并明细' })).toHaveAttribute('open', '');
   await expect(page.locator('.projection-audit table tbody tr').first()).toBeVisible();
 
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '下载统计与记录', exact: true }).click();
   const jsonEvent = page.waitForEvent('download');
   await page.getByRole('button', { name: '下载分析记录 JSON' }).click();
@@ -62,8 +63,13 @@ test('real-source zero, exploratory, single candidate and prespecified sensitivi
   expect(exploratory.stats).toHaveLength(50);
   await expect(page.getByText('探索性丰度热图 · 不代表显著差异')).toBeVisible();
   const settings = page.locator('.chart-frame__settings');
+  const advanced = settings.getByRole('button', { name: /高级参数/ });
+  await expect(advanced).toHaveAttribute('aria-expanded', 'false');
+  await expect(settings.getByRole('combobox', { name: '探索排序' })).toBeVisible();
+  await expect(settings.getByRole('combobox', { name: '热图颜色值' })).toHaveCount(0);
+  await advanced.click();
   const checkSettingsLayout = async () => {
-    const fields = settings.locator('.projection-controls__parameters [role="combobox"]');
+    const fields = settings.locator(':is(.projection-controls__parameters, .projection-controls__quick) [role="combobox"]');
     await expect(fields).toHaveCount(10);
     expect(await fields.evaluateAll(triggers => triggers.every(trigger => {
       const value = trigger.querySelector('.styled-select-value');

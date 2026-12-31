@@ -3,10 +3,9 @@ import { select, zoom, zoomIdentity } from 'd3';
 import ChartViewport from './ChartViewport';
 import ChartViewportControls from './ChartViewportControls';
 import { constrainCamera, fitCamera, visibleWorld, zoomCamera, rangeCamera, resizeCamera } from './chartCamera';
-import { chartNavigationLayout, CHART_NAVIGATION_GAP, CHART_NAVIGATION_PANEL_HEIGHT } from './navigation/chartNavigationLayout';
+import { CHART_NAVIGATION_GAP } from './navigation/chartNavigationLayout';
 import './chart-zoom.css';
 
-const PANEL_STACK_SPACE = 20;
 const MIN_PLOT_HEIGHT = 100;
 
 // D3 cancels every touchmove once a gesture starts. Let a single finger
@@ -31,14 +30,16 @@ function allowTouchScrollAtEdges(surface, cameraRef, world, plot, navigationAxis
 }
 
 // Chart adapters draw in these coordinates; labels and tooltips are not CSS-scaled.
-export default function ZoomableChartViewport({ world, resetKey, preview, insets, children, toolbarTarget, coordinateKey, remapCamera, viewportHeight, minimumViewportWidth, minimumPlotWidth, minimumViewportHeight, navigationAxis = 'both', navigationUnit = 1, initialScale, initialNavigationOpen = true, showNavigation = true, showZoomToolbar = true, overlayZoomToolbar = false, fitTopPadding = 0, previewStretch = false, renderFooter: Footer, footerProps, extraBottom = 0, extraRight = 0, navigationDockBottom, navigationBottomInset = 95, navigationActions, nativeWheel = false, wheelZoom = true, touchPan = false, interactionLocked = false, ariaLabel = '可缩放图表' }) {
+export default function ZoomableChartViewport({ world, resetKey, preview, insets, children, toolbarTarget, coordinateKey, remapCamera, viewportHeight, minimumViewportWidth, minimumViewportHeight, navigationAxis = 'both', navigationUnit = 1, initialScale, initialNavigationOpen = false, onNavigationOpenChange, showNavigation = true, showZoomToolbar = true, overlayZoomToolbar = false, fitTopPadding = 0, previewStretch = false, renderFooter: Footer, footerProps, extraBottom = 0, extraRight = 0, navigationDockBottom, navigationBottomInset = 95, navigationActions, wheelZoom = true, touchPan = false, interactionLocked = false, ariaLabel = '可缩放图表' }) {
   const initialLeft = initialScale == null ? 0 : insets.left, initialTop = initialScale == null ? 0 : insets.top;
   const hostRef = useRef(null), behaviorRef = useRef(null), cameraRef = useRef(initialScale == null ? null : { k: initialScale, x: initialLeft, y: initialTop }), modeRef = useRef(initialScale == null ? 'fit' : 'manual');
   const [dimensions, setDimensions] = useState({ width: 1000, height: 560 });
   const [manualCamera, setManualCamera] = useState(initialScale == null ? null : { k: initialScale, x: initialLeft, y: initialTop });
-  const [panMode, setPanMode] = useState(false);
   const [dockOpen, setDockOpen] = useState(initialNavigationOpen);
-  const [navigationHeight, setNavigationHeight] = useState(CHART_NAVIGATION_PANEL_HEIGHT);
+  const changeNavigation = useCallback(next => {
+    setDockOpen(next);
+    onNavigationOpenChange?.(next);
+  }, [onNavigationOpenChange]);
   const navigationOpen = showNavigation && dockOpen;
   const [coordinateLayout, setCoordinateLayout] = useState({ key: coordinateKey, plot: null });
   const scaleFrameRef = useRef(null), pendingScaleRef = useRef(null);
@@ -68,14 +69,12 @@ export default function ZoomableChartViewport({ world, resetKey, preview, insets
   }, []);
   const plotLeft = Math.min(insets.left, Math.max(insets.minLeft || 0, dimensions.width * .35));
   const availableWidth = dimensions.width - plotLeft - extraRight;
-  const { panelWidth, placement, reserveRight } = chartNavigationLayout({ width: dimensions.width, left: plotLeft, right: extraRight, minPlotWidth: minimumPlotWidth });
-  const stackedNavigation = navigationOpen && placement === 'bottom';
-  const navigationRight = navigationOpen && placement === 'side' ? reserveRight : CHART_NAVIGATION_GAP;
-  const navigationBottom = stackedNavigation ? navigationBottomInset + navigationHeight + PANEL_STACK_SPACE : navigationBottomInset;
+  // The overview floats within the viewport. Only axes, labels and the
+  // renderer's own sliders contribute to the chart's drawable rectangle.
   const plot = useMemo(() => ({ left: plotLeft, top: insets.top,
-    width: Math.max(80, availableWidth - navigationRight),
-    height: Math.max(MIN_PLOT_HEIGHT, dimensions.height - insets.top - navigationBottom - extraBottom) }),
-  [plotLeft, insets.top, availableWidth, navigationRight, dimensions.height, navigationBottom, extraBottom]);
+    width: Math.max(80, availableWidth - CHART_NAVIGATION_GAP),
+    height: Math.max(MIN_PLOT_HEIGHT, dimensions.height - insets.top - navigationBottomInset - extraBottom) }),
+  [plotLeft, insets.top, availableWidth, dimensions.height, navigationBottomInset, extraBottom]);
   const fitted = useMemo(() => {
     // Give the full view breathing room while letting manual zoom and pan use
     // the drawable area behind an overlaid toolbar.
@@ -91,8 +90,12 @@ export default function ZoomableChartViewport({ world, resetKey, preview, insets
     : plotChanged && manualCamera
       ? resizeCamera(manualCamera, coordinateLayout.plot || plot, plot, world, navigationAxis)
       : manualCamera;
-  const camera = mappedCamera ? constrainCamera(mappedCamera, world, plot, navigationAxis) : fitted;
-  const canTouchPan = touchPan && !interactionLocked && camera.k > fitted.k * 1.001;
+  // Once the overview frame covers the entire chart there is no larger
+  // interval to reveal. Keep that same limit after a resize or transpose.
+  const minScale = fitted.k;
+  const camera = mappedCamera && mappedCamera.k > minScale
+    ? constrainCamera(mappedCamera, world, plot, navigationAxis) : fitted;
+  const canTouchPan = !showNavigation && touchPan && !interactionLocked && camera.k > fitted.k * 1.001;
   useLayoutEffect(() => {
     if (coordinatesChanged || plotChanged) {
       cancelScale(); cancelCameraMotion();
@@ -103,7 +106,6 @@ export default function ZoomableChartViewport({ world, resetKey, preview, insets
       setCoordinateLayout({ key: coordinateKey, plot });
     }
   }, [coordinatesChanged, plotChanged, coordinateLayout.plot, coordinateKey, camera, manualCamera, plot, cancelScale, cancelCameraMotion]);
-  const minScale = navigationAxis === 'both' ? Math.min(.05, fitted.k) : fitted.k;
   const maxScale = Math.max(8, fitted.k, navigationAxis === 'both' ? 0 : (navigationAxis === 'x' ? plot.width : plot.height) / navigationUnit);
   useEffect(() => {
     if (cameraReset.current.key === resetKey && cameraReset.current.scale === initialScale) return;
@@ -151,30 +153,27 @@ export default function ZoomableChartViewport({ world, resetKey, preview, insets
         return zoomIdentity.translate(bounded.x, bounded.y).scale(bounded.k);
       })
       .filter(event => {
-        if (interactionLocked) return false;
-        if (event.target.closest?.('.chart-navigation-dock')) return false;
-        if (touchPan && event.type.startsWith('touch')) return cameraRef.current?.k > fitted.k * 1.001;
-        // Native adapters own their dataZoom wheel action; D3 still owns drag,
-        // keyboard and navigation controls. Never apply both to one gesture.
-        if ((!wheelZoom || nativeWheel) && event.type === 'wheel') return false;
-        if (event.target.closest?.('[data-native-zoom-control]')) return false;
-        const bounds = host.getBoundingClientRect(), x = event.clientX - bounds.left, y = event.clientY - bounds.top;
-        if (x < plot.left || x > plot.left + plot.width || y < plot.top || y > plot.top + plot.height) return false;
-        return event.type === 'wheel' ? event.altKey && !event.ctrlKey && !event.metaKey && event.deltaY !== 0
-          : (panMode || event.altKey) && !event.button && event.type !== 'dblclick';
+        // Mouse gestures belong to the overview. Only standalone touch views pan here.
+        return !showNavigation && touchPan && !interactionLocked && event.type.startsWith('touch')
+          && cameraRef.current?.k > fitted.k * 1.001;
       }).on('zoom', event => {
-        if (event.sourceEvent) { cancelCameraMotion(); modeRef.current = 'manual'; }
+        if (event.sourceEvent) {
+          cancelCameraMotion();
+          modeRef.current = event.transform.k <= minScale ? 'fit' : 'manual';
+        }
         const next = { x: event.transform.x, y: event.transform.y, k: event.transform.k };
         cameraRef.current = next;
         setManualCamera(modeRef.current === 'fit' ? null : next);
       });
     behaviorRef.current = behavior;
-    const surface = select(host).call(behavior).on('dblclick.zoom', null);
-    if (touchPan) allowTouchScrollAtEdges(surface, cameraRef, world, plot, navigationAxis);
-    apply(modeRef.current === 'fit' ? fitted : constrainCamera(cameraRef.current || fitted, world, plot, navigationAxis), modeRef.current);
+    const surface = select(host).call(behavior).on('dblclick.zoom wheel.zoom mousedown.zoom', null);
+    if (!showNavigation && touchPan) allowTouchScrollAtEdges(surface, cameraRef, world, plot, navigationAxis);
+    const full = modeRef.current === 'fit' || !cameraRef.current || cameraRef.current.k <= minScale;
+    apply(full ? fitted : constrainCamera(cameraRef.current, world, plot, navigationAxis), full ? 'fit' : 'manual');
     return () => { cancelCameraMotion(); surface.on('.zoom', null).on('.edge', null); behaviorRef.current = null; };
-  }, [world, plot, fitted, minScale, maxScale, panMode, apply, resetKey, cancelCameraMotion, navigationAxis, nativeWheel, wheelZoom, touchPan, interactionLocked]);
-  const scaleTo = useCallback((k, animate = true) => apply(zoomCamera(cameraRef.current || fitted, Math.min(maxScale, Math.max(minScale, k)), world, plot, undefined, navigationAxis), 'manual', animate),
+  }, [world, plot, fitted, minScale, maxScale, apply, resetKey, cancelCameraMotion, navigationAxis, showNavigation, touchPan, interactionLocked]);
+  const scaleTo = useCallback((k, animate = true) => k <= minScale ? apply(fitted, 'fit', animate)
+    : apply(zoomCamera(cameraRef.current || fitted, Math.min(maxScale, k), world, plot, undefined, navigationAxis), 'manual', animate),
     [apply, fitted, minScale, maxScale, world, plot, navigationAxis]);
   useEffect(() => cancelScale, [scaleTo, cancelScale]);
   const slideTo = k => {
@@ -197,18 +196,35 @@ export default function ZoomableChartViewport({ world, resetKey, preview, insets
   const naturalHeight = world.height * plot.width / world.width + insets.top + navigationBottomInset + fitTopPadding;
   const baseHeight = typeof viewportHeight === 'number' ? `${viewportHeight}px` : viewportHeight
     || `clamp(${minimumViewportHeight ?? (dimensions.width > 900 ? 340 : 480)}px, ${naturalHeight}px, min(720px, 65vh))`;
-  const stackHeight = navigationBottom - navigationBottomInset;
   const fitMode = !manualCamera ? 'fit' : Math.abs(camera.k - 1) < .00001 ? 'native'
     : Math.abs(camera.k - fitCamera(world, plot, true, navigationAxis).k) < .00001 ? 'width' : null;
   const onRange = (start, end) => apply(rangeCamera(start, end, world, plot, navigationAxis));
   const zoomControls = showZoomToolbar ? { scale: camera.k, minScale, maxScale, fitMode,
-    onFit: () => apply(fitted, 'fit', true), onWidth: () => apply(fitCamera(world, plot, true, navigationAxis), 'manual', true),
+    onFit: () => apply(fitted, 'fit', true),
+    showNative: minScale < 1, onWidth: navigationAxis !== 'both' ? undefined : () => apply(fitCamera(world, plot, true, navigationAxis), 'manual', true),
     onZoom: scaleTo, onSlide: slideTo } : null;
-  const navigation = showNavigation ? { open: navigationOpen, onOpenChange: setDockOpen,
-    onPanelHeightChange: setNavigationHeight,
-    style: { maxWidth: panelWidth, bottom: stackedNavigation && extraBottom ? extraBottom + 8 : navigationDockBottom, transition: 'none' },
-    onPan: panBy, canPan, panMode, world, visible, viewport: plot, onTogglePan: () => setPanMode(value => !value),
-    preview, actions: navigationActions, hint: wheelZoom ? undefined : "Alt + 拖动平移", stretch: previewStretch || navigationAxis !== 'both', ariaLabel: `${ariaLabel}全局预览`,
+  const zoomAt = (x, y) => {
+    // From the full view, frame whole categories so changing axes preserves both endpoints.
+    if (navigationAxis !== 'both' && navigationUnit > 1) {
+      const horizontal = navigationAxis === 'x';
+      const total = Math.round((horizontal ? world.width : world.height) / navigationUnit);
+      const span = Math.max(1, Math.ceil(total / 2));
+      const index = Math.floor((horizontal ? x : y) / navigationUnit);
+      const start = Math.max(0, Math.min(total - span, index - Math.floor(span / 2)));
+      apply(rangeCamera(start * navigationUnit, (start + span) * navigationUnit, world, plot, navigationAxis), 'manual', true);
+      return;
+    }
+    const scale = Math.min(maxScale, Math.max(camera.k * 2, fitted.k * 2));
+    apply(constrainCamera({ x: plot.left + plot.width / 2 - x * scale,
+      y: plot.top + plot.height / 2 - y * scale, k: scale }, world, plot, navigationAxis), 'manual', true);
+  };
+  const navigation = showNavigation ? { open: navigationOpen, onOpenChange: changeNavigation,
+    axis: navigationAxis, unit: navigationUnit, onFit: () => apply(fitted, 'fit', true),
+    onZoomAt: wheelZoom && camera.k < maxScale - .0001 ? zoomAt : undefined,
+    onStep: navigationAxis !== 'both' && navigationUnit > 1 ? (dx, dy) => panBy(dx * navigationUnit * camera.k, dy * navigationUnit * camera.k) : undefined,
+    style: { bottom: navigationDockBottom },
+    onPan: panBy, canPan, world, visible, viewport: plot,
+    preview, actions: navigationActions, stretch: previewStretch || navigationAxis !== 'both', ariaLabel: `${ariaLabel}全局预览`,
     onNavigate: (x, y) => apply(constrainCamera({ ...camera,
       x: plot.left - x * camera.k, y: plot.top - y * camera.k }, world, plot, navigationAxis)) } : null;
   const wrapViewport = (content, dock) => minimumViewportWidth
@@ -219,11 +235,10 @@ export default function ZoomableChartViewport({ world, resetKey, preview, insets
     : content;
   return <section className={overlayZoomToolbar ? 'zoomable-chart zoomable-chart--overlay-toolbar' : 'zoomable-chart'} aria-label={ariaLabel}>
     <ChartViewportControls toolbarTarget={toolbarTarget} zoom={zoomControls} navigation={navigation}>
-      {dock => wrapViewport(<div ref={hostRef} className={`zoomable-chart__viewport${panMode ? ' is-panning' : ''}${canTouchPan ? ' is-touch-pannable' : ''}`} tabIndex={0} role="group"
-        style={{ height: stackHeight ? `calc(${baseHeight} + ${stackHeight}px)` : baseHeight,
-          minHeight: stackedNavigation ? insets.top + navigationBottom + extraBottom + MIN_PLOT_HEIGHT : undefined }}
+      {dock => wrapViewport(<div ref={hostRef} className={`zoomable-chart__viewport${canTouchPan ? ' is-touch-pannable' : ''}`} tabIndex={0} role="group"
+        style={{ height: baseHeight }}
         aria-label={`${ariaLabel}视口；方向键平移，加减键缩放，Home 查看全图`} data-scale={camera.k}
-        data-navigation-placement={navigationOpen ? placement : undefined}
+        data-navigation-placement={showNavigation ? 'overlay' : undefined}
         onKeyDown={event => {
           if (event.target !== event.currentTarget || event.ctrlKey || event.metaKey || event.altKey) return;
           const delta = {
@@ -239,8 +254,8 @@ export default function ZoomableChartViewport({ world, resetKey, preview, insets
           else if (event.key === '-') { event.preventDefault(); scaleTo(camera.k / 1.35); }
           else if (event.key === 'Home') { event.preventDefault(); apply(fitted, 'fit', true); }
         }}>
-        {children({ camera, plot, dimensions, visible, panMode, onRange, onFit: () => apply(fitted, 'fit'),
-          navigationPlacement: navigationOpen ? placement : null })}
+        {children({ camera, plot, dimensions, visible, onRange, onFit: () => apply(fitted, 'fit'),
+          navigationPlacement: navigationOpen ? 'overlay' : null })}
         {!minimumViewportWidth && dock}
       </div>, dock)}
     </ChartViewportControls>

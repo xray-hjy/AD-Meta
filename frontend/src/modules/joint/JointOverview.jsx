@@ -1,3 +1,4 @@
+import { WorkspaceSlot } from '../../shared/charts/frame/WorkspaceSlots';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useColorVision } from '../../shared/accessibility/ColorVisionContext';
@@ -5,6 +6,7 @@ import { fetchJson } from '../../shared/api/client';
 import ChartStyleToolbar from '../../shared/charts/appearance/ChartStyleToolbar';
 import useChartStylePreferences from '../../shared/charts/appearance/useChartStylePreferences';
 import CartesianEChart from '../../shared/charts/echarts/CartesianEChart';
+import useEChartContainerResize from '../../shared/charts/echarts/useEChartContainerResize';
 import ChartContextBar from '../../shared/charts/frame/ChartContextBar';
 import ChartFrame from '../../shared/charts/frame/ChartFrame';
 import CollapsibleResultSection from '../../shared/charts/frame/CollapsibleResultSection';
@@ -27,6 +29,7 @@ const BATCH_PALETTE_FIELD = { key: 'batchPalette', label: '配色', type: 'palet
 
 function MatchedPlot({ id, panel, secondaryPanel, runKey, style, brushing, onStartBrush, onBrush, onHover, onSelect, highlighted, clearEpoch }) {
   const chart = useRef(null);
+  const resize = useEChartContainerResize();
   const panels = useMemo(() => secondaryPanel ? [panel, secondaryPanel] : [panel], [panel, secondaryPanel]);
   const combined = Boolean(secondaryPanel);
   const title = combined ? '物种与 KO PCA' : panel.title;
@@ -80,7 +83,7 @@ function MatchedPlot({ id, panel, secondaryPanel, runKey, style, brushing, onSta
     onClick={() => onStartBrush(id)} aria-label={`在${title}框选样本`}>框选样本</button>}>
     <div className={combined ? 'joint-ordination__canvas joint-ordination__combined' : 'joint-ordination__canvas'}>
       {/* ECharts also applies replaceMerge to layout-only media options. */}
-      <CartesianEChart ref={chart} option={option} notMerge={combined} replaceMerge={combined ? undefined : ['series']}
+      <CartesianEChart {...resize} ref={chart} option={option} notMerge={combined} replaceMerge={combined ? undefined : ['series']}
         frameActions onEvents={events} exportConfig={exportConfig}
         ariaLabel={combined ? '物种与 KO PCA 合图' : `${title}配对样本散点图`} showDataTable={false}
         style={{ height: 'var(--joint-ordination-height, 338px)' }} />
@@ -177,13 +180,13 @@ function JointScatterPair({ data, context, activeSample, onApplySamples, onSampl
 
   const showBrushControls = Boolean(brushPlot || draft.length);
   const canApplyBrush = draft.length >= 2 || (draft.length === 1 && selectionEnabled);
-  return <ChartFrame title="配对样本概览" subtitle="在物种与 KO 的主成分图中对照同一样本。" layout="document">
-    <CollapsibleResultSection title="PCA 对照" className="joint-ordination__result"
-      controls={<SegmentedControl compact role="group" aria-label="PCA 图形布局">
+  return <ChartFrame title="配对样本概览" layout="document">
+    <CollapsibleResultSection primary title="PCA 对照" className="joint-ordination__result"
+      controls={<SegmentedControl compact className="joint-ordination-layout" role="group" aria-label="PCA 图形布局">
         <button type="button" aria-pressed={!combined} onClick={() => changeLayout(false)}>分图</button>
         <button type="button" aria-pressed={combined} onClick={() => changeLayout(true)}>合图</button>
       </SegmentedControl>}
-      actions={<ChartStyleToolbar compact
+      actions={<WorkspaceSlot name="style"><ChartStyleToolbar compact
         fields={[COLOR_FIELD, paletteField, ...(data.alignedKo ? [ALIGN_FIELD] : [])]}
         values={{ colorBy, aligned, [paletteField.key]: palette.value }} onChange={changeStyle}
         onReset={() => { clear(); setColorBy('group'); setAligned(false); preferences.reset(); }}>
@@ -191,19 +194,21 @@ function JointScatterPair({ data, context, activeSample, onApplySamples, onSampl
         <JointPcaOpacityControl value={pointOpacity} onChange={changeStyle} />
         <JointPcaSampleControl points={points} value={active?.sampleCode || ''} selectionEnabled={selectionEnabled}
           showSampleLabel={showSampleLabel} onChange={changeStyle} onSelect={onSampleSelect} />
-      </ChartStyleToolbar>}>
+      </ChartStyleToolbar></WorkspaceSlot>}>
     <div className="joint-ordination">
-      <ChartContextBar inline label="图形与方法" summary={<>
-        <strong>{data.sampleCount} 个配对样本</strong>
-        <span>AD {data.groupCounts?.AD || 0} · NC {data.groupCounts?.NC || 0}</span>
-        {active && <span className="joint-ordination__sample">{active.sampleCode} · {active.group} · {batchLabel(active.batch)}</span>}
-      </>}>
-        <p>AD 组使用{PCA_SYMBOL_LABELS[symbols.AD]}，NC 组使用{PCA_SYMBOL_LABELS[symbols.NC]}。开启选中样本后，两个面板按样本编号联动，再次点击同一点可取消选中。</p>
-        {Number.isFinite(data.alignment) && <p>Procrustes 相似度 {data.alignment.toFixed(3)}（0–1）。对齐后的 KO 坐标保留自身得分尺度。</p>}
-        {methods?.ordination && <p>{methods.ordination}</p>}
-        {methods?.alignment && <p>{methods.alignment}</p>}
-      </ChartContextBar>
-      {active && <JointSampleAnalysis key={active.sampleCode} context={context} sampleCode={active.sampleCode} onOpen={onOpenSampleAnalysis} />}
+      <div className="joint-ordination__context">
+        <ChartContextBar inline label="图形与方法" summary={<>
+          <strong>{data.sampleCount} 个配对样本</strong>
+          <span>AD {data.groupCounts?.AD || 0} · NC {data.groupCounts?.NC || 0}</span>
+          {active && <span className="joint-ordination__sample">{active.sampleCode} · {active.group} · {batchLabel(active.batch)}</span>}
+        </>}>
+          <p>在物种与 KO 的主成分图中对照同一样本。AD 组使用{PCA_SYMBOL_LABELS[symbols.AD]}，NC 组使用{PCA_SYMBOL_LABELS[symbols.NC]}。开启选中样本后，两个面板按样本编号联动，再次点击同一点可取消选中。</p>
+          {Number.isFinite(data.alignment) && <p>Procrustes 相似度 {data.alignment.toFixed(3)}（0–1）。对齐后的 KO 坐标保留自身得分尺度。</p>}
+          {methods?.ordination && <p>{methods.ordination}</p>}
+          {methods?.alignment && <p>{methods.alignment}</p>}
+        </ChartContextBar>
+        {active && <JointSampleAnalysis key={active.sampleCode} context={context} sampleCode={active.sampleCode} onOpen={onOpenSampleAnalysis} />}
+      </div>
       {showBrushControls && <div className="joint-aux-toolbar joint-ordination__brush">
         <span role="status" className="joint-aux-note">{draft.length ?
           `已框选 ${draft.length} 个样本 · AD ${previewCounts.AD || 0} · NC ${previewCounts.NC || 0}` : '在图中拖动鼠标框选样本。'}

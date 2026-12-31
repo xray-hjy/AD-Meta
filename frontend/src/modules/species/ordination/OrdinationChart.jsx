@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { WorkspaceSlot } from '../../../shared/charts/frame/WorkspaceSlots';
 import { TitleComponent } from 'echarts/components';
 import ReactECharts from '../../../shared/charts/echarts/CartesianEChart';
 import { echarts } from '../../../shared/charts/echarts/EChartBase';
@@ -9,7 +10,7 @@ import ChartFrameActionGroup from '../../../shared/charts/frame/ChartFrameAction
 import { useChartFrameToolbarTarget } from '../../../shared/charts/frame/ChartFrameActionsContext';
 import OrdinationResources from './OrdinationResources';
 import ChartSupplement from '../../../shared/charts/frame/ChartSupplement';
-import ResultDisclosure from '../../../shared/data-display/ResultDisclosure';
+import ResultAction from '../../../shared/data-display/ResultAction';
 import { exportEChart, triggerDownload } from '../../../shared/charts/export/chartExport';
 import OrdinationToolbar, { DEFAULT_ORDINATION_STYLE } from './OrdinationToolbar';
 import { adNcGroupColors, resolveAdNcPalette } from '../../../shared/charts/palettes/adNcPalettes';
@@ -199,32 +200,32 @@ function OrdinationChart({ data, projection }) {
     summary: '按完整坐标范围导出，沿用当前轴组合、样式和分组显示。',
     suggestedSize: { width: 1200, height: 800 }, onClick: exportImage, secondaryAction: dataAction,
   }] : data?.method ? [{ id: 'export-data', icon: 'export', text: '导出坐标', ...dataAction }] : [];
+  const chartActions = <>
+    {points.length > 0 && <button type="button" className="analysis-button ordination-fullscreen" onClick={toggleFullscreen}>{fullscreen ? '退出全屏' : '全屏'}</button>}
+    <ChartFrameActionGroup actions={actions} />
+  </>;
   const headerControls = (points.length > 0 || method) && (
     <div className="ordination-header-controls chart-frame__action-strip--fill">
       {points.length > 0 && <OrdinationToolbar method={method} axisViews={data.axisViews} axisView={`${axisX},${axisY}`}
         onAxisChange={key => setAxisSelection({ key, data })}
         style={style} onStyleChange={(key, value) => setStyle(current => ({ ...current, [key]: value }))}
         onStyleReset={() => setStyle(DEFAULT_ORDINATION_STYLE)} ellipseAvailable={ellipses.length > 0} />}
-      <ChartFrameActionGroup actions={actions} />
+      {points.length > 0 && <ChartViewportControls zoom={{
+        scale, minScale: 1, maxScale: 50, fitMode: scale <= 1.001 ? 'fit' : null,
+        onFit: resetView, onZoom: zoomTo, onSlide: zoomTo, showNative: false, zoomStep: 1.25,
+      }}>{() => null}</ChartViewportControls>}
+      {fullscreen ? chartActions : <WorkspaceSlot name="tools">{chartActions}</WorkspaceSlot>}
     </div>
   );
 
   return (
-    <div className="chart-plain chart-plain--ordination" ref={containerRef}>
+    <div className="chart-plain chart-plain--ordination" ref={containerRef}
+      style={{ '--ordination-ratio': (bounds.yMax - bounds.yMin) / (bounds.xMax - bounds.xMin || 1) }}>
       {toolbarTarget && !fullscreen ? createPortal(headerControls, toolbarTarget) : headerControls}
       {points.length ? (
         <>
-          <div className="ordination-viewport-bar">
-            {oneDimensional ? <p role="status">当前仅有一条有效轴，样本沿第一轴显示。</p> : null}
-            <div className="ordination-viewport-bar__actions">
-              <ChartViewportControls zoom={{
-                scale, minScale: 1, maxScale: 50, fitMode: scale <= 1.001 ? 'fit' : null,
-                onFit: resetView, onZoom: zoomTo, onSlide: zoomTo, showNative: false, zoomStep: 1.25,
-              }}>{() => null}</ChartViewportControls>
-              <button type="button" className="analysis-button" onClick={toggleFullscreen}>{fullscreen ? '退出全屏' : '全屏'}</button>
-            </div>
-          </div>
-          <ChartViewport variant="ordination" minHeight={460} preferredHeight={600} maxHeight={720}>
+          {oneDimensional && <p className="ordination-viewport-message" role="status">当前仅有一条有效轴，样本沿第一轴显示。</p>}
+          <ChartViewport variant="ordination" minHeight={460} preferredHeight={600} maxHeight={oneDimensional ? 480 : 780}>
             <div className="ordination-chart__surface" ref={surfaceRef}>
               {option && <ReactECharts
                 option={option}
@@ -242,13 +243,13 @@ function OrdinationChart({ data, projection }) {
       ) : <p className="placeholder">{emptyMessage(data)}</p>}
       {message && <p className="ordination-viewport-message" role="status">{message}</p>}
       <ChartSupplement>
-        {method && <ResultDisclosure title="方法与读图">
+        {method && <ResultAction kind="info" title="方法与读图">
           <p>{method === 'PCA'
             ? '在当前物种范围内按样本重新闭合，乘法替换零值后做 CLR 转换。轴括号中的百分比为该主成分的方差解释率。'
             : '在当前物种范围内按样本重新闭合，再用 Bray–Curtis 距离做排序。轴括号中的百分比按正特征值总和计算。PERMANOVA 为未校正的探索性检验，应结合 PERMDISP 和特征值诊断解读。'}</p>
           {ellipses.length > 0 && <p>95% 分布椭圆由组内坐标协方差计算，用于观察样本离散程度。组间显著性需结合相应统计检验判断。</p>}
-          {!oneDimensional && points.length > 0 && <p>横纵轴以等长单位显示。按住 Alt（Mac 上的 Option）滚动可缩放图表，拖动可平移，点击图例可切换分组。</p>}
-        </ResultDisclosure>}
+          {!oneDimensional && points.length > 0 && <p>横纵轴以等长单位显示。使用工具栏缩放图表，点击图例可切换分组。</p>}
+        </ResultAction>}
         <OrdinationResources data={data} axes={axes} />
       </ChartSupplement>
     </div>

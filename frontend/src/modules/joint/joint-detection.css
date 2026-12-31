@@ -1,18 +1,32 @@
 .joint-detection__controls .styled-select-trigger { min-height: 30px; }
 .joint-detection-workspace > .chart-frame { position: relative; }
 .joint-detection-workspace > .chart-frame > .chart-frame__header { padding-inline-end: 118px; }
-.joint-detection-workspace > .chart-frame > .chart-frame__controls:has(.joint-detection-pair:not([open])) { display: contents; }
-.joint-detection-pair > summary {
-  position: absolute;
-  inset: 16px 16px auto auto;
-  z-index: 1;
-  display: list-item;
-  width: fit-content;
-  padding-inline: 10px;
-  font-weight: 600;
-  cursor: pointer;
+.joint-detection-pair,
+.abundance-head .abundance-head__rank:has(.joint-detection-pair) { display: contents; }
+.joint-detection-pair > button { font-weight: 600; }
+.joint-detection-pair > button span { display: inline-block; }
+.joint-detection-pair > button[aria-expanded=true] span { transform: rotate(90deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .joint-detection-pair > button span { transition: transform 120ms ease-out; }
 }
-.joint-detection-pair .joint-pair-picker { max-width: 850px; }
+/* Keep the disclosure button anchored. On medium screens the editor takes
+   the next line, after the display controls and before the sample editor. */
+.joint-detection-pair__editor { min-width: 0; flex: 1 1 540px; }
+@container (max-width: 1499px) {
+  .joint-detection-pair__editor { order: 2; flex-basis: 100%; }
+}
+@container (max-width: 540px) {
+  .joint-detection__controls.joint-pair-tools { display: contents; }
+  .joint-detection__controls .joint-pair-tool { flex: 1 1 60%; }
+  .joint-detection__controls .styled-select-trigger { min-height: 34px; }
+  .joint-detection__controls .styled-select-trigger,
+  .joint-detection__controls .sliding-choice-group,
+  .joint-detection__controls .sliding-choice-group button { flex: 1 1 auto; }
+  .joint-detection__controls .sliding-choice-group button { padding-inline: 4px; }
+}
+@container (max-width: 300px) {
+  .joint-detection__controls .sliding-choice-group { flex-basis: 100%; }
+}
 .joint-detection .chart-palette-states { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .joint-detection__cohorts {
   display: flex;

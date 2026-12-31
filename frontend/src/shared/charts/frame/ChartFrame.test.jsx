@@ -3,6 +3,21 @@ import ChartFrame from './ChartFrame';
 import ChartSupplement from './ChartSupplement';
 
 describe('ChartFrame', () => {
+  test('opens a folded object pool for new edits without remounting the result', () => {
+    const view = editing => <ChartFrame sectioned compact title="丰度箱线图"
+      selectionPanel={{ initiallyCollapsed: true, editing, controls: <input aria-label="池内搜索" /> }}>
+      <div>当前分面</div>
+    </ChartFrame>;
+    const { rerender } = render(view(false));
+    const chart = screen.getByText('当前分面');
+    expect(screen.getByRole('button', { name: '展开对象池' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('textbox', { name: '池内搜索' })).toBeNull();
+    rerender(view(true));
+    expect(screen.getByRole('textbox', { name: '池内搜索' })).toBeVisible();
+    expect(screen.getByText('当前分面')).toBe(chart);
+    fireEvent.click(screen.getByRole('button', { name: '收起对象池' }));
+    expect(screen.getByRole('button', { name: '展开对象池' })).toBeVisible();
+  });
   test('keeps selection drafts and chart results mounted when folding the optional selection panel', () => {
     const { container } = render(<ChartFrame sectioned title="丰度箱线图"
       controls={<input aria-label="对象搜索" defaultValue="Alpha" />}

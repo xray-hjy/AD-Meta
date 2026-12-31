@@ -3,6 +3,7 @@ import {
   getAnalysisDomainForFeatureKind,
   getDatasetForDomain,
 } from '../catalog/analysisDomains';
+import { useSidebar } from '../../shared/layout/SidebarContext';
 
 export default function AnalysisDomainNav({
   datasets = [],
@@ -12,6 +13,7 @@ export default function AnalysisDomainNav({
   onDomainChange,
 }) {
   const activeDomain = getAnalysisDomainForFeatureKind(featureKind);
+  const sidebar = useSidebar();
 
   return (
     <div className="analysis-domain-list" role="group" aria-label="分析模块">
@@ -33,12 +35,8 @@ export default function AnalysisDomainNav({
             aria-current={active ? 'page' : undefined}
             title={planned ? `${domain.label}：规划中` : active ? '跳到当前分析结果' : domain.description}
             onClick={() => {
-              if (active) {
-                const results = document.getElementById('analysis-results');
-                results?.focus({ preventScroll: true });
-                results?.scrollIntoView?.({ block: 'start' });
-                return;
-              }
+              if (active || sidebar?.mobile) sidebar?.showResults();
+              if (active) return;
               if (switchesWorkspace) onDomainChange(domain.key);
               else if (dataset) onDatasetChange(dataset.slug);
             }}

@@ -155,7 +155,7 @@ test('empty candidates retain a usable filter form without inventing a fallback 
   expect(screen.getByRole('button', { name: '应用设置' })).toBeVisible();
 });
 
-test('shows the sorting summary and warnings while keeping method details and counts under disclosure', async () => {
+test('shows sorting and warnings on the chart and opens methods and counts in a dialog', async () => {
   getMagHeatmap.mockResolvedValue({ ...base,
     settings: { sampleOrder: 'withinGroup', rowOrder: 'cluster', colorMode: 'rowZ' },
     warnings: ['热图保留零值'], selectionAudit: { ...base.selectionAudit, exclusions: [{ reason: '完整度不足', count: 4 }] },
@@ -163,8 +163,9 @@ test('shows the sorting summary and warnings while keeping method details and co
   mount(); await screen.findByTestId('heatmap');
   expect(screen.getByText('AD、NC 各组内部聚类')).toBeVisible();
   expect(screen.getByText('热图保留零值')).toBeVisible();
-  expect(screen.getByText(/平均连接法/)).not.toBeVisible();
+  expect(screen.queryByText(/平均连接法/)).not.toBeInTheDocument();
   fireEvent.click(screen.getByText('筛选明细与绘图方法'));
+  expect(screen.getByRole('dialog', { name: '筛选明细与绘图方法' })).toBeVisible();
   expect(screen.getByText(/平均连接法/)).toBeVisible();
   expect(screen.getByText(/AD、NC 分别成树/)).toBeVisible();
   const results = within(screen.getByRole('region', { name: '热图筛选与展示数量' }));
@@ -178,14 +179,18 @@ test('continuous heatmap retains the entire collection independently of table pa
   mount(); await screen.findByTestId('heatmap');
   expect(screen.queryByRole('navigation', { name: '热图图形分段' })).toBeNull();
   expect(screen.getByTestId('heatmap')).toHaveAttribute('data-total-rows', '350');
+  const trigger = screen.getByRole('button', { name: '热图 MAG 数据列表' });
+  fireEvent.click(trigger);
   const tablePagination = screen.getByRole('navigation', { name: '热图 MAG 列表分页' });
   fireEvent.click(within(tablePagination).getByRole('button', { name: '下一页' }));
   expect(screen.getByTestId('heatmap')).toHaveAttribute('data-total-rows', '350');
   const table = screen.getByRole('region', { name: '热图 MAG 数据列表，可横向滚动' });
   expect(within(table).getByRole('button', { name: 'MAG_300', exact: true })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: '关闭面板' }));
   fireEvent.click(screen.getByRole('button', { name: '收起MAG 样本丰度热图' }));
   expect(screen.getByTestId('heatmap')).not.toBeVisible();
-  expect(table).toBeVisible();
+  fireEvent.click(trigger);
+  expect(screen.getByRole('button', { name: 'MAG_300', exact: true })).toBeVisible();
 });
 
 test('adding the selected MAG opens the manual candidate view and retains the exact ID', async () => {

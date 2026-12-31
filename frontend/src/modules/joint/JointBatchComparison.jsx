@@ -1,3 +1,4 @@
+import { WorkspaceSlot } from '../../shared/charts/frame/WorkspaceSlots';
 import { useMemo, useState } from 'react';
 import { color, tickStep } from 'd3';
 import { useColorVision } from '../../shared/accessibility/ColorVisionContext';
@@ -10,6 +11,7 @@ import ChartDataDownloads from '../../shared/charts/export/ChartDataDownloads';
 import ChartContextBar from '../../shared/charts/frame/ChartContextBar';
 import ChartFrame from '../../shared/charts/frame/ChartFrame';
 import CollapsibleResultSection from '../../shared/charts/frame/CollapsibleResultSection';
+import ChartTableAction from '../../shared/charts/frame/ChartTableAction';
 import DataTableViewport from '../../shared/data-display/DataTableViewport';
 import EmptyState from '../../shared/ui/feedback/EmptyState';
 import SegmentedControl from '../../shared/ui/selection/SegmentedControl';
@@ -88,6 +90,7 @@ function scatterOption({ rows, metric, palette, style, selected, linkedBatchKey,
 }
 
 export default function JointBatchComparison({ data, context, sampleCodes, linkedSample }) {
+  const [tableOpen, setTableOpen] = useState(false);
   const [mode, setMode] = useState('within');
   const [selectedMetric, setSelectedMetric] = useState('overall');
   const [order, setOrder] = useState('batch');
@@ -150,7 +153,7 @@ export default function JointBatchComparison({ data, context, sampleCodes, linke
     ...associationEffectValues(row), selectedMetric, row.estimate, row.change]), context, sampleCodes);
 
   return <ChartFrame layout="document" title="批次关联对照" subtitle={pairLabel}>
-    <CollapsibleResultSection className="joint-pair-chart joint-batch-chart" title="批次相关系数" storageKey="admeta:joint:batch:fold"
+    <CollapsibleResultSection primary className="joint-pair-chart joint-batch-chart sheet-plot--bounded" title="批次相关系数" storageKey="admeta:joint:batch:fold"
       controls={<SegmentedControl compact role="group" aria-label="批次分析方式">
         {MODES.map(item => <button key={item.id} type="button" aria-pressed={mode === item.id} onClick={() => {
           if (mode !== item.id) { setPicked(null); setMode(item.id); }
@@ -173,7 +176,7 @@ export default function JointBatchComparison({ data, context, sampleCodes, linke
           <div className="joint-pair-tool"><span>排序</span><StyledSelect aria-label="批次排序" value={order} onChange={event => setOrder(event.target.value)}>
             <option value="batch">按批次</option><option value="change" disabled={baseline == null}>按偏离基准幅度</option>
           </StyledSelect></div>
-          <ChartStyleToolbar compact fields={fields} values={style} onChange={preferences.update} onReset={preferences.reset} />
+          <WorkspaceSlot name="style"><ChartStyleToolbar compact fields={fields} values={style} onChange={preferences.update} onReset={preferences.reset} /></WorkspaceSlot>
         </div>
         {hasEstimates ? <>
           {estimableCount === 0 && <p className="joint-batch-coverage-note" role="status">
@@ -182,7 +185,7 @@ export default function JointBatchComparison({ data, context, sampleCodes, linke
               : '各项对照均无法估计当前指标。可切换关联指标，或在「批次关联数据」中核对各行样本数。'}
           </p>}
           <CartesianEChart {...resize} option={option} notMerge ariaLabel={`${currentMode.label} · ${metric.title} · ${coverage}`} frameActions showDataTable={false}
-            style={{ height: chartHeight }}
+            style={{ height: chartHeight, maxHeight: chartHeight + 180 }}
             exportConfig={{ fileName: `joint-batch-${mode}-${selectedMetric}`, backgroundColor: option.backgroundColor,
               buildOption: () => scatterOption({ rows, metric, palette, style, title: `${currentMode.label} · ${metric.title}`,
                 subtitle: `${pairLabel}  |  ${caption}  |  ${coverage}${style.axisRange === 'fit' ? '  |  横轴贴合数据（含零）' : ''}` }),
@@ -208,7 +211,7 @@ export default function JointBatchComparison({ data, context, sampleCodes, linke
         </div>}
       </div>
     </CollapsibleResultSection>
-    <CollapsibleResultSection className="result-section--table" title="批次关联数据" summary={`${rows.length} 个计算范围`}>
+    <ChartTableAction title="批次关联数据" open={tableOpen} onOpenChange={setTableOpen} summary={`${rows.length} 个计算范围`}>
       <DataTableViewport ariaLabel="批次关联对照表">
         <thead><tr><th scope="col">计算范围</th><th scope="col">样本数</th><th scope="col">AD / NC n</th><th scope="col">共同检出 n</th>
           <th scope="col">调整 n</th>{mode === 'omit' && <th scope="col">排除 n</th>}
@@ -217,7 +220,7 @@ export default function JointBatchComparison({ data, context, sampleCodes, linke
         </tr></thead>
         <tbody>{rows.map(row => <tr key={row.key} className={row.key === picked ? 'joint-batch-row--selected'
           : row.key === linkedBatchKey ? 'joint-linked-sample-row' : undefined}>
-          <th scope="row"><button className="analysis-button joint-pair-count" type="button" aria-pressed={row.key === picked} onClick={() => selection(row.key)}>{row.label}</button>
+          <th scope="row"><button className="analysis-button joint-pair-count" type="button" aria-pressed={row.key === picked} onClick={() => { selection(row.key); setTableOpen(false); }}>{row.label}</button>
             {row.key === linkedBatchKey && <span className="joint-linked-sample-label">联动样本所在批次</span>}</th>
           <td>{row.sampleCount}</td><td>{row.groupCounts.AD} / {row.groupCounts.NC}</td><td>{row.coDetected}</td><td>{row.adjustedSampleCount}</td>
           {mode === 'omit' && <td>{row.omittedSampleCount ?? '—'}</td>}
@@ -227,6 +230,6 @@ export default function JointBatchComparison({ data, context, sampleCodes, linke
         </tr>)}</tbody>
       </DataTableViewport>
       <p className="joint-pair-footnote">调整 n 为协变量信息完整的样本数。相对基准为每行估计值减去当前样本范围的同指标估计值。— 表示无法估计或不适用。</p>
-    </CollapsibleResultSection>
+    </ChartTableAction>
   </ChartFrame>;
 }

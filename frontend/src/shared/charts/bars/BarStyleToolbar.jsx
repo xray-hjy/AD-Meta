@@ -28,6 +28,6 @@ export default function BarStyleToolbar({ option, preferences, config, onChange,
     ...(option.legend ? [{ key: 'legend', label: '图例', more: true, type: 'switch' }] : []),
     { key: 'animation', label: '动画', more: true, type: 'switch' },
   ];
-  return <ChartStyleToolbar fields={fields} values={{ ...values, color: preferences.color || config.singleColor }}
+  return <ChartStyleToolbar foldable={config.foldable} fields={fields} values={{ ...values, color: preferences.color || config.singleColor }}
     onChange={onChange} onReset={onReset} paletteControl={config.paletteControl} />;
 }

@@ -30,7 +30,6 @@
   --workspace-switch-active: color-mix(in srgb, var(--workspace-primary), var(--workspace-accent));
   --workspace-accent-soft: color-mix(in srgb, var(--analysis-joint-amber) 18%, white);
   --workspace-surface-tone: var(--analysis-joint-amber);
-  --workspace-surface-muted: color-mix(in srgb, var(--analysis-joint-amber) 7%, white);
   --workspace-header-background: color-mix(in srgb, var(--analysis-joint-amber) 12%, white);
   --workspace-context-background: var(--workspace-surface-muted);
   --workspace-panel-border: color-mix(in srgb, var(--analysis-joint-amber) 20%, #e6e7e9);
@@ -40,15 +39,15 @@
   --topbar-middle: color-mix(in srgb, var(--analysis-joint-amber) 92%, #ffe0a0);
   --topbar-end: color-mix(in srgb, var(--analysis-joint-amber) 60%, #ffe0a0);
   --topbar-shadow: 0 4px 14px rgb(53 34 11 / 12%);
-  --topbar-ink: #fff;
-  --topbar-muted-color: #fff8e9;
+  --topbar-ink: #382503;
+  --topbar-muted-color: #503300;
   --topbar-control-active: rgb(255 248 233 / 13%);
 }
 
 .app--mag {
   --workspace-accent: #a44060;
   --workspace-accent-soft: rgba(182, 87, 112, 0.13);
-  --workspace-header-background: #f3eff2;
+  --workspace-header-background: color-mix(in srgb, var(--workspace-accent) 8%, white);
   --topbar-start: #675064;
   --topbar-middle: #815568;
   --topbar-end: #985d6d;
@@ -56,6 +55,12 @@
 
 .app,
 .gmrepo-page {
+  /* Derive surfaces on the workspace itself so each module supplies its own hue. */
+  --workspace-tint: var(--workspace-surface-tone, var(--workspace-accent));
+  --workspace-filter-bg: color-mix(in srgb, var(--workspace-tint) 6%, white);
+  --workspace-surface-muted: color-mix(in srgb, var(--workspace-tint) 4%, white);
+  --workspace-divider: color-mix(in srgb, var(--workspace-tint) 18%, white);
+  --workspace-control-ink: color-mix(in srgb, var(--workspace-accent) 60%, var(--workspace-ink));
   --workspace-page-background:
     radial-gradient(circle at 84% 0%, color-mix(in srgb, var(--workspace-surface-tone, var(--workspace-accent)) 7%, transparent), transparent 31rem),
     #f3f6fa;
@@ -147,6 +152,10 @@
   background: var(--workspace-switch-active, var(--workspace-accent));
 }
 
+.app--joint .topbar-status i { background: #106049; box-shadow: none; }
+.app--joint .topbar-status[data-state="waiting"] i { background: #82500a; }
+.app--joint .topbar-status[data-state="error"] i { background: #9d1d27; }
+.app--joint .workspace-jump-trigger kbd { background: #ffffff40; }
 .app--joint .dataset-select .styled-select-chevron {
   color: inherit;
 }
@@ -156,7 +165,7 @@
 }
 
 .app--joint .app-topbar :is(.dataset-select:focus-visible, .colorblind-toggle:has(input:focus-visible), .topbar-home-link:focus-visible, .sidebar-toggle:focus-visible) {
-  outline: 2px solid var(--workspace-primary-ink);
+  outline: 2px solid var(--topbar-ink);
   outline-offset: 2px;
 }
 
@@ -542,29 +551,7 @@
   outline-offset: 2px;
 }
 .app .main-content:focus-visible { outline-offset: -4px; }
-.app .topbar-context { flex-wrap: wrap; }
-.app .topbar-status { display: inline-flex; color: #fff; }
-@media (min-width: 901px) and (max-width: 1240px) {
-  .app .workspace-branding__context, .app .workspace-branding__divider { display: none; }
-  .app .workspace-branding { min-width: auto; }
-  .app .topbar-product { min-width: 300px; }
-  .app .topbar-context__scope { display: none; }
-}
 @media (max-width: 900px) {
-  .app .app-topbar { padding: 9px 14px 12px; }
-  .app .workspace-branding { max-width: calc(100% - 138px); }
-  .app .workspace-branding__context { overflow: hidden; }
-  .app .topbar-product { flex: 1 1 320px; min-width: min(100%, 300px); }
-  .app .topbar-product__cohort { max-width: 26vw; }
-  .app .topbar-context { row-gap: 8px; }
-  .app .topbar-home-link, .app .colorblind-toggle {
-    display: inline-flex;
-    align-items: center;
-    min-height: 36px;
-    font-size: 12px;
-  }
-  .app .topbar-context__scope { display: none; }
-  .app .topbar-status { margin-right: auto; }
   .app .sidebar { gap: 14px; padding-top: 14px; }
   .app .metric-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .app .metric-card { padding: 9px 6px; min-height: 58px; }
@@ -572,15 +559,6 @@
   .app .metric-card__value { font-size: 17px; }
   .app .metric-card__label { white-space: normal; overflow-wrap: anywhere; }
 }
-@media (max-width: 560px) {
-  .app .topbar-product { flex-basis: 100%; }
-  .app .topbar-product__label { display: inline; }
-  .app .topbar-product { grid-template-columns: auto auto minmax(0, 1fr); }
-  .app .topbar-context { gap: 7px; }
-  .app .topbar-home-link, .app .colorblind-toggle { padding-inline: 7px; }
-}
 @media (max-width: 365px) {
-  .app .topbar-home-link, .app .colorblind-toggle { padding-inline: 5px; font-size: 11px; }
-  .app .mobile-result-jump { font-size: 11px; padding-inline: 8px; }
   .app .metric-card__indicator { display: none; }
 }

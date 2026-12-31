@@ -51,7 +51,7 @@ export default function JointMatrixPool({ pools, drafts, entries, active, fixedA
   }).join(' · ');
   const hasDraft = AXES.some(({ key }) => drafts[key]);
 
-  return <SelectionWorkspace initiallyCollapsed={window.innerWidth < 1380} summary={<><span>当前图表 · {summary}</span>
+  return <SelectionWorkspace initiallyCollapsed summary={<><span>当前图表 · {summary}</span>
     {hasDraft && <strong className="joint-pool-draft">有未应用的对象调整</strong>}</>} controls={<div className="joint-pool-panel">
     <SegmentedControl compact className="joint-pool-panel__tabs" role="group" aria-label="对象池分类">
       {AXES.map(({ key, label: axisLabel }) => <button type="button" key={key} aria-pressed={key === active}
@@ -60,6 +60,12 @@ export default function JointMatrixPool({ pools, drafts, entries, active, fixedA
     <div key={active} className="joint-pool-panel__axis">
       <div className="joint-pool-panel__search">
         <label htmlFor={searchId}>搜索{label}目录</label>
+        <JointCatalogPicker id={searchId} label={`搜索${label}目录`} noun={label} action="加入对象池" placeholder={active === 'species' ? '输入物种名称或编号' : koSearchPlaceholder(catalog)}
+          query={query} onQueryChange={next => setQueries(previous => ({ ...previous, [active]: next }))} entries={addable} directoryButtonText="浏览目录"
+          onChange={id => add(addable.filter(item => item.value === id))} />
+        <p className="joint-pool-panel__scope" aria-live="polite">
+          {query.trim() ? '匹配' : '目录'} {matches.length.toLocaleString('zh-CN')} 个{countLabel} · {newMatches.length.toLocaleString('zh-CN')} 个未入池
+        </p>
         <div className="joint-pool-panel__actions">
           <button type="button" className="analysis-button" aria-label={`将匹配结果加入${label}对象池`}
             disabled={!newMatches.length} onClick={() => {
@@ -67,6 +73,8 @@ export default function JointMatrixPool({ pools, drafts, entries, active, fixedA
               setImportNotice({ axis: active, added: additions.length });
               onDraft(active, addFeaturesToPool(draft, additions, catalog.length));
             }}>将匹配结果加入对象池</button>
+          <JointPoolBatchAdd entries={catalog} label={label} recommended={catalog.slice(0, RECOMMENDED_COUNT).map(poolItem)}
+            chartIds={plotted.slice(0, CHART_TEMPLATE_SIZE).map(item => item.featureId)} chartCount={plotted.length} existing={existing} onAdd={add} />
           <AnalysisTopNControl control={COUNT_CONTROL} value={included.length || RECOMMENDED_COUNT}
             active={isRanked} rankedMode={isRanked && included.length === matches.length ? 'all' : 'top'} featureLabel={label} disabled={!matches.length}
             label={`按匹配结果选取${label}`} availableCount={matches.length}
@@ -79,15 +87,7 @@ export default function JointMatrixPool({ pools, drafts, entries, active, fixedA
               if (importNotice?.axis === active) setImportNotice(null);
               onDraft(active, { mode: 'explicit', items: [...picked, ...retained.map(item => ({ ...item, included: false }))] });
             }} />
-          <JointPoolBatchAdd entries={catalog} label={label} recommended={catalog.slice(0, RECOMMENDED_COUNT).map(poolItem)}
-            chartIds={plotted.slice(0, CHART_TEMPLATE_SIZE).map(item => item.featureId)} chartCount={plotted.length} existing={existing} onAdd={add} />
         </div>
-        <JointCatalogPicker id={searchId} label={`搜索${label}目录`} noun={label} action="加入对象池" placeholder={active === 'species' ? '输入物种名称或编号' : koSearchPlaceholder(catalog)}
-          query={query} onQueryChange={next => setQueries(previous => ({ ...previous, [active]: next }))} entries={addable} directoryButtonText="浏览目录"
-          onChange={id => add(addable.filter(item => item.value === id))} />
-        <p className="joint-pool-panel__scope" aria-live="polite">
-          {query.trim() ? '匹配' : '目录'} {matches.length.toLocaleString('zh-CN')} 个{countLabel} · {newMatches.length.toLocaleString('zh-CN')} 个未入池
-        </p>
       </div>
       {importNotice?.axis === active && drafts[active] && <p role="status" className="joint-pool-panel__notice">
         已将 {importNotice.added.toLocaleString('zh-CN')} 个{countLabel}加入对象池草稿。勾选所需对象后可应用到图表。

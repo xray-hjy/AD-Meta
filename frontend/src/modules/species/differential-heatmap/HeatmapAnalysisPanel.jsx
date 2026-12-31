@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import CartesianEChart from '../../../shared/charts/echarts/CartesianEChart';
 import ChartDataDownloads from '../../../shared/charts/export/ChartDataDownloads';
-import ResultDisclosure from '../../../shared/data-display/ResultDisclosure';
+import ChartSupplement from '../../../shared/charts/frame/ChartSupplement';
+import ResultAction from '../../../shared/data-display/ResultAction';
 import { getProjectionAuditMetadata, getProjectionAuditRows } from '../../../analysis/session/results/projectionAuditApi';
 import { escapeTooltipText } from '../../../shared/lib/tooltipHtml';
 import { downloadBlob } from '../../../shared/lib/download';
@@ -62,8 +63,7 @@ export default function HeatmapAnalysisPanel({ data, projection, onExplore, rese
     downloadBlob(blob, `heatmap-analysis-${record.analysisKey.slice(0, 12)}.json`);
   };
   const openStats = () => {
-    const details = host.current?.closest('.chart-frame')?.querySelector('details.projection-audit');
-    if (details) { details.open = true; details.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+    host.current?.closest('.chart-frame')?.querySelector('[data-result="audit"]')?.click();
   };
   const downloadStatistics = async () => {
     setDownloadStatus('正在下载全部源物种统计…');
@@ -119,7 +119,7 @@ export default function HeatmapAnalysisPanel({ data, projection, onExplore, rese
     {summary.bothPassCount === 0 ? <p className="heatmap-analysis__caution">当前方法、样本范围和阈值下零个物种同时通过，不等于不存在生物学差异。</p> : null}
     {exploratory && data.display.ranking === 'q_value' ? <p className="heatmap-analysis__caution">按 q 值排序使用了 AD/NC 标签；该热图不能再被解释为独立、无监督的分组验证。</p> : null}
     {downloadStatus ? <p role="status">{downloadStatus}</p> : null}
-    <ResultDisclosure title="输入、方法与显示记录">
+    <ChartSupplement><ResultAction kind="info" title="输入、方法与显示记录">
       <dl className="heatmap-analysis__record">
         <dt>分析记录</dt><dd>{record.analysisKey}</dd>
         <dt>数据修订</dt><dd>{record.datasetRevision || projection?.datasetRevision || '直接输入'}</dd>
@@ -131,7 +131,7 @@ export default function HeatmapAnalysisPanel({ data, projection, onExplore, rese
       <p>MWU p 值方法 auto（小样本无结值时精确法，否则渐近法，连续性校正）；BH 范围为本记录全部预筛合格物种。{data.valueTransformNote}</p>
       <p>{data.display.clustering === 'grouped' ? '样本按 AD、NC 分组并保留组内来源顺序，物种按选择排名，不聚类。' : '欧氏距离 + average linkage；组内图分别聚类，合并图允许 AD/NC 混排；聚类使用当前显示变换后的矩阵。'}</p>
       <p>{explicit ? '对象池确定热图展示对象。BH 校正使用本记录的完整检验范围。' : 'Top N 只调整展示数量。'}单物种分布中，散点为样本原始丰度，菱形为组均值；横向偏移用于避免点重叠。</p>
-    </ResultDisclosure>
+    </ResultAction></ChartSupplement>
     {data.stats?.length === 1 && data.rawAdMatrix && data.rawNcMatrix ? <SingleFeatureDistribution data={data} /> : null}
   </section>;
 }

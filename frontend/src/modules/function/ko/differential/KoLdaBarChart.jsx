@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import ZoomableGroupedBarChart from '../../../../shared/charts/bars/ZoomableGroupedBarChart';
+import BarComparisonView from '../../../../shared/charts/bars/BarComparisonView';
 
 import { escapeTooltipText } from '../../../../shared/lib/tooltipHtml';
 import { GROUP_COLORS } from '../../../../shared/charts/palettes/groupPalette';
@@ -99,7 +99,7 @@ function KoLdaBarChart({ data, researchObjects }) {
           ? <span><b>自选 {researchObjects.requestedCount} 个 KO</b> · 展示 AD {summary.adDisplayedCount} 个 / NC {summary.ncDisplayedCount} 个</span>
           : <span><b>展示 AD Top {summary.adDisplayedCount} + NC Top {summary.ncDisplayedCount}</b></span>}
       </div>
-      {model.items.length ? <ZoomableGroupedBarChart model={model}
+      {model.items.length ? <BarComparisonView model={model}
         barStyleConfig={{ key: 'function-ko-effect', allowLine: false, allowOrientation: false }}
         exportConfig={{ title: '导出图像', fileName: 'ko-rank-biserial-effect-size', format: 'svg' }} />
         : <div className="placeholder"><p>当前自选 KO 中没有符合差异图条件的对象</p></div>}

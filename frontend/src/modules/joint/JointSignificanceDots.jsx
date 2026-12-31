@@ -35,7 +35,7 @@ function SignificantPairsPlot({ data, context, source, search, onSearchChange, s
     pairs.map(row => [row.speciesId, row.speciesName, row.koId, row.coefficient, row.coDetected, row.pValue, row.qValue, row.sensitivityQ,
       data.familySize, data.fdrThreshold, data.methodVersion, source, search.trim()]), context, data.sampleCodes);
 
-  return <CollapsibleResultSection title="显著配对点图" className="joint-matrix-section joint-matrix-section--dots"
+  return <CollapsibleResultSection primary title="显著配对点图" className="joint-matrix-section joint-matrix-section--dots"
     storageKey="admeta:joint:significant-dots:fold"
     actions={pairs.length > 0 && <ChartDataDownloads label="下载配对数据" actions={[{ label: '全部匹配配对 CSV', onClick: download }]}
       description={`包含 ${count(pairs.length)} 个匹配配对及原检验的 p/q 值。`} />}>
@@ -51,7 +51,7 @@ function SignificantPairsPlot({ data, context, source, search, onSearchChange, s
       <div className="joint-association-toolbar joint-significance-tools">
         <input type="search" className="analysis-field" aria-label="搜索显著配对" placeholder="物种或 KO 名称／编号"
           value={search} onChange={event => onSearchChange(event.target.value)} />
-        <label>显示配对 <StyledSelect aria-label="显示配对数量" value={limit} onChange={event => setLimit(event.target.value)}>
+        <label><span>显示配对</span><StyledSelect aria-label="显示配对数量" value={limit} onChange={event => setLimit(event.target.value)}>
           {LIMITS.map(value => <option key={value} value={value}>前 {value} 对</option>)}
           <option value="all">全部匹配</option>
         </StyledSelect></label>

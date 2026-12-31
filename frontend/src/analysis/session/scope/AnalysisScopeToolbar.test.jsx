@@ -2,6 +2,34 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { vi } from 'vitest';
 import AnalysisScopeToolbar from './AnalysisScopeToolbar';
 
+test('keeps the main heatmap settings visible and preserves hidden advanced choices', () => {
+  const select = (key, label, defaultValue, alternative) => ({
+    key, label, input: 'select', defaultValue, options: [defaultValue, alternative].map(value => ({ value, label: value })),
+  });
+  const onChange = vi.fn();
+  const view = (color, editing) => <AnalysisScopeToolbar samples={[]} topN={20} onChange={onChange}
+    scope={{ mode: 'cohort', groups: [], sampleCodes: [] }}
+    parameters={{ view: '差异', color }} primaryParameterKeys={['view']}
+    controls={[select('view', '查看方式', '差异', '探索'), select('color', '热图颜色值', '对数', '原值')]}
+    initializing={editing} />;
+  const panel = render(view('原值', false));
+  const advanced = screen.getByRole('button', { name: /高级参数/ });
+  expect(screen.getByRole('combobox', { name: '查看方式' })).toBeVisible();
+  expect(screen.queryByRole('combobox', { name: '热图颜色值' })).toBeNull();
+  expect(advanced).toHaveAttribute('aria-expanded', 'false');
+  expect(advanced).toHaveTextContent('已调整 1 项');
+  fireEvent.click(advanced);
+  const color = screen.getByRole('combobox', { name: '热图颜色值' });
+  expect(color).toHaveTextContent('原值');
+  fireEvent.click(advanced);
+  expect(color).not.toBeVisible();
+  expect(onChange).not.toHaveBeenCalled();
+  panel.rerender(view('对数', false));
+  expect(advanced).not.toHaveTextContent('已调整');
+  fireEvent.click(advanced);
+  expect(color).toHaveTextContent('对数');
+});
+
 test('keeps custom sample selection before feature controls in the sidebar workflow', () => {
   const { container } = render(<AnalysisScopeToolbar scope={{ mode: 'subset', groups: [], sampleCodes: ['S1', 'S2'] }}
     topN={20} featureLabel="物种" samples={[{ sampleCode: 'S1', phenotype: 'AD' }, { sampleCode: 'S2', phenotype: 'NC' }]}

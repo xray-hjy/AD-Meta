@@ -115,16 +115,17 @@ test('keeps the MAG work area in place while the overview and comparison are pen
   const descriptionPending = within(screen.getByRole('region', { name: 'MAG 数据集信息' })).getByRole('status');
   expect(descriptionPending).toHaveTextContent('正在读取 MAG 数据与样本范围');
   expect(descriptionPending.querySelector('.brand-loader img[src*="microbrain-logo"]')).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'MAG 构建与解析流程' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'MAG 构建与解析流程' })).toHaveAttribute('aria-expanded', 'false');
+  expect(screen.queryByRole('group', { name: 'MAG 完整上下游流程' })).toBeNull();
   expect(screen.getByRole('region', { name: 'MAG 丰度对比' })).toHaveTextContent('正在准备 MAG 数据与样本范围');
 
   await waitFor(() => expect(finishOverview).toBeTypeOf('function'));
   finishOverview({ provenance: audit, batches: [], capabilities: {}, options: { genders: [], batches: [] } });
   const rank = await screen.findByRole('combobox', { name: '图表排名依据' });
   const section = screen.getByRole('region', { name: 'MAG 丰度对比' });
-  expect(section).toContainElement(rank);
+  expect(document.querySelector('.abundance-head__filters')).toContainElement(rank);
   expect(section).toHaveTextContent('正在读取 MAG 图表结果');
-  expect(section.querySelector('.chart-context-bar')).toHaveTextContent('185 个样本');
+  expect(document.querySelector('.abundance-head__meta .chart-context-bar')).toHaveTextContent('185 个样本');
   expect(within(scope).getByRole('button', { name: '应用筛选' })).toBeEnabled();
   expect(screen.queryByTestId('chart-features')).not.toBeInTheDocument();
 
@@ -132,7 +133,7 @@ test('keeps the MAG work area in place while the overview and comparison are pen
   finishComparison({ provenance: audit, total: 1, items: [item] });
   await screen.findByTestId('chart-features');
   expect(screen.getByRole('region', { name: 'MAG 丰度对比' })).toBe(section);
-  expect(section).toContainElement(rank);
+  expect(document.querySelector('.abundance-head__filters')).toContainElement(rank);
   expect(section).not.toHaveTextContent('正在读取 MAG 图表结果');
 });
 
@@ -164,17 +165,21 @@ test('does not automatically retry MAG validation failures', async () => {
   expect(screen.getByRole('button', { name: '重试', exact: true })).toBeVisible();
 });
 
-test('keeps a collapsible data description card above the MAG processing flow', async () => {
+test('keeps data and processing controls in the single workspace header', async () => {
   api.getMagOverview.mockResolvedValue({ provenance: { ...audit, sampleCount: 1, excludedSampleCount: 184, groupCounts: { AD: 1, NC: 0 } },
     batches: [], capabilities: { taxonomy: true, quality: true, lineage: true }, options: { genders: [], batches: [] } });
   const { container } = mount();
   const toggle = await screen.findByRole('button', { name: '数据与分析口径' });
   expect(container.querySelector('.sidebar')).not.toContainElement(toggle);
-  expect(container.querySelector('.dataset-description-card').nextElementSibling).toHaveClass('mag-processing');
+  expect(container.querySelectorAll('.main-content .chart-frame')).toHaveLength(1);
+  const flow = within(container.querySelector('.abundance-head__title')).getByRole('button', { name: 'MAG 构建与解析流程' });
+  expect(flow).toHaveAttribute('aria-expanded', 'false');
+  expect(container.querySelector('.mag-processing')).toBeNull();
   expect(toggle).toHaveAttribute('aria-expanded', 'false');
   expect(screen.queryByRole('region', { name: 'MAG 数据集信息' })).toBeNull();
   fireEvent.click(toggle);
   const info = screen.getByRole('region', { name: 'MAG 数据集信息' });
+  expect(flow).toHaveAttribute('aria-expanded', 'false');
   expect((await within(info).findByText('全量样本数')).nextElementSibling).toHaveTextContent('185');
   expect(within(info).getByText('当前筛选范围').nextElementSibling).toHaveTextContent('1 个样本AD 1 / NC 0');
   expect(within(info).getByText('全量样本数').nextElementSibling).toHaveTextContent('以样本来源记录为准');
@@ -184,7 +189,6 @@ test('keeps a collapsible data description card above the MAG processing flow', 
 });
 
 test('all MAG selection pages the complete ranked collection independently of the result page', async () => {
-  sessionStorage.setItem('admeta:mag:results:fold', 'collapsed');
   const rows = Array.from({ length: 872 }, (_, i) => ({ ...item, magId: `MAG_${i}` }));
   api.getMagFeatures.mockImplementation(async params => ({ provenance: audit, total: rows.length,
     items: rows.slice(params.offset, params.offset + params.limit), rankedIds: rows.map(row => row.magId) }));
@@ -197,6 +201,7 @@ test('all MAG selection pages the complete ranked collection independently of th
   await waitFor(() => expect(screen.getByTestId('chart-features').dataset.magIds.split(',')[0]).toBe('MAG_50'));
   expect(api.getMagFeatures).toHaveBeenCalledWith(expect.objectContaining({ limit: 50, offset: 50, rankLimit: 0, sortBy: 'meanPercent' }), expect.anything());
   expect(screen.getByLabelText('图表显示 MAG 数')).toHaveTextContent('全部 MAG');
+  fireEvent.click(screen.getByRole('button', { name: '展开对象池' }));
   expect(screen.getByLabelText('对象面板 Top N MAG')).toHaveTextContent('全部 MAG');
 });
 
@@ -211,8 +216,14 @@ test('preserves overview expansion and selected workflow step while sample scope
   mount();
   await screen.findByTestId('chart-features');
   fireEvent.click(screen.getByRole('button', { name: '数据与分析口径' }));
+  const flow = screen.getByRole('button', { name: 'MAG 构建与解析流程' });
+  fireEvent.click(flow);
   const graph = screen.getByRole('group', { name: 'MAG 完整上下游流程' });
   fireEvent.click(within(graph).getByRole('button', { name: /质量评估与筛选/ }));
+  fireEvent.click(flow);
+  expect(screen.queryByRole('group', { name: 'MAG 完整上下游流程' })).toBeNull();
+  fireEvent.click(flow);
+  expect(within(graph).getByRole('button', { name: /质量评估与筛选/ })).toHaveAttribute('aria-expanded', 'true');
   selectOption(screen.getByLabelText('HPC_Batch'), '2');
   fireEvent.click(screen.getByRole('button', { name: '应用筛选' }));
   await waitFor(() => expect(finish).toBeTypeOf('function'));
@@ -268,14 +279,28 @@ test('uses button-based module switching and keeps the MAG analysis navigation i
   expect(onDatasetChange).toHaveBeenCalledWith('ad-nc-ko-abundance', expect.objectContaining({ datasetSlug: 'ad-nc-ko-abundance' }));
 });
 
+function openTable(name) {
+  const footer = within(document.querySelector('.chart-frame__audit'));
+  fireEvent.click(footer.getByRole('button', { name, exact: true }));
+}
+
+function activeTable() {
+  return within(document.querySelector('.result-dialog[open]'));
+}
+
+function closeTable() {
+  fireEvent.click(activeTable().getByRole('button', { name: '关闭面板' }));
+}
+
 test('loads real-contract entry, pins revision, paginates and opens selected distribution', async () => {
   mount();
   await screen.findByTestId('chart-features');
   expect(api.getMagFeatures).toHaveBeenCalledWith(expect.objectContaining({ revision: 'sha123', limit: 300 }), expect.anything());
-  fireEvent.click(screen.getByRole('button', { name: '下一页' }));
-  await screen.findByRole('button', { name: 'MAG_B' });
-  fireEvent.click(screen.getByRole('button', { name: 'MAG_B' }));
-  await screen.findByRole('dialog');
+  openTable('MAG 结果列表');
+  fireEvent.click(activeTable().getByRole('button', { name: '下一页' }));
+  await activeTable().findByRole('button', { name: 'MAG_B' });
+  fireEvent.click(activeTable().getByRole('button', { name: 'MAG_B' }));
+  await screen.findByRole('dialog', { name: 'MAG_B' });
   await waitFor(() => expect(screen.getByRole('button', { name: '查看分布图' })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: '查看分布图' }));
   await screen.findByTestId('chart-distribution');
@@ -287,15 +312,19 @@ test('applies a MAG outside the current ranking and carries it from candidates t
   mount();
   const chart = await screen.findByTestId('chart-features');
   const panel = within(screen.getByRole('complementary', { name: '研究对象工作区' }));
-  fireEvent.click(screen.getByRole('button', { name: '下一页', exact: true }));
-  fireEvent.click(await screen.findByRole('button', { name: '加入对象池 MAG_B' }));
+  expect(panel.getByRole('button', { name: '展开对象池' })).toHaveAttribute('aria-expanded', 'false');
+  openTable('MAG 结果列表');
+  fireEvent.click(activeTable().getByRole('button', { name: '下一页', exact: true }));
+  fireEvent.click(await activeTable().findByRole('button', { name: '加入对象池 MAG_B' }));
+  expect(panel.getByRole('button', { name: '收起对象池' })).toHaveAttribute('aria-expanded', 'true');
   expect(chart).toHaveAttribute('data-mag-ids', 'MAG_A');
   fireEvent.click(panel.getByRole('checkbox', { name: '参与绘图 MAG_A' }));
   fireEvent.click(panel.getByRole('button', { name: '应用选择' }));
   await waitFor(() => expect(chart).toHaveAttribute('data-mag-ids', 'MAG_B'));
   expect(api.getMagSelectedFeatures).toHaveBeenLastCalledWith(expect.objectContaining({ revision: 'sha123' }), ['MAG_B'], expect.anything());
   expect(screen.getByRole('button', { name: '图表显示 MAG 数' })).toHaveTextContent('Top N');
-  fireEvent.click(screen.getByRole('button', { name: '查看 MAG_B 分布' }));
+  openTable('MAG 结果列表');
+  fireEvent.click(activeTable().getByRole('button', { name: '查看 MAG_B 分布' }));
   await screen.findByTestId('chart-distribution');
   expect(api.getMagDistribution).toHaveBeenLastCalledWith('MAG_B', expect.objectContaining({ revision: 'sha123' }), expect.anything());
   fireEvent.click(panel.getByRole('button', { name: '用已应用对象绘制热图' }));
@@ -319,26 +348,29 @@ test('keeps chart selection independent of list pagination and sorting, with sep
   mount();
   const chart = await screen.findByTestId('chart-features');
   expect(chart).toHaveAttribute('data-mag-ids', 'MAG_A');
-  fireEvent.click(screen.getByRole('button', { name: '下一页' }));
-  await screen.findByRole('button', { name: 'MAG_B' });
+  openTable('MAG 结果列表');
+  fireEvent.click(activeTable().getByRole('button', { name: '下一页' }));
+  await activeTable().findByRole('button', { name: 'MAG_B' });
   expect(chart).toHaveAttribute('data-mag-ids', 'MAG_A');
   selectOption(screen.getByLabelText('列表排序'), 'qValue');
   await waitFor(() => expect(api.getMagFeatures).toHaveBeenCalledWith(expect.objectContaining({ limit: 300, offset: 0, sortBy: 'qValue', direction: 'asc' }), expect.anything()));
   expect(chart).toHaveAttribute('data-mag-ids', 'MAG_A');
+  closeTable();
   fireEvent.click(screen.getByRole('button', { name: '图表显示 MAG 数' }));
   fireEvent.change(screen.getByRole('spinbutton', { name: '自定义 Top N' }), { target: { value: '50' } });
   fireEvent.click(screen.getByRole('button', { name: '应用', exact: true }));
   selectOption(screen.getByLabelText('图表排名依据'), 'ncMeanPercent');
   await waitFor(() => expect(api.getMagFeatures).toHaveBeenCalledWith(expect.objectContaining({ limit: 50, offset: 0, sortBy: 'ncMeanPercent', direction: 'desc' }), expect.anything()));
   fireEvent.click(screen.getByText('方法、样本范围与运行时输入溯源'));
-  expect(screen.getByRole('heading', { name: '运行版本与核验' })).toBeVisible();
-  expect(screen.queryByRole('region', { name: '输入文件校验清单' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: '输入文件校验（1）' }));
-  expect(screen.getByRole('columnheader', { name: 'SHA-256' })).toBeVisible();
-  expect(screen.getByRole('rowheader', { name: 'artifact:abundance' })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: '当前样本 ID（1）' }));
-  expect(screen.getByRole('list', { name: '当前样本 ID' })).toHaveTextContent('CRR1');
-  const exportLink = screen.getByRole('link', { name: '下载分析溯源 JSON' }).getAttribute('href');
+  const auditPanel = activeTable();
+  expect(auditPanel.getByRole('heading', { name: '运行版本与核验' })).toBeVisible();
+  expect(auditPanel.queryByRole('region', { name: '输入文件校验清单' })).not.toBeInTheDocument();
+  fireEvent.click(auditPanel.getByRole('button', { name: '输入文件校验（1）' }));
+  expect(auditPanel.getByRole('columnheader', { name: 'SHA-256' })).toBeVisible();
+  expect(auditPanel.getByRole('rowheader', { name: 'artifact:abundance' })).toBeVisible();
+  fireEvent.click(auditPanel.getByRole('button', { name: '当前样本 ID（1）' }));
+  expect(auditPanel.getByRole('list', { name: '当前样本 ID' })).toHaveTextContent('CRR1');
+  const exportLink = auditPanel.getByRole('link', { name: '下载分析溯源 JSON' }).getAttribute('href');
   expect(exportLink).toContain('topN=50');
   expect(exportLink).toContain('chartSortBy=ncMeanPercent');
   expect(exportLink).toContain('sortBy=qValue');
@@ -352,9 +384,11 @@ test('pins the chosen MAG across list pagination, search and sample scope change
   await waitFor(() => expect(screen.getByRole('button', { name: '查看分布图' })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: '查看分布图' }));
   await screen.findByTestId('chart-distribution');
-  fireEvent.click(screen.getByRole('button', { name: '下一页' }));
+  openTable('MAG 结果列表');
+  fireEvent.click(activeTable().getByRole('button', { name: '下一页' }));
   await waitFor(() => expect(api.getMagFeatures).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 300 }), expect.anything()));
   expect(screen.getByLabelText('选择 MAG')).toHaveValue('MAG_A');
+  closeTable();
   fireEvent.change(screen.getByLabelText('MAG 搜索'), { target: { value: 'MAG_B' } });
   fireEvent.click(screen.getByRole('button', { name: '搜索', exact: true }));
   expect(screen.getByLabelText('选择 MAG')).toHaveValue('MAG_A');
@@ -369,7 +403,7 @@ test('pins the chosen MAG across list pagination, search and sample scope change
 });
 
 test('folds the plot and evidence together while keeping the sample list independently available', async () => {
-  sessionStorage.setItem('admeta:mag:results:fold', 'collapsed');
+
   api.getMagDistribution.mockResolvedValue({ provenance: audit, feature: item, boxes: [],
     samples: [{ sampleId: 'CRR_SAMPLE', disease: 'AD', age: 70, gender: 'F', batch: '1', abundancePercent: 2 }] });
   mount();
@@ -383,13 +417,14 @@ test('folds the plot and evidence together while keeping the sample list indepen
   const plotSection = chart.closest('.result-section');
   const plot = within(plotSection);
   const plotToggle = plot.getByRole('button', { name: '收起MAG 分布与证据' });
-  const samples = screen.getByRole('region', { name: 'MAG 样本数据' });
-  const sampleToggle = within(samples.closest('.result-section')).getByRole('button', { name: '收起样本丰度明细' });
+  const sampleToggle = screen.getByRole('button', { name: '样本丰度明细' });
+  expect(sampleToggle).toHaveAttribute('aria-expanded', 'false');
   expect(evidence.closest('.result-section')).toBe(plotSection);
   expect(chart.compareDocumentPosition(evidence) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(plotSection.compareDocumentPosition(samples.closest('.result-section')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(plotSection.compareDocumentPosition(sampleToggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(within(plotToggle).queryByText('MAG_A')).toBeNull();
-  const identity = plot.getByText('GTDB 分类未解析');
+  const header = within(document.querySelector('.abundance-head'));
+  const identity = header.getByText('GTDB 分类未解析');
   expect(identity).toBeVisible();
   expect(identity).toHaveAttribute('title', 'MAG_A');
   expect(evidence.querySelectorAll('.mag-stat-grid > *')).toHaveLength(6);
@@ -397,48 +432,59 @@ test('folds the plot and evidence together while keeping the sample list indepen
   fireEvent.click(plotToggle);
   expect(chart).not.toBeVisible();
   expect(evidence).not.toBeVisible();
-  expect(identity).not.toBeVisible();
-  expect(within(samples).getByText('CRR_SAMPLE')).toBeVisible();
-  expect(plot.getByRole('button', { name: '查看该 MAG 来源与去冗余' })).toBeVisible();
+  expect(identity).toBeVisible(); // Header context stays available while the plot is folded.
   fireEvent.click(sampleToggle);
-  expect(samples).not.toBeVisible();
+  const samples = screen.getByRole('region', { name: 'MAG 样本数据' });
+  expect(within(samples).getByText('CRR_SAMPLE')).toBeVisible();
+  expect(header.getByRole('button', { name: '查看该 MAG 来源与去冗余' })).toBeVisible();
+  closeTable();
+  expect(samples).not.toBeInTheDocument();
   fireEvent.click(plotToggle);
   expect(screen.getByTestId('chart-distribution')).toBe(chart);
-  expect(plot.getByLabelText('选择 MAG')).toHaveValue('MAG_A');
+  expect(header.getByLabelText('选择 MAG')).toHaveValue('MAG_A');
   expect(evidence).toBeVisible();
-  expect(samples).not.toBeVisible();
+  expect(sampleToggle).toHaveAttribute('aria-expanded', 'false');
   fireEvent.click(sampleToggle);
-  expect(screen.getByRole('region', { name: 'MAG 样本数据' })).toBe(samples);
-  expect(samples).toBeVisible();
+  expect(screen.getByRole('region', { name: 'MAG 样本数据' })).toBeVisible();
+  closeTable();
   expect(sessionStorage.getItem('admeta:mag:distribution:fold')).toBe('expanded');
-  expect(sessionStorage.getItem('admeta:mag:distribution-samples:fold')).toBe('expanded');
+
 });
 
-test('folds chart and list independently without losing chart settings or the current list page', async () => {
+test('keeps the chart settings and list page when reopening results with the chart folded', async () => {
   mount();
   await screen.findByTestId('chart-features');
   chooseMagCount('50');
+  const footer = within(document.querySelector('.chart-frame__audit'));
+  const trigger = footer.getByRole('button', { name: 'MAG 结果列表' });
+  expect(trigger.closest('.chart-frame__audit')).toBeTruthy();
+  expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
+  expect(screen.queryByLabelText('列表排序')).toBeNull();
+  fireEvent.click(trigger);
   selectOption(screen.getByLabelText('列表排序'), 'qValue');
   await waitFor(() => expect(api.getMagFeatures).toHaveBeenCalledWith(expect.objectContaining({ limit: 300, sortBy: 'qValue' }), expect.anything()));
-  fireEvent.click(screen.getByRole('button', { name: '下一页' }));
-  const row = await screen.findByRole('button', { name: 'MAG_B', exact: true });
+  fireEvent.click(activeTable().getByRole('button', { name: '下一页' }));
+  const row = await activeTable().findByRole('button', { name: 'MAG_B', exact: true });
   const chart = screen.getByTestId('chart-features');
-  fireEvent.click(screen.getByRole('button', { name: '收起MAG 丰度对比' }));
+  const plot = within(chart.closest('.result-section'));
+  closeTable();
+  fireEvent.click(plot.getByRole('button', { name: '收起MAG 丰度对比' }));
   expect(chart).not.toBeVisible();
-  expect(row).toBeVisible();
-  expect(screen.getByRole('button', { name: '展开MAG 丰度对比' })).toHaveAttribute('aria-expanded', 'false');
-  fireEvent.click(screen.getByRole('button', { name: '收起MAG 结果列表' }));
-  expect(row).not.toBeVisible();
-  expect(screen.getByRole('link', { name: '下载全部候选 CSV' })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: '展开MAG 丰度对比' }));
+  expect(row).not.toBeInTheDocument();
+  expect(plot.getByRole('button', { name: '展开MAG 丰度对比' })).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(trigger);
+  expect(activeTable().getByRole('button', { name: 'MAG_B', exact: true })).toBeVisible();
+  expect(activeTable().getByRole('link', { name: '下载全部候选 CSV' })).toBeVisible();
+  closeTable();
+  fireEvent.click(plot.getByRole('button', { name: '展开MAG 丰度对比' }));
   expect(screen.getByTestId('chart-features')).toBe(chart);
   expect(chart).toBeVisible();
-  expect(row).not.toBeVisible();
+  expect(screen.queryByRole('dialog', { name: 'MAG 结果列表' })).toBeNull();
   expect(screen.getByLabelText('图表显示 MAG 数')).toHaveTextContent('Top 50');
+  fireEvent.click(trigger);
   expect(screen.getByLabelText('列表排序')).toHaveTextContent('BH-FDR');
-  fireEvent.click(screen.getByRole('button', { name: '展开MAG 结果列表' }));
-  expect(row).toBeVisible();
-  expect(screen.getByRole('button', { name: '第 2 页' })).toHaveAttribute('aria-current', 'page');
+  expect(activeTable().getByRole('button', { name: 'MAG_B', exact: true })).toBeVisible();
+  expect(activeTable().getByRole('button', { name: '第 2 页' })).toHaveAttribute('aria-current', 'page');
 });
 
 test('remembers independent folding states when returning to the MAG workspace', async () => {
@@ -449,7 +495,9 @@ test('remembers independent folding states when returning to the MAG workspace',
   mount();
   expect(await screen.findByRole('button', { name: '展开MAG 丰度对比' })).toHaveAttribute('aria-expanded', 'false');
   expect(screen.queryByTestId('chart-features')).toBeNull();
+  openTable('MAG 结果列表');
   expect(screen.getByRole('region', { name: 'MAG 候选列表，可横向滚动' })).toBeVisible();
+  closeTable();
   fireEvent.click(screen.getByRole('button', { name: '展开MAG 丰度对比' }));
   expect(await screen.findByTestId('chart-features')).toBeVisible();
 });
@@ -470,12 +518,13 @@ test.each(['features', 'distribution'])('keeps the %s chart visible when the can
     fireEvent.click(screen.getByRole('button', { name: '查看分布图' }));
     await screen.findByTestId('chart-distribution');
     }
-  fireEvent.click(screen.getByRole('button', { name: '下一页' }));
+  openTable('MAG 结果列表');
+  fireEvent.click(activeTable().getByRole('button', { name: '下一页' }));
   await screen.findByText('MAG 列表加载失败：候选页暂时不可用');
   expect(screen.getByTestId(`chart-${view}`)).toHaveAttribute('data-mag-ids', 'MAG_A');
   failPage = false;
   fireEvent.click(screen.getByRole('button', { name: '重试', exact: true }));
-  if (view === 'features') await screen.findByRole('button', { name: 'MAG_B', exact: true });
+  if (view === 'features') await activeTable().findByRole('button', { name: 'MAG_B', exact: true });
   else await waitFor(() => expect(screen.queryByText('MAG 列表加载失败：候选页暂时不可用')).toBeNull());
   expect(screen.queryByText('MAG 列表加载失败：候选页暂时不可用')).toBeNull();
   expect(screen.getByTestId(`chart-${view}`)).toHaveAttribute('data-mag-ids', 'MAG_A');
@@ -484,41 +533,49 @@ test.each(['features', 'distribution'])('keeps the %s chart visible when the can
 test('applies shared filters and threshold to charts and downloads, not on each keystroke', async () => {
   mount();
   await screen.findByTestId('chart-features');
+  const nav = within(document.querySelector('.sidebar'));
   selectOption(screen.getByLabelText('HPC_Batch'), '2');
   fireEvent.change(screen.getByLabelText('丰度阈值（%）'), { target: { value: '0.01' } });
   expect(api.getMagOverview).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole('button', { name: '应用筛选' }));
   await waitFor(() => expect(api.getMagFeatures).toHaveBeenLastCalledWith(expect.objectContaining({ batch: '2', abundanceThresholdPercent: '0.01', offset: 0 }), expect.anything()));
   await screen.findByTestId('chart-features');
+  openTable('MAG 结果列表');
   expect(screen.getByRole('link', { name: '下载所选样本 × 全部 MAG' }).getAttribute('href')).toContain('abundanceThresholdPercent=0.01');
-  fireEvent.click(screen.getByRole('button', { name: /样本丰度热图/ }));
+  closeTable();
+  fireEvent.click(nav.getByRole('button', { name: /样本丰度热图/ }));
   await screen.findByTestId('chart-heatmap');
   fireEvent.click(screen.getByRole('button', { name: '显示 MAG 数' }));
   fireEvent.change(screen.getByLabelText('自定义热图 MAG 数量'), { target: { value: '50' } });
   fireEvent.click(screen.getByRole('button', { name: '确认数量' }));
   fireEvent.click(screen.getByRole('button', { name: '应用设置' }));
   await waitFor(() => expect(api.getMagHeatmap).toHaveBeenLastCalledWith(expect.objectContaining({ topN: 50, batch: '2' }), expect.anything()));
-  fireEvent.click(screen.getByRole('button', { name: /映射与丰度阈值/ }));
+  fireEvent.click(nav.getByRole('button', { name: /映射与丰度阈值/ }));
   await screen.findByTestId('chart-mapping');
-  fireEvent.click(screen.getByRole('button', { name: /MAG 分类/ }));
+  fireEvent.click(nav.getByRole('button', { name: /MAG 分类/ }));
   await screen.findByTestId('chart-taxonomy');
   expect(screen.queryByLabelText('MAG 样本筛选')).toBeNull();
   expect(screen.getByRole('link', { name: '下载完整分类 CSV' }).getAttribute('href')).toContain('/downloads/taxonomy?revision=sha123');
   selectOption(screen.getByLabelText('分类层级'), 'species');
   await waitFor(() => expect(api.getMagTaxonomy).toHaveBeenLastCalledWith(expect.objectContaining({ rank: 'species', topN: 20 }), expect.anything()));
-  fireEvent.click(screen.getByRole('button', { name: /MAG 质量/ }));
+  fireEvent.click(nav.getByRole('button', { name: /MAG 质量/ }));
   await screen.findByTestId('chart-quality');
+  fireEvent.click(screen.getByRole('button', { name: '质量参考区间与判读' }));
   expect(screen.getByText('参考区间（非 MIMAG 高质量判定）；图中阈值不替代包含 rRNA/tRNA 等条件的完整 MIMAG 质量标准。')).toBeTruthy();
+  closeTable();
   expect(screen.getByRole('link', { name: '下载完整质量 CSV' }).getAttribute('href')).toContain('/downloads/quality?revision=sha123');
 });
 
 test('search resets pagination and applies the same query to complete candidate export', async () => {
   mount();
   await screen.findByTestId('chart-features');
-  fireEvent.click(screen.getByRole('button', { name: '下一页' }));
-  await screen.findByRole('button', { name: 'MAG_B' });
+  openTable('MAG 结果列表');
+  fireEvent.click(activeTable().getByRole('button', { name: '下一页' }));
+  await activeTable().findByRole('button', { name: 'MAG_B' });
+  closeTable();
   fireEvent.change(screen.getByLabelText('MAG 搜索'), { target: { value: 'MAG_A' } });
   fireEvent.click(screen.getByRole('button', { name: '搜索', exact: true }));
+  openTable('MAG 结果列表');
   await screen.findByRole('button', { name: 'MAG_A' });
   expect(api.getMagFeatures).toHaveBeenLastCalledWith(expect.objectContaining({ query: 'MAG_A', offset: 0 }), expect.anything());
   expect(screen.getByRole('link', { name: '下载全部候选 CSV' }).getAttribute('href')).toContain('query=MAG_A');
@@ -527,8 +584,9 @@ test('search resets pagination and applies the same query to complete candidate 
 test('keeps column presets local to display, remembers them, and places controls in their own sections', async () => {
   const first = mount();
   await screen.findByTestId('chart-features');
+  openTable('MAG 结果列表');
   const list = screen.getByRole('region', { name: 'MAG 候选列表，可横向滚动' });
-  const section = list.closest('.result-section');
+  const section = screen.getByRole('dialog', { name: 'MAG 结果列表' });
   expect(within(section).getByLabelText('列表排序')).toBeTruthy();
   expect(screen.getByLabelText('图表显示 MAG 数').closest('.result-section')).not.toBe(section);
   const exportHref = screen.getByRole('link', { name: '下载全部候选 CSV' }).getAttribute('href');
@@ -544,7 +602,8 @@ test('keeps column presets local to display, remembers them, and places controls
   expect(screen.getByRole('link', { name: '下载全部候选 CSV' })).toHaveAttribute('href', exportHref);
   expect(api.getMagFeatures).toHaveBeenCalledTimes(requests);
   fireEvent.keyDown(document, { key: 'Escape' });
-  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.queryByRole('dialog', { name: '列表列设置' })).toBeNull();
+  expect(section).toBeVisible();
   expect(screen.getByRole('button', { name: '列设置' })).toHaveFocus();
   fireEvent.click(screen.getByRole('button', { name: /列表方向：降序/ }));
   await waitFor(() => expect(api.getMagFeatures).toHaveBeenCalledWith(expect.objectContaining({ limit: 300, direction: 'asc' }), expect.anything()));
@@ -552,6 +611,7 @@ test('keeps column presets local to display, remembers them, and places controls
   first.unmount();
   mount();
   await screen.findByTestId('chart-features');
+  openTable('MAG 结果列表');
   expect(within(screen.getByRole('region', { name: 'MAG 候选列表，可横向滚动' })).getAllByRole('columnheader')).toHaveLength(5);
 });
 
@@ -563,7 +623,9 @@ test('shows active classification query and clears it for both list and chart wi
   fireEvent.click(screen.getByRole('button', { name: '搜索', exact: true }));
   await waitFor(() => expect(api.getMagFeatures).toHaveBeenCalledWith(expect.objectContaining({ query: 'Roseburia', limit: 50, offset: 0 }), expect.anything()));
   expect(api.getMagFeatures).toHaveBeenCalledWith(expect.objectContaining({ query: 'Roseburia', limit: 300, offset: 0 }), expect.anything());
+  openTable('MAG 结果列表');
   expect(screen.getByRole('link', { name: '下载全部候选 CSV' }).getAttribute('href')).toContain('query=Roseburia');
+  closeTable();
   fireEvent.click(screen.getByRole('button', { name: '清除搜索' }));
   await waitFor(() => expect(api.getMagFeatures).toHaveBeenCalledWith(expect.objectContaining({ query: '', limit: 50, offset: 0 }), expect.anything()));
   expect(screen.getByLabelText('MAG 搜索')).toHaveValue('');
@@ -599,7 +661,7 @@ test('renders paginated lineage, evidence chain and explicit crosswalk states', 
   expect(await screen.findByText('8,548')).toBeTruthy();
   expect(screen.getByText('24')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '来源范围' }));
-  expect(screen.getByText(/来源组沿用元数据 Group/)).toBeVisible();
+  await waitFor(() => expect(screen.getByText(/来源组沿用元数据 Group/)).toBeVisible());
   fireEvent.click(screen.getByRole('button', { name: '下载数据' }));
   const downloads = screen.getByRole('dialog', { name: '下载数据' });
   expect(within(downloads).getByRole('link', { name: '下载去冗余关系 CSV' }).getAttribute('href')).toContain('revision=sha123');
@@ -617,18 +679,19 @@ test('renders paginated lineage, evidence chain and explicit crosswalk states', 
 test('MAG details preserve the chart and list page while distinguishing member abundance from representative abundance', async () => {
   mount();
   const chart = await screen.findByTestId('chart-features');
-  fireEvent.click(screen.getByRole('button', { name: '下一页' }));
-  const row = await screen.findByRole('button', { name: 'MAG_B', exact: true });
+  openTable('MAG 结果列表');
+  fireEvent.click(activeTable().getByRole('button', { name: '下一页' }));
+  const row = await activeTable().findByRole('button', { name: 'MAG_B', exact: true });
   fireEvent.click(row);
-  const drawer = await screen.findByRole('dialog');
+  const drawer = await screen.findByRole('dialog', { name: 'MAG_B' });
   await waitFor(() => expect(api.getMagDistribution).toHaveBeenCalledWith('MAG_B', expect.anything(), expect.anything()));
   fireEvent.click(within(drawer).getByRole('tab', { name: '分类证据' }));
   expect(await within(drawer).findByText('最近参考', { exact: true })).toBeTruthy();
   fireEvent.click(within(drawer).getByRole('button', { name: '关闭 MAG 详情' }));
   expect(screen.getByTestId('chart-features')).toBe(chart);
-  expect(screen.getByRole('button', { name: 'MAG_B', exact: true })).toBe(row);
-  expect(screen.getByRole('button', { name: '第 2 页' })).toHaveAttribute('aria-current', 'page');
-
+  expect(activeTable().getByRole('button', { name: 'MAG_B', exact: true })).toBe(row);
+  expect(activeTable().getByRole('button', { name: '第 2 页' })).toHaveAttribute('aria-current', 'page');
+  closeTable();
   fireEvent.click(screen.getByRole('button', { name: /来源与去冗余/ }));
   // This view is lazy-loaded. Wait for its member request before repeatedly
   // traversing the full workspace's accessibility tree for the row button.
@@ -656,13 +719,14 @@ test('joins optional adjusted columns by MAG ID and uses complete-cohort evidenc
   await screen.findByTestId('chart-features');
   expect(screen.queryByRole('button', { name: /研究拓展/ })).toBeNull();
   expect(screen.queryByRole('columnheader', { name: /校正 β/ })).toBeNull();
+  openTable('MAG 结果列表');
   fireEvent.click(screen.getByRole('button', { name: '显示协变量校正' }));
   expect(await screen.findByRole('columnheader', { name: /校正 β.*完整队列/ })).toBeVisible();
   const table = screen.getByRole('region', { name: /MAG 候选列表/ });
   const candidate = within(table).getByRole('button', { name: 'MAG_A', exact: true });
   expect(within(candidate.closest('tr')).getByTitle('-0.124')).toHaveTextContent('-0.124');
   fireEvent.click(candidate);
-  const drawer = await screen.findByRole('dialog');
+  const drawer = await screen.findByRole('dialog', { name: 'MAG_A' });
   expect(await within(drawer).findByText(/完整队列 · 185 样本 · AD 122 \/ NC 63/)).toBeVisible();
   expect(within(drawer).getAllByText('未达 FDR 阈值 0.05')).toHaveLength(2);
   expect(within(drawer).getByText(/无法估计 · 测试设计秩不足/)).toBeInTheDocument();
@@ -676,8 +740,8 @@ test('focus changes the view only and a sample click opens and locates its detai
   api.getMagDistribution.mockResolvedValue({ provenance: audit, feature: item,
     samples: [{ sampleId: 'CRR1', disease: 'AD', abundancePercent: 0.000123456789, age: 70, gender: 'F', batch: '2' }],
     boxes: [{ group: 'AD', values: [0, 0, 0, 0, 0] }] });
-  sessionStorage.setItem('admeta:mag:distribution-samples:fold', 'collapsed');
-  sessionStorage.setItem('admeta:mag:results:fold', 'collapsed');
+
+
   mount();
   await screen.findByTestId('chart-features');
   fireEvent.click(screen.getByRole('button', { name: '查看图中 MAG' }));
@@ -686,17 +750,18 @@ test('focus changes the view only and a sample click opens and locates its detai
   fireEvent.click(screen.getByRole('button', { name: '查看分布图' }));
   const chart = await screen.findByTestId('chart-distribution');
   const calls = api.getMagDistribution.mock.calls.length;
-  const rangeControls = within(chart.closest('.result-section')).getByRole('group', { name: '分布显示范围' });
-  expect(rangeControls.closest('header')).toHaveClass('result-section__bar');
+  const rangeControls = within(document.querySelector('.abundance-head__filters')).getByRole('group', { name: '分布显示范围' });
+  expect(rangeControls.closest('header')).toHaveClass('abundance-head');
   fireEvent.click(within(rangeControls).getByRole('button', { name: '放大主体' }));
   expect(chart).toHaveAttribute('data-focus', 'focus');
   expect(api.getMagDistribution).toHaveBeenCalledTimes(calls);
   fireEvent.click(within(rangeControls).getByRole('button', { name: '完整范围' }));
   expect(chart).toHaveAttribute('data-focus', 'full');
-  expect(screen.getByRole('button', { name: '下载当前 MAG 样本丰度 CSV' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: '选择样本点' }));
-  await waitFor(() => expect(screen.getByRole('button', { name: '收起样本丰度明细' })).toHaveAttribute('aria-expanded', 'true'));
+  await screen.findByRole('dialog', { name: '样本丰度明细' });
+  expect(screen.getByRole('button', { name: '下载当前 MAG 样本丰度 CSV' })).toBeVisible();
   expect(screen.getByRole('cell', { name: 'CRR1', exact: true }).closest('tr')).toHaveClass('mag-sample-selected');
+  closeTable();
   fireEvent.click(screen.getByRole('button', { name: '结果排序与下载' }));
   const menu = screen.getByRole('dialog', { name: 'MAG 结果排序与下载' });
   expect(within(menu).queryByRole('button', { name: '下一页' })).toBeNull();

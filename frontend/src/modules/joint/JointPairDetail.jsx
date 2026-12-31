@@ -8,7 +8,7 @@ import CollapsibleResultSection from '../../shared/charts/frame/CollapsibleResul
 import { AD_NC_PALETTE_FIELD, adNcGroupColors, resolveAdNcPalette } from '../../shared/charts/palettes/adNcPalettes';
 import { COLORBLIND_GROUP_COLORS, GROUP_COLORS } from '../../shared/charts/palettes/groupPalette';
 import ClientDataTable from '../../shared/data-display/ClientDataTable';
-import ResultDisclosure from '../../shared/data-display/ResultDisclosure';
+import ResultAction from '../../shared/data-display/ResultAction';
 import SegmentedControl from '../../shared/ui/selection/SegmentedControl';
 import { JointPairPlot } from './JointAssociationPlots';
 import JointPairDiagnostics from './JointPairDiagnostics';
@@ -27,6 +27,7 @@ const PAIR_VIEWS = [['scatter', '配对散点'], ['ranks', '丰度秩散点'], [
 export default function JointPairDetail({ pair, context, sampleCodes, speciesId, koId, onOpenEvidence, focusedSample, onSampleSelect, viewKey, backToChart }) {
   const { colorBlindFriendly } = useColorVision();
   const preferences = useChartStylePreferences('joint-pair-abundance');
+  const [tableOpen, setTableOpen] = useState(false);
   const [view, setView] = useState('scatter');
   const [log, setLog] = useState(false);
   const [detectedFilterKey, setDetectedFilterKey] = useState(null);
@@ -69,7 +70,7 @@ export default function JointPairDetail({ pair, context, sampleCodes, speciesId,
     data.points.map(point => [speciesId, koId, point.sampleCode, point.group, point.batch, point.age, point.sex, point.speciesValue, point.koValue]),
     context, sampleCodes);
   return <div className="joint-pair-view">
-    <ChartFrame layout="document" title="配对明细" loading={pair.isPending} error={pair.error?.message} onRetry={pair.refetch}
+    <ChartFrame secondary layout="document" title="配对明细" loading={pair.isPending} error={pair.error?.message} onRetry={pair.refetch}
       controls={backToChart && <button type="button" className="analysis-button" onClick={backToChart.onClick}>返回{backToChart.label}</button>}
       subtitle={data ? `${data.species.name || data.species.id} × ${data.ko.id}` : '查看物种和 KO 在配对样本中的丰度'}>
       {data && <>
@@ -107,7 +108,7 @@ export default function JointPairDetail({ pair, context, sampleCodes, speciesId,
               {scatter ? <p>丰度大于零计为检出。坐标相同的样本会重叠，可用「选中样本」指定编号。再次点击同一点可取消选中。「仅画共同检出」只筛选散点，相关统计和配对样本表使用完整样本范围。</p>
                 : <p>按 AD / NC 比较这一对象的丰度分布。丰度大于零计为检出。</p>}
               {detection && <p>仅物种检出 {detection.speciesOnly} 个 · 仅 KO 检出 {detection.koOnly} 个 · 均未检出 {detection.neither} 个</p>}
-              <p>按住 Alt 滚轮缩放或拖动平移，点击图表右上角的重置按钮可恢复视图。</p>
+              <p>点击图表右上角的重置按钮可恢复视图。</p>
             </JointPairScope>
             <JointPairPlot data={data} view={view} log={log} scatter={scatter} speciesUnit={speciesUnit} koUnit={koUnit}
               viewKey={viewKey} focusedSample={currentPoint?.sampleCode} onSampleSelect={selectionEnabled ? onSampleSelect : undefined}
@@ -137,15 +138,15 @@ export default function JointPairDetail({ pair, context, sampleCodes, speciesId,
           </div>
         </CollapsibleResultSection>
         {data.diagnostics && <JointPairDiagnostics key={`${data.species.id}:${data.ko.id}`} data={data} context={context} sampleCodes={sampleCodes} />}
-        <ResultDisclosure title="配对样本表" summary={`${data.sampleCount} 个样本`}>
+        <ResultAction open={tableOpen} onOpenChange={setTableOpen} title="配对样本表" summary={`${data.sampleCount} 个样本`}>
           <ClientDataTable rows={data.points} ariaLabel="配对样本" renderRow={point => <tr key={point.sampleCode}>
             <td>{selectionEnabled ? <button type="button" className="analysis-button joint-association-row-action" aria-pressed={currentPoint?.sampleCode === point.sampleCode}
-              onClick={() => locateSample(currentPoint?.sampleCode === point.sampleCode ? null : point.sampleCode)}>{point.sampleCode}</button> : point.sampleCode}</td>
+              onClick={() => { setTableOpen(false); locateSample(currentPoint?.sampleCode === point.sampleCode ? null : point.sampleCode); }}>{point.sampleCode}</button> : point.sampleCode}</td>
             <td>{point.group}</td><td>{point.batch ?? '—'}</td><td>{formatAbundance(point.speciesValue)}</td><td>{formatAbundance(point.koValue)}</td>
           </tr>}>
             <thead><tr><th scope="col">样本</th><th scope="col">分组</th><th scope="col">批次</th><th scope="col">{speciesUnit}</th><th scope="col">{koUnit}</th></tr></thead>
           </ClientDataTable>
-        </ResultDisclosure>
+        </ResultAction>
       </>}
     </ChartFrame>
   </div>;

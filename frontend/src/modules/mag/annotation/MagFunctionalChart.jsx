@@ -4,6 +4,9 @@ import EChart from '../../../shared/charts/echarts/HeatmapEChart';
 import '../../../shared/charts/echarts/CartesianEChart';
 import '../../../shared/charts/echarts/TreeEChart';
 import { NumericHeatmapSurface, StateHeatmapSurface } from '../../../shared/charts/heatmap/HeatmapSurface';
+import { transposeCellCamera } from '../../../shared/charts/heatmap/heatmapGeometry';
+import { presenceLegend } from '../../../shared/charts/heatmap/heatmapStateCells';
+import { chartTextMetrics } from '../../../shared/charts/appearance/chartLabel';
 import ChartViewport from '../../../shared/charts/viewport/ChartViewport';
 import ZoomableChartViewport from '../../../shared/charts/viewport/ZoomableChartViewport';
 import ChartStyleToolbar from '../../../shared/charts/appearance/ChartStyleToolbar';
@@ -15,7 +18,7 @@ import useChartExport from '../../../shared/charts/export/useChartExport';
 import { HEATMAP_PALETTE_OPTIONS } from '../../../shared/charts/heatmap/heatmapPalettes';
 import { researchPaletteOptions } from '../../../shared/charts/palettes/researchPalettes';
 import { GROUP_COLORS } from '../../../shared/charts/palettes/groupPalette';
-import { PRESENCE_PALETTES, functionalMatrixPreview } from './magPresencePalette';
+import { PRESENCE_PALETTES, functionalMatrixPreview, presencePalette } from './magPresencePalette';
 import { functionalMatrixGeometry } from './magFunctionalGeometry';
 import { MagChartInteractionTools } from '../charts/MagToolbar';
 
@@ -53,7 +56,9 @@ export default function MagFunctionalChart({ kind, data, buildOption, onSelect, 
   const style = useMemo(() => ({ ...DEFAULTS, discretePalette: categorical ? 'brewer-paired' : grouped ? 'current-groups' : 'mag-accent', ...preferences.values }), [preferences.values, categorical, grouped]);
   const target = useChartFrameToolbarTarget();
   const host = useRef(null), [width, setContainerWidth] = useState(800);
-  const containerWidth = Math.max(520, width);
+  const ranking = kind.includes('ranking');
+  const minWidth = ranking ? 280 : 520;
+  const containerWidth = Math.max(minWidth, width);
   useEffect(() => {
     const measure = () => { if (host.current?.clientWidth) setContainerWidth(host.current.clientWidth); };
     measure();
@@ -95,7 +100,7 @@ export default function MagFunctionalChart({ kind, data, buildOption, onSelect, 
     chart.current?.getEchartsInstance()?.dispatchAction({ type: 'takeGlobalCursor', key: 'brush', brushOption: { brushType: next ? 'rect' : false } });
   };
   const tools = <div className="mag-chart-tools">
-    <ChartStyleToolbar fields={fields} values={style} onChange={preferences.update} onReset={preferences.reset} />
+    <ChartStyleToolbar foldable={ranking} fields={fields} values={style} onChange={preferences.update} onReset={preferences.reset} />
     {onBrush && <MagChartInteractionTools brushing={brushing} onBrushToggle={() => setBrushMode(!brushing)} onClear={() => {
       chart.current?.getEchartsInstance()?.dispatchAction({ type: 'brush', areas: [] });
       setBrushMode(false);
@@ -108,12 +113,12 @@ export default function MagFunctionalChart({ kind, data, buildOption, onSelect, 
     disabled: exporting, onClick: (settings = {}) => runExport(() => {
       const width = settings.width || 1400, h = settings.height || 900;
       const selected = chart.current?.getEchartsInstance?.()?.getOption?.()?.legend?.[0]?.selected;
-      const full = kind === 'comparison-distribution' ? buildOption(data, { ...style, containerWidth: width, containerHeight: h }) : option;
+      const full = ranking || kind === 'comparison-distribution' ? buildOption(data, { ...style, containerWidth: width, containerHeight: h }) : option;
       return exportEChart(chart, applyChartExportSettings({ fileName: `MAG-${kind}-${(data?.projectionFingerprint || data?.release || '').slice(0, 12)}`, rasterizeSvg: true,
         prepareOption: () => ({ ...full, ...(full.legend ? { legend: { ...full.legend, selected } } : {}),
           tooltip: { show: false }, brush: undefined, dataZoom: undefined, backgroundColor: '#fff', animation: false }) },
       { ...settings, width, height: h, format: settings.format || 'svg' }));
-    }) }], [kind, data, option, buildOption, style, exporting, runExport]);
+    }) }], [kind, ranking, data, option, buildOption, style, exporting, runExport]);
   useChartFrameActions(actions);
   const events = {
     click: p => {
@@ -127,28 +132,42 @@ export default function MagFunctionalChart({ kind, data, buildOption, onSelect, 
   };
   const geometry = useMemo(() => functionalMatrixGeometry(option.yAxis?.data?.length || 1, option.xAxis?.data?.length || 1), [option.xAxis, option.yAxis]);
   const world = geometry.world;
+  const matrixLeft = useMemo(() => {
+    if (!camera) return 0;
+    const { axisLabel, data: rows } = option.yAxis;
+    const { measure } = chartTextMetrics(axisLabel.fontSize);
+    const labelWidth = axisLabel.show ? rows.reduce((width, id) =>
+      Math.max(width, measure(axisLabel.formatter(id))), 0) : 0;
+    // Keep room for rotated column labels, quality tracks and dendrograms.
+    return Math.max(axisLabel.show ? 92 : 16, option.grid.left - axisLabel.width + Math.min(axisLabel.width, Math.ceil(labelWidth)));
+  }, [camera, option]);
+  const matrixOption = useMemo(() => binary
+    ? { ...option, graphic: presenceLegend(presencePalette(style), { horizontal: true }) }
+    : option, [binary, option, style]);
   const preview = useMemo(() => {
     if (!camera) return '';
     const colors = HEATMAP_PALETTE_OPTIONS.find(p => p.value === style.palette)?.colors || ['#edf0f4', '#0a5747'];
     return functionalMatrixPreview(data, style, colors);
   }, [camera, data, style]);
   const actualHeight = kind === 'comparison-distribution' ? Math.ceil((data?.items.length || 1) / (containerWidth > 900 ? 2 : 1)) * 270
-    : kind.includes('ranking') ? Math.min(760, Math.max(260, (data?.items.length || 1) * 25 + 100)) : height;
+    : ranking ? Math.max(260, Math.min(24, data?.items.length || 1) * 25 + 84) : height;
   return <div className="mag-functional-chart" ref={host}>
     {target ? createPortal(tools, target) : tools}
     {camera ? <><ChartContextBar summary={<span>已载入 {data.mags.length} 个 MAG × {data.features.length} 项功能</span>} label="矩阵读法">
-      <p>使用 Alt + 拖动或方向键平移。“全图”将完整矩阵收入视口，“1:1”恢复单元格原尺寸。缩略图抽样用于定位，数值以主图为准。</p>
+      <p>在全局预览中滚轮缩放、拖动定位。“全图”将完整矩阵收入视口，“1:1”恢复单元格原尺寸。缩略图抽样用于定位，数值以主图为准。</p>
       <p>质量旁注为完整度和污染率。{binary ? '主题色表示命中，带色边的浅色格表示本次未命中，斜纹表示不可评价。红框标记当前交互高亮。' : '连续颜色映射 log1p(基因计数)。悬浮提示和下载保留原始计数。'}</p>
       {data.methods?.meaning && <p>{data.methods.meaning} {data.methods.clustering}。行 / 列排列为 {data.methods.rowOrder} / {data.methods.columnOrder}。</p>}
       {kind === 'matrix' && <p>点击功能标题查看携带者，点击单元格查询基因。判断低完整度 MAG 的功能缺失还需独立证据。</p>}
     </ChartContextBar><MatrixSurface grid={style.borders} palette={binary ? style.presencePalette : style.palette}>
-      <ZoomableChartViewport world={world} resetKey={`${data.projectionFingerprint}:${style.transposed}`} preview={preview}
-        minimumViewportWidth={option.grid.left + 380} initialScale={1} initialNavigationOpen={false} previewStretch
-        insets={{ left: option.grid.left, minLeft: option.grid.left, top: option.grid.top }} extraRight={binary ? 140 : 80}
-        viewportHeight={`min(${geometry.viewportHeight}px, 78vh)`} ariaLabel={label}>
-        {viewport => <CameraSurface {...viewport} world={world} option={option} onEvents={events} label={label} chartRef={chart} />}
+      <ZoomableChartViewport world={world} resetKey={data.projectionFingerprint} preview={preview}
+        coordinateKey={style.transposed} remapCamera={view => transposeCellCamera(view,
+          geometry.transposedCellWidth / geometry.cellHeight, geometry.cellWidth / geometry.cellHeight)}
+        minimumViewportWidth={Math.max(320, matrixLeft + 240)} initialScale={1} initialNavigationOpen={false} previewStretch
+        insets={{ left: matrixLeft, minLeft: matrixLeft, top: option.grid.top }} navigationBottomInset={style.labels ? 100 : 16}
+        viewportHeight={`clamp(280px, 62dvh, ${geometry.viewportHeight}px)`} ariaLabel={label}>
+        {viewport => <CameraSurface {...viewport} world={world} option={matrixOption} onEvents={events} label={label} chartRef={chart} />}
       </ZoomableChartViewport>
-    </MatrixSurface></> : <ChartViewport variant="natural" minWidth={520} minHeight={actualHeight} ariaLabel={`${label}，可横向滚动`}>
+    </MatrixSurface></> : <ChartViewport variant="natural" minWidth={minWidth} minHeight={actualHeight} ariaLabel={`${label}，可横向滚动`}>
       <EChart ref={chart} option={option} replaceMerge={['series', 'visualMap', 'dataZoom', 'xAxis', 'yAxis', 'grid']}
       opts={{ renderer: 'svg', width: containerWidth, height: actualHeight }} style={{ height: actualHeight }} frameActions showDataTable={false} ariaLabel={label} onEvents={events} />
     </ChartViewport>}

@@ -135,12 +135,14 @@ test('species lookup locates a later facet, searches the full catalog and stages
   const pool = page.getByRole('complementary', { name: '研究对象工作区' });
   const poolRows = pool.getByRole('list', { name: '对象池列表' }).getByRole('listitem');
 
+  await pool.getByRole('button', { name: '展开对象池' }).click();
   await expect(pool.getByText('对象池 4 个物种', { exact: true })).toBeVisible();
   await chooseOption(page, '池内状态', '未展示', pool);
   await expect(poolRows).toHaveCount(0);
   await chooseOption(page, '池内状态', '已展示', pool);
   await expect(poolRows).toHaveCount(4);
 
+  await pool.getByRole('button', { name: '关闭对象池' }).click();
   await trigger.click();
   await chooseOption(page, '展示状态', '已展示', lookup);
   await chooseOption(page, '对象池状态', '已纳入对象池', lookup);
@@ -156,13 +158,15 @@ test('species lookup locates a later facet, searches the full catalog and stages
   await expect(page.getByText('本页 3–4 / 4 个物种', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: `放大查看 ${later}`, exact: true })).toBeFocused();
 
-  await pool.getByRole('button', { name: '全池暂不绘图' }).click();
+  await pool.getByRole('button', { name: '展开对象池' }).click();
+  await pool.getByRole('button', { name: '取消勾选匹配项' }).click();
   await pool.getByRole('checkbox', { name: `参与绘图 ${first}`, exact: true }).check();
   await pool.getByRole('button', { name: `从对象池移除 ${later}`, exact: true }).click();
   await expect(pool.getByText('当前图表 4 个物种', { exact: true })).toBeVisible();
   await pool.getByRole('button', { name: '应用选择', exact: true }).click();
   await expect(pool.getByText('当前图表 1 个物种', { exact: true })).toBeVisible();
 
+  await pool.getByRole('button', { name: '关闭对象池' }).click();
   await trigger.click();
   await chooseOption(page, '展示状态', '未展示', lookup);
   await chooseOption(page, '对象池状态', '未纳入对象池', lookup);
@@ -189,6 +193,33 @@ test('species lookup locates a later facet, searches the full catalog and stages
   await page.keyboard.press('Escape');
   await chooseOption(page, '池内状态', '未展示', pool);
   await expect(pool.getByRole('checkbox', { name: `参与绘图 ${later}`, exact: true })).toBeChecked();
+});
+
+test('enlarged facets keep the whole canvas visible across phone rotation and desktop resizing', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(URL);
+  const trigger = page.locator('.boxplot-facet-card button').first();
+  await trigger.press('Enter');
+  const preview = page.getByRole('dialog', { name: /箱线图大图$/ });
+  const canvas = preview.locator('canvas').first();
+  await expect(canvas).toBeVisible();
+  for (const [width, height] of [[320, 568], [640, 360], [390, 844], [820, 1024], [2560, 1304]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => canvas.evaluate(el => {
+      const body = el.closest('.chart-facet-dialog__content');
+      const plot = el.closest('.echarts-for-react');
+      return Math.max(body.scrollHeight - body.clientHeight, body.scrollWidth - body.clientWidth,
+        Math.abs(el.clientHeight - plot.clientHeight), Math.abs(el.clientWidth - plot.clientWidth));
+    })).toBeLessThanOrEqual(1);
+    await expect(canvas).toBeInViewport({ ratio: 0.99 });
+    expect((await canvas.boundingBox()).height).toBeLessThanOrEqual(620);
+    if (width === 640) {
+      const tools = await preview.getByRole('group', { name: '数值变换' }).boundingBox();
+      expect(tools.x + tools.width).toBeLessThan((await canvas.boundingBox()).x);
+    }
+  }
+  await preview.getByRole('button', { name: '关闭箱线图大图' }).click();
+  await expect(trigger).toBeFocused();
 });
 
 test('facet opens an independent enlarged chart with a working export menu', async ({ page }) => {
@@ -251,50 +282,65 @@ test('boxplot preserves selection, single-species comparison, paging and the ove
   const panel = page.getByRole('complementary', { name: '研究对象工作区' });
   const chart = page.locator('.selection-workspace__chart');
   await expect(chart.getByRole('combobox', { name: '箱线图视野' })).toContainText('完整范围');
+  await expect(panel.getByRole('button', { name: '展开对象池' })).toHaveAttribute('aria-expanded', 'false');
+  await expect(chart.locator('.boxplot-facet-card').first()).toBeInViewport();
+  const initial = await chart.boundingBox();
+  const drawer = panel.getByRole('region', { name: '对象池编辑' });
+  await panel.getByRole('button', { name: '展开对象池' }).click();
+  await expect(drawer).toBeVisible();
   const chartBox = await chart.boundingBox();
-  const panelBox = await panel.boundingBox();
-  expect(chartBox.x + chartBox.width).toBeLessThan(panelBox.x);
+  expect(chartBox).toEqual(initial);
+  const panelBox = await drawer.boundingBox();
+  expect(panelBox.x).toBeGreaterThan(chartBox.x);
+  expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(chartBox.x + chartBox.width);
   await panel.getByRole('slider', { name: '对象区宽度' }).press('End');
-  await expect.poll(async () => (await panel.boundingBox()).width).toBeGreaterThan(panelBox.width);
-  const widenedPanel = await panel.boundingBox();
+  await expect.poll(async () => (await drawer.boundingBox()).width).toBeGreaterThan(panelBox.width);
+  const widenedPanel = await drawer.boundingBox();
+  expect(await chart.boundingBox()).toEqual(initial);
   expect(widenedPanel.width).toBeGreaterThan(panelBox.width);
   expect(widenedPanel.x + widenedPanel.width).toBeCloseTo(panelBox.x + panelBox.width, 0);
+  await drawer.getByRole('button', { name: '关闭对象池' }).click();
   await chooseOption(page, '每页物种数', '2 个', chart);
   await chart.getByRole('navigation', { name: '物种分面分页' }).getByRole('button', { name: '下一页' }).click();
   await expect(chart.getByText('本页 3–4 / 4 个物种', { exact: true })).toBeVisible();
+  await panel.getByRole('button', { name: '展开对象池' }).click();
   await page.getByRole('button', { name: '自定义物种', exact: true }).click();
   await panel.getByRole('button', { name: '全池暂不绘图' }).click();
   await panel.getByRole('checkbox', { name: '参与绘图 Blautia_fixture' }).check();
   await page.getByRole('button', { name: '应用选择', exact: true }).click();
   await expect(panel.getByText('当前图表 1 个物种', { exact: true })).toBeVisible();
   await expect(chart.getByText('单物种：组间共用纵轴', { exact: true })).toBeVisible();
+  await drawer.getByRole('button', { name: '关闭对象池' }).click();
   const pending = downloadImage(page, '导出箱线图', 'SVG', chart);
   const download = await pending;
   const svg = await readFile(await download.path(), 'utf8');
   expect(svg).toContain('AD (n=4)');
   expect(svg).toContain('NC (n=4)');
   expect(svg).toContain('Blautia_fixture');
+  await panel.getByRole('button', { name: '展开对象池' }).click();
   await panel.getByRole('checkbox', { name: '参与绘图 Lactobacillus_fixture' }).check();
   await page.getByRole('button', { name: '应用选择', exact: true }).click();
   await expect(panel.getByText('当前图表 2 个物种', { exact: true })).toBeVisible();
+  await drawer.getByRole('button', { name: '关闭对象池' }).click();
   await chart.getByRole('button', { name: '共享纵轴总览', exact: true }).click();
   const overviewPending = downloadImage(page, '导出箱线图', 'SVG', chart);
   const overview = await readFile(await (await overviewPending).path(), 'utf8');
   expect(overview).toContain('Blautia_fixture');
   expect(overview).toContain('Lactobacillus_fixture');
-  await panel.getByRole('button', { name: '收起对象池' }).click();
-  expect((await chart.boundingBox()).width).toBeGreaterThan(chartBox.width);
+  expect((await chart.boundingBox()).width).toBe(chartBox.width);
   await panel.getByRole('button', { name: '展开对象池' }).click();
   await page.setViewportSize({ width: 390, height: 844 });
-  const mobilePanel = await panel.boundingBox();
-  expect(mobilePanel.y + mobilePanel.height).toBeLessThan((await chart.boundingBox()).y);
+  const mobilePanel = await drawer.boundingBox();
+  expect(mobilePanel.y + mobilePanel.height).toBeLessThanOrEqual(844);
+  expect(mobilePanel.x + mobilePanel.width).toBeLessThanOrEqual(390);
   await expect(panel.getByText('当前图表 2 个物种', { exact: true })).toBeVisible();
 });
 
 // Controlled summaries exercise rendering bounds; the source fixture is untouched.
 function visualItems(template) {
   return Array.from({ length: 13 }, (_, index) => ({ ...template,
-    featureId: `visual-${index}`, shortName: `Synthetic_species_${index}_with_a_complete_name`,
+    // The species mapping endpoint accepts canonical numeric identifiers.
+    featureId: String(900000 + index), shortName: `Synthetic_species_${index}_with_a_complete_name`,
     fullName: `k__Bacteria|g__Synthetic|s__Synthetic_species_${index}_with_a_complete_name`,
     groupStats: Object.fromEntries(['AD', 'NC'].map(group => [group, { sampleCount: 20, validCount: 20, missingCount: 0,
       detectedCount: index === 0 ? 1 : 16, zeroCount: index === 0 ? 19 : 4, detectionRate: index === 0 ? 0.05 : 0.8 }])),
@@ -347,7 +393,7 @@ test('focused facets disclose high values and zero boxes and export every styled
   await expect(chart.getByText(/视野外共 24 个离群样本点/)).toBeVisible();
   await chart.getByText(/查看视野外样本/).click();
   await expect(chart.getByRole('cell', { name: 'AD-high-1', exact: true })).toBeVisible();
-  await chart.getByText(/查看视野外样本/).click();
+  await page.keyboard.press('Escape');
   await chart.getByRole('switch', { name: '中位数值', exact: true }).click();
   await chart.getByRole('button', { name: '更多设置', exact: true }).click();
   await expect(chart.getByRole('switch', { name: '图例', exact: true })).toBeVisible();
@@ -373,7 +419,7 @@ test('focused facets disclose high values and zero boxes and export every styled
   await chart.locator('.boxplot-chart').screenshot({ path: testInfo.outputPath('focused-facets.png') });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('link', { name: '跳到当前分析结果' }).click();
-  await page.getByRole('button', { name: '收起对象池', exact: true }).click();
+  await expect(page.getByRole('button', { name: '展开对象池', exact: true })).toHaveAttribute('aria-expanded', 'false');
   expect(await page.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   const axe = await new AxeBuilder({ page }).include('.selection-workspace').withTags(['wcag2a', 'wcag2aa']).analyze();
   expect(axe.violations.filter(v => ['moderate', 'serious', 'critical'].includes(v.impact)).map(v => v.id)).toEqual([]);
@@ -400,8 +446,27 @@ test('scientific exports preserve scoped zeros, all selected data and real PNG d
   const projection = await (await initial).json();
   const chart = page.locator('.selection-workspace__chart');
   await chart.getByRole('button', { name: '输入丰度', exact: true }).click();
-  const details = chart.locator('details[aria-label="分组统计与复核数据"]');
-  await details.locator('summary').first().click();
+  const footer = chart.locator('.chart-frame__audit');
+  const statistics = footer.getByRole('button', { name: '分组统计与复核数据' });
+  const details = chart.getByRole('dialog', { name: '分组统计与复核数据' });
+  const close = async () => {
+    await page.keyboard.press('Escape');
+    await expect(details).toBeHidden();
+    await expect(statistics).toBeFocused();
+  };
+  await expect(footer.locator('details')).toHaveCount(0);
+  const table = footer.getByRole('button', { name: '查看当前图表数据' });
+  await table.scrollIntoViewIfNeeded();
+  const layout = () => chart.evaluate(el => [el.clientHeight, el.clientWidth, el.closest('main').scrollTop]);
+  const before = await layout();
+  await table.click();
+  const data = chart.getByRole('dialog', { name: '查看当前图表数据' });
+  await expect(data.locator('tbody tr').first()).toBeVisible();
+  expect(await layout()).toEqual(before);
+  await data.getByRole('button', { name: '关闭面板' }).click();
+  await expect(table).toBeFocused();
+  expect(await layout()).toEqual(before);
+  await statistics.click();
   await expect(details.getByRole('columnheader', { name: '检出数 / 有效数（比例）', exact: true })).toBeVisible();
   await expect(details.getByRole('row')).toHaveCount(9);
   const dataButton = details.getByRole('button', { name: '下载全部已选对象复核数据 ZIP', exact: true });
@@ -433,6 +498,7 @@ test('scientific exports preserve scoped zeros, all selected data and real PNG d
     }
   }
   await details.screenshot({ path: testInfo.outputPath('research-statistics.png') });
+  await close();
   await chooseOption(page, '每页物种数', '2 个', chart);
   await chart.getByRole('switch', { name: '中位数值', exact: true }).click();
   await chart.getByRole('switch', { name: '离群点', exact: true }).click();
@@ -458,20 +524,29 @@ test('scientific exports preserve scoped zeros, all selected data and real PNG d
     sourcePage: 1, pageSize: 2, view: 'facets', featureIds: projection.payload.items.slice(0, 2).map(item => item.featureId) }]);
   expect(csvRecords(bundled.find(entry => entry.name === 'sample-abundance.csv').svg)).toHaveLength(32);
   exportPanel = await openImageExport(page, '导出箱线图', chart);
+  // Reopening the export panel retains the previously selected PNG format.
+  await exportPanel.getByRole('group', { name: '图像格式' }).getByRole('button', { name: /^SVG / }).click();
   pending = page.waitForEvent('download');
   await exportPanel.getByRole('button', { name: '下载图像与复核数据 ZIP', exact: true }).click();
   const vectorBundle = storedZipEntries(await readFile(await (await pending).path()));
-  const vector = vectorBundle.find(entry => entry.name.endsWith('.svg')).svg;
+  const vectorFiles = vectorBundle.filter(entry => entry.name.endsWith('.svg'));
+  expect(vectorFiles).toHaveLength(1);
+  const vector = vectorFiles[0].svg;
   expect(vector).toContain('输入单位未提供');
   expect(vector).toContain('1.5×IQR');
   const panel = page.getByRole('complementary', { name: '研究对象工作区' });
   const adResponse = responseFor('group');
+  await panel.getByRole('button', { name: '展开对象池' }).click();
   await panel.getByRole('button', { name: 'AD 组', exact: true }).click();
   await adResponse;
+  await panel.getByRole('button', { name: '关闭对象池' }).click();
+  await statistics.click();
   await expect(details.getByRole('row')).toHaveCount(5);
   const ad = await downloadData();
+  await close();
   expect(ad.samples).toHaveLength(16);
   expect(new Set(ad.samples.map(row => row.group))).toEqual(new Set(['AD']));
+  await panel.getByRole('button', { name: '展开对象池' }).click();
   const subsetResponse = responseFor('subset');
   await panel.getByRole('button', { name: '自定义子集', exact: true }).click();
   const subset = panel.locator('.projection-subset-picker');
@@ -479,27 +554,38 @@ test('scientific exports preserve scoped zeros, all selected data and real PNG d
   await subset.getByRole('checkbox').nth(4).check();
   await subset.getByRole('button', { name: '应用范围', exact: true }).click();
   const subsetProjection = await (await subsetResponse).json();
+  await panel.getByRole('button', { name: '关闭对象池' }).click();
+  await statistics.click();
   await expect(details.getByRole('row')).toHaveCount(9);
   const scoped = await downloadData();
   await scoped.download.saveAs(testInfo.outputPath('subset-review.zip'));
   expect(scoped.samples).toHaveLength(8);
   expect(new Set(scoped.samples.map(row => row.sampleCode))).toEqual(new Set(subsetProjection.scope.sampleCodes));
   expect(scoped.metadata.projectionKey).toBe(subsetProjection.projectionKey);
+  await close();
   // Server conflicts surface as an error; no partial archive is downloaded.
   await page.route('**/projections/boxplot/review-data', route => route.fulfill({ status: 409, json: { detail: '图表与导出参数不一致，请刷新后重试' } }));
+  await panel.getByRole('button', { name: '展开对象池' }).click();
   await panel.getByRole('button', { name: '全部样本', exact: true }).click();
+  await panel.getByRole('button', { name: '关闭对象池' }).click();
   await expect(chart.locator('.chart-frame__disclosure')).toContainText('全部样本');
+  await statistics.click();
   await dataButton.click();
   await expect(details.getByRole('alert')).toContainText('图表与导出参数不一致');
   await page.unroute('**/projections/boxplot/review-data');
   const recovered = await downloadData();
   expect(recovered.metadata.projectionKey).toBe(projection.projectionKey);
+  await close();
   await page.setViewportSize({ width: 390, height: 844 });
+  await panel.getByRole('button', { name: '展开对象池' }).click();
+  await panel.getByRole('button', { name: '关闭对象池', exact: true }).click();
   await page.getByRole('link', { name: '跳到当前分析结果' }).click();
-  await page.getByRole('button', { name: '收起对象池', exact: true }).click();
   expect(await page.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   const accessibility = await new AxeBuilder({ page }).include('.selection-workspace').withTags(['wcag2a', 'wcag2aa']).analyze();
   expect(accessibility.violations.filter(violation => ['moderate', 'serious', 'critical'].includes(violation.impact)).map(violation => violation.id)).toEqual([]);
+  await statistics.click();
+  await expect(details).toBeInViewport();
   await details.screenshot({ path: testInfo.outputPath('research-mobile.png') });
+  await close();
   expect(errors.filter(error => !error.includes('409'))).toEqual([]);
 });

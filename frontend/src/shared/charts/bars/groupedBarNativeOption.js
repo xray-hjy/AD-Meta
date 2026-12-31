@@ -2,6 +2,7 @@ import { groupedBarScale } from './groupedBarScale';
 import { escapeTooltipText } from '../../lib/tooltipHtml';
 
 export const CATEGORY_SIZE = 34;
+
 export const CATEGORY_ZOOM = 'grouped-bar-category-zoom';
 export const VALUE_ZOOM = 'grouped-bar-value-zoom';
 export const MAG_ANIMATION_MAX_ITEMS = 400;
@@ -15,9 +16,18 @@ export function nativeGroupedBarMotion({ settings, count, range, reducedMotion =
     animationEasing: 'cubicInOut', animationEasingUpdate: 'cubicOut', animationDelay: 0, animationDelayUpdate: 0 };
 }
 
-export function categoryZoomRange(visible, transposed, count) {
+export function categoryZoomRange(visible, transposed, count, track) {
   const from = (transposed ? visible.x : visible.y) / CATEGORY_SIZE;
   const to = from + (transposed ? visible.width : visible.height) / CATEGORY_SIZE;
+  if (track && count > 1) {
+    // The range control spans category edges [first, end). ECharts maps its
+    // percentages to the centers of the first and last category, inclusive.
+    const first = Math.max(0, Math.floor(from + 1e-6));
+    const last = Math.min(count - 1, Math.ceil(to - 1e-6) - 1);
+    const pad = first === last ? .25 : 0;
+    return { start: Math.max(0, first - pad) * 100 / (count - 1),
+      end: Math.min(count - 1, last + pad) * 100 / (count - 1) };
+  }
   return { start: Math.max(0, from / Math.max(1, count) * 100), end: Math.min(100, to / Math.max(1, count) * 100) };
 }
 
@@ -29,7 +39,7 @@ export function categoryZoomInterval(zoom, count) {
 
 // Apache ECharts bar-large patterns, adapted to the value scale and shared camera.
 // Both category zooms target one axis. Value zoom uses `empty` to keep category order.
-export function nativeGroupedBarOption({ model, option, settings, transposed, lineMode, plot, dimensions, range, valueRange = { start: 0, end: 100 }, accent = '#b65770', colorBlindFriendly, reducedMotion }) {
+export function nativeGroupedBarOption({ model, option, settings, transposed, lineMode, plot, alignedRange, range, valueRange = { start: 0, end: 100 }, accent = '#b65770', colorBlindFriendly, reducedMotion }) {
   const categoryAxis = transposed ? 'xAxis' : 'yAxis', valueAxis = transposed ? 'yAxis' : 'xAxis';
   const ticks = Math.max(2, Math.min(8, Math.floor((transposed ? plot.height : plot.width) / (transposed ? 65 : 100))));
   const dense = (transposed ? plot.width : plot.height) / Math.max(1, (range.end - range.start) / 100 * model.items.length) < 18;
@@ -38,7 +48,7 @@ export function nativeGroupedBarOption({ model, option, settings, transposed, li
     [{ key: 'low' }, { key: 'high' }], transposed ? plot.height : plot.width, transposed).scale.domain();
   const valueAxisOption = { ...option[valueAxis][0], id: 'grouped-bar-value-axis',
     min: model.axisMin ?? (extent => bounds(extent)[0]), max: model.axisMax ?? (extent => bounds(extent)[1]),
-    splitNumber: ticks, nameGap: transposed ? 54 : 35, axisLabel: { ...option[valueAxis][0].axisLabel,
+    splitNumber: ticks, nameGap: transposed ? 44 : 35, axisLabel: { ...option[valueAxis][0].axisLabel,
       formatter: model.formatAxis || (value => Number(value.toPrecision(5)).toLocaleString('en-US', { maximumFractionDigits: 8 })) } };
   // Keep ECharts' native handle icons and move grip; tint them using the chart accent.
   const sliderStyle = { borderColor: `${accent}33`, backgroundColor: `${accent}04`, fillerColor: `${accent}20`,
@@ -47,6 +57,8 @@ export function nativeGroupedBarOption({ model, option, settings, transposed, li
     emphasis: { handleStyle: { borderColor: accent }, moveHandleStyle: { color: accent, opacity: .8 } },
     dataBackground: { lineStyle: { color: `${accent}66`, width: .5 }, areaStyle: { color: accent, opacity: .1 } },
     selectedDataBackground: { lineStyle: { color: accent, width: .5 }, areaStyle: { color: accent, opacity: .24 } }, textStyle: { color: '#64748b' } };
+  const horizontal = { orient: 'horizontal', left: plot.left, width: plot.width, bottom: 12, height: 17 };
+  const vertical = { orient: 'vertical', left: plot.left + plot.width + 16, top: plot.top, width: 17, height: plot.height };
   const series = option.series.map((entry, index) => ({ ...entry, id: model.series[index].key,
     // Per-point style preferences must not override density-based visibility.
     data: entry.data.map((point, itemIndex) => {
@@ -92,17 +104,18 @@ export function nativeGroupedBarOption({ model, option, settings, transposed, li
     toolbox: { show: false, feature: { magicType: { show: true, type: ['line', 'bar'] }, restore: { show: true },
       dataView: { show: true, readOnly: true }, saveAsImage: { show: true } } },
     dataZoom: [
-      { id: CATEGORY_ZOOM, type: 'slider', xAxisIndex: transposed ? 0 : [], yAxisIndex: transposed ? [] : 0, orient: 'horizontal', filterMode: 'filter', ...range,
-        left: plot.left, width: plot.width, bottom: 12, height: 30, showDetail: false, brushSelect: true, realtime: true, throttle: 32,
-        minSpan: 100 / Math.max(1, model.items.length), ...sliderStyle },
+      { id: CATEGORY_ZOOM, type: 'slider', xAxisIndex: transposed ? 0 : [], yAxisIndex: transposed ? [] : 0, filterMode: 'filter', ...range,
+        ...(transposed ? horizontal : vertical), show: !alignedRange, showDataShadow: false,
+        showDetail: false, brushSelect: true, realtime: true, throttle: 32,
+        minSpan: alignedRange ? 0 : 100 / Math.max(1, model.items.length), ...sliderStyle },
       { id: 'grouped-bar-category-inside', type: 'inside', xAxisIndex: transposed ? 0 : [], yAxisIndex: transposed ? [] : 0, filterMode: 'filter', ...range, throttle: 32,
-        minSpan: 100 / Math.max(1, model.items.length), zoomOnMouseWheel: 'alt', moveOnMouseWheel: false, moveOnMouseMove: false },
-      { id: VALUE_ZOOM, type: 'slider', xAxisIndex: transposed ? [] : 0, yAxisIndex: transposed ? 0 : [], orient: 'vertical', filterMode: 'empty',
-        ...valueRange, show: settings.valueZoom !== false, left: plot.left + plot.width + 18, top: plot.top,
-        width: 24, height: plot.height, showDataShadow: false, showDetail: false, brushSelect: true, throttle: 32,
+        disabled: Boolean(alignedRange), minSpan: alignedRange ? 0 : 100 / Math.max(1, model.items.length),
+        zoomOnMouseWheel: 'alt', moveOnMouseWheel: false, moveOnMouseMove: false },
+      { id: VALUE_ZOOM, type: 'slider', xAxisIndex: transposed ? [] : 0, yAxisIndex: transposed ? 0 : [], filterMode: 'empty',
+        ...valueRange, show: settings.valueZoom !== false, ...(transposed ? vertical : horizontal),
+        showDataShadow: false, showDetail: false, brushSelect: true, throttle: 32,
         ...sliderStyle },
     ],
-    graphic: [{ id: 'grouped-bar-native-range-caption', type: 'text', left: plot.left, top: dimensions.height - 66, silent: true,
-      style: { text: plot.width < 460 ? '浏览区间' : '浏览区间 · 拖动选区或两端手柄', fill: '#64748b', font: '11px sans-serif' } }],
+    graphic: [],
   };
 }

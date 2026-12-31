@@ -1,10 +1,12 @@
+import { rowViewport } from '../../../shared/charts/viewport/plotHeight';
+import { WorkspaceSlot } from '../../../shared/charts/frame/WorkspaceSlots';
 import { memo, useCallback, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useColorVision } from '../../../shared/accessibility/ColorVisionContext';
 import useTooltip from '../../../shared/ui/overlay/useTooltip';
 import HeatmapLightbox from './HeatmapLightbox';
 import ClientDataTable from '../../../shared/data-display/ClientDataTable';
-import ResultDisclosure from '../../../shared/data-display/ResultDisclosure';
+import ResultAction from '../../../shared/data-display/ResultAction';
 import ChartSupplement from '../../../shared/charts/frame/ChartSupplement';
 import ChartFrameActionGroup from '../../../shared/charts/frame/ChartFrameActionGroup';
 import ChartStyleToolbar from '../../../shared/charts/appearance/ChartStyleToolbar';
@@ -177,12 +179,10 @@ function heatmapHitTest(point, layout, rows, cols) {
   return i >= 0 && i < rows && j >= 0 && j < cols ? { i, j } : null;
 }
 
-export function HeatmapDataTable({ title, matrix, rowLabels, colLabels, defer = false }) {
-  const [opened, setOpened] = useState(false);
+export function HeatmapDataTable({ title, matrix, rowLabels, colLabels }) {
   return (
-    <ChartSupplement><ResultDisclosure title={`查看${title}数据表`} summary={`${matrix.length} 行 · ${colLabels.length} 列`} className="chart-data-table result-section--table"
-      onToggle={defer ? event => { if (event.currentTarget.open) setOpened(true); } : undefined}>
-      {(!defer || opened) && <ClientDataTable
+    <ChartSupplement><ResultAction title={`查看${title}数据表`} summary={`${matrix.length} 行 · ${colLabels.length} 列`} className="result-section--table">
+      <ClientDataTable
         ariaLabel={`${title}数据表，可滚动`}
         rows={matrix}
         renderRow={(row, rowIndex) => (
@@ -200,8 +200,8 @@ export function HeatmapDataTable({ title, matrix, rowLabels, colLabels, defer = 
               {colLabels.map((label, index) => <th scope="col" key={`${label}-${index}`}>{label}</th>)}
             </tr>
           </thead>
-      </ClientDataTable>}
-    </ResultDisclosure></ChartSupplement>
+      </ClientDataTable>
+    </ResultAction></ChartSupplement>
   );
 }
 
@@ -240,6 +240,7 @@ const HeatmapPanel = memo(function HeatmapPanel({
   onStyleReset,
 }) {
   const svgRef = useRef(null);
+  const [zoomTarget, setZoomTarget] = useState(null);
   const { Tooltip, show, move, hide } = useTooltip(HeatmapTooltip);
   const { status: exportStatus, exporting, runExport } = useChartExport();
   const rows = matrix.length;
@@ -341,7 +342,7 @@ const HeatmapPanel = memo(function HeatmapPanel({
   }, [diverging, extent, matrix, max, min, palette.colors]);
   const displayedFills = useMemo(() => transposed
     ? Array.from({ length: cols }, (_, column) => fills.map(row => row[column])) : fills, [cols, fills, transposed]);
-  const preview = useMemo(() => createHeatmapPreview(displayedFills).url, [displayedFills]);
+  const preview = useCallback(() => createHeatmapPreview(displayedFills).url, [displayedFills]);
   const heatmapHint = mode === 'diff'
     ? '正值表示 AD 组均值较高，负值表示 NC 组均值较高'
     : standardized ? '物种内标准化：正值高于自身均值，负值低于自身均值；不能跨物种比较绝对丰度'
@@ -365,12 +366,15 @@ const HeatmapPanel = memo(function HeatmapPanel({
   return (
     <section className={`heatmap-panel ${compact ? 'heatmap-panel--compact' : ''}`}>
       <div className="heatmap-panel__toolbar chart-toolbar-line">
-        <div className="heatmap-panel__toolbar-title">
-          <h3>{title}</h3>
-          <span>{heatmapHint}</span>
+        <div className="heatmap-panel__toolbar-heading">
+          <div className="heatmap-panel__toolbar-title">
+            <h3>{title}</h3>
+            <span>{heatmapHint}</span>
+          </div>
+          <div className="heatmap-panel__zoom" ref={setZoomTarget} />
         </div>
-        <div className="chart-frame__action-strip chart-frame__action-strip--fill">
-          <ChartStyleToolbar fields={styleFields} values={style} onChange={onStyleChange} onReset={onStyleReset} />
+        <WorkspaceSlot name="style"><ChartStyleToolbar fields={styleFields} values={style} onChange={onStyleChange} onReset={onStyleReset} /></WorkspaceSlot>
+        <WorkspaceSlot name="tools">
           <ChartFrameActionGroup
             ariaLabel={`${title}操作`}
             actions={[
@@ -381,18 +385,20 @@ const HeatmapPanel = memo(function HeatmapPanel({
                 summary: '当前热图的全部单元格、标签和色阶随图导出。图形等比缩放以保留完整内容。' },
             ]}
           />
-        </div>
+        </WorkspaceSlot>
       </div>
       {exportStatus === 'error' ? <p role="alert" className="chart-notice">热图导出失败，请重试。</p> : null}
-      <NumericHeatmapViewport grid={style.showGrid} palette={palette.value}
+      <NumericHeatmapViewport grid={style.showGrid} palette={palette.value} toolbarTarget={zoomTarget}
         world={world} resetKey={matrix} insets={insets} preview={preview}
         extraRight={Math.max(layout.rowTree ? layout.rowTree.extent + 8 : 0, showColumnLabels ? 58 : 0)}
         extraBottom={showColumnLabels ? 65 : 0}
-        viewportHeight={layout.gridH <= HEATMAP_CELL_HEIGHT * 2 ? 'clamp(220px, 33vh, 320px)' : undefined}
+        viewportHeight={rowViewport(layout.gridH / layout.ch, {
+          chrome: layout.L.top + layout.L.bottom, row: 38, min: 260, max: 740, preferred: '61dvh',
+        })}
         initialScale={!fitEntireMatrix && Math.max(rows, cols) > 80 ? 0.5 : undefined}
         transposed={transposed} navigationBottomInset={12} touchPan ariaLabel={title}>
         {({ camera, visible, panMode }) => <div
-            onClick={event => { if (!panMode && !event.altKey) handleOpen(); }}
+            onClick={event => { if (!event.altKey) handleOpen(); }}
             onKeyDown={event => {
               if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault();
@@ -425,7 +431,6 @@ const HeatmapPanel = memo(function HeatmapPanel({
         matrix={matrix}
         rowLabels={rowLabels}
         colLabels={colLabels}
-        defer={fitEntireMatrix}
       />
     </section>
   );
@@ -524,22 +529,24 @@ function HeatmapPlots({ data, featureLabel = '物种', analysisPanel, researchOb
 
   return (
     <div className="chart-plain chart-plain--document">
-      <SegmentedControl className="heatmap-view-switch" role="group" aria-label="热图视图">
-        {Object.entries(views).map(([key, view]) => (
-          <button key={key} type="button" aria-pressed={activeView === key} aria-controls={panelId}
-            onClick={() => setActiveView(key)}><span>{view.label}</span></button>
-        ))}
-      </SegmentedControl>
-      <div className="chart-info-strip">
-        {explicit
-          ? <span><b>自选 {researchObjects.requestedCount} 个{resolvedFeatureLabel}</b> · 当前展示 {stats.length} 个</span>
-          : <span><b>{result.display?.viewMode === 'exploratory' ? '探索性' : '差异'}{resolvedFeatureLabel}：</b>{stats.length}</span>}
-        <span style={{ color: GROUP_TEXT_COLORS.AD }}><b>AD：</b>{adLabels.length} 样本</span>
-        <span style={{ color: GROUP_TEXT_COLORS.NC }}><b>NC：</b>{ncLabels.length} 样本</span>
-        <span><b>列排序：</b>{result.display?.clustering === 'grouped' ? '选择排名' : '层次聚类（average linkage）'}</span>
+      <div className="heatmap-view-controls">
+        <SegmentedControl className="heatmap-view-switch" role="group" aria-label="热图视图">
+          {Object.entries(views).map(([key, view]) => (
+            <button key={key} type="button" aria-pressed={activeView === key} aria-controls={panelId}
+              onClick={() => setActiveView(key)}><span>{view.label}</span></button>
+          ))}
+        </SegmentedControl>
+        <div className="chart-info-strip">
+          {explicit
+            ? <span><b>自选 {researchObjects.requestedCount} 个{resolvedFeatureLabel}</b> · 当前展示 {stats.length} 个</span>
+            : <span><b>{result.display?.viewMode === 'exploratory' ? '探索性' : '差异'}{resolvedFeatureLabel}：</b>{stats.length}</span>}
+          <span style={{ color: GROUP_TEXT_COLORS.AD }}><b>AD：</b>{adLabels.length} 样本</span>
+          <span style={{ color: GROUP_TEXT_COLORS.NC }}><b>NC：</b>{ncLabels.length} 样本</span>
+          <span><b>列排序：</b>{result.display?.clustering === 'grouped' ? '选择排名' : '层次聚类（average linkage）'}</span>
+        </div>
       </div>
       {result.valueTransformNote && !(result.summary && result.analysisRecord) ? <p className="chart-toolbar__summary">{result.valueTransformNote}</p> : null}
-      <div id={panelId}>
+      <div id={panelId} className="heatmap-view-panel">
         {plot.matrix ? <HeatmapPanel key={activeView} {...plot}
           colLabels={orderedData.colLabels} stats={orderedData.stats}
           maxV={result.maxV} maxAbs={result.maxAbs} filter={result.filter}

@@ -6,7 +6,7 @@ import { AriaComponent } from 'echarts/components';
 import { CanvasRenderer, SVGRenderer } from 'echarts/renderers';
 import { useColorVision } from '../../accessibility/ColorVisionContext';
 import ClientDataTable from '../../data-display/ClientDataTable';
-import ResultDisclosure from '../../data-display/ResultDisclosure';
+import ResultAction from '../../data-display/ResultAction';
 import ChartSupplement from '../frame/ChartSupplement';
 import { applyChartExportSettings, exportEChart, exportSize, withChartExport } from '../export/chartExport';
 import ChartFrameActionGroup from '../frame/ChartFrameActionGroup';
@@ -344,12 +344,12 @@ const EChartBase = forwardRef(function EChartBase(
   return decorateChart(
     <div className="echart-layout" style={layoutStyle}>
       {chart}
-      <ChartSupplement><ResultDisclosure
+      <ChartSupplement><ResultAction
         title="查看当前图表数据"
         summary={`${tableModel.rows.length.toLocaleString()} 条图表记录`}
-        className="chart-data-table result-section--table"
+        className="result-section--table"
         open={tableOpen}
-        onToggle={event => setTableOpen(event.currentTarget.open)}
+        onOpenChange={setTableOpen}
       >
         {tableOpen ? (
           <ClientDataTable
@@ -376,7 +376,7 @@ const EChartBase = forwardRef(function EChartBase(
             </thead>
           </ClientDataTable>
         ) : null}
-      </ResultDisclosure></ChartSupplement>
+      </ResultAction></ChartSupplement>
     </div>
   );
 });

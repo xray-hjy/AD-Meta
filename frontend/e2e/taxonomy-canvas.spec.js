@@ -229,9 +229,11 @@ test('Sankey can disable hover emphasis and swap axes while keeping details and 
   await dimensionPanel.screenshot({ path: test.info().outputPath('sankey-size-mobile.png') });
   await page.locator('.taxonomy-viewport').evaluate(el => el.scrollIntoView({ block: 'start' }));
   await expect(overview).toBeVisible();
+  const mobileCanvas = await page.locator(surface).boundingBox();
   await overview.getByRole('button', { name: '展开全局预览' }).click();
-  await expect.poll(async () => (await overview.boundingBox()).width).toBeCloseTo(184, 0);
-  const mobileDock = await overview.boundingBox();
+  await expect.poll(async () => (await overview.locator('.chart-navigation-content').boundingBox()).width).toBeGreaterThan(184);
+  expect(await page.locator(surface).boundingBox()).toEqual(mobileCanvas);
+  const mobileDock = await overview.locator('.chart-navigation-content').boundingBox();
   const scrollClient = await page.locator('.taxonomy-sankey-scroll').evaluate(el => {
     const rect = el.getBoundingClientRect();
     return { right: rect.left + el.clientLeft + el.clientWidth,
@@ -282,7 +284,10 @@ test('real Sankey preserves ranked lineages, abundance scale, page navigation an
   await page.locator('.taxonomy-viewport').evaluate(el => el.scrollIntoView({ block: 'start' }));
   const overview = page.getByRole('complementary', { name: '桑基图全局预览' });
   await expect(overview).toBeVisible();
+  const fullCanvas = await page.locator(surface).boundingBox();
+  await overview.getByRole('button', { name: '展开全局预览' }).click();
   await expect(overview.locator('image')).toHaveAttribute('href', /^data:image\/png/);
+  expect(await page.locator(surface).boundingBox()).toEqual(fullCanvas);
   const frame = overview.getByTestId('minimap-view');
   const firstY = Number(await frame.getAttribute('y'));
   const beforeScroll = await page.locator('.main-content').evaluate(el => el.scrollTop);
@@ -308,6 +313,7 @@ test('real Sankey preserves ranked lineages, abundance scale, page navigation an
   await map.click({ position: { x: box.width / 2, y: box.height * .9 } });
   await expect.poll(async () => Number(await frame.getAttribute('y'))).toBeGreaterThan(firstY);
   await page.screenshot({ path: test.info().outputPath('opt005-sankey-page-overview.png') });
+  await overview.getByRole('button', { name: '收起全局预览' }).click();
   await page.getByRole('button', { name: '展开画布', exact: true }).click();
   await expect(page.getByText('阅读间距 120%')).toBeVisible();
   expect((await chartState(page)).values).toEqual(initial.values);
@@ -331,6 +337,7 @@ test('real Sankey preserves ranked lineages, abundance scale, page navigation an
   expect(switched.nodeIds).toContain(firstOther.name);
   expect(switched.nodeIds).not.toContain(secondOther.name);
   expect(await preservesLayout()).toBe(true);
+  await overview.getByRole('button', { name: '展开全局预览' }).click();
   await map.click({ position: { x: box.width / 2, y: box.height * .7 } });
   await overview.getByRole('button', { name: '收起全局预览' }).click();
   const scrollPosition = () => page.locator('.main-content').evaluate(el => el.scrollTop);
@@ -438,6 +445,7 @@ for (const mode of ['treemap', 'radialtree']) {
     const dock = page.locator('.chart-navigation-dock');
     await expect(dock.locator('image')).toHaveAttribute('href', /^data:image\/(png|svg\+xml)/);
     const openScale = await scale();
+    expect(openScale).toBe(fittedScale);
     await page.getByRole('button', { name: '放大图形', exact: true }).click();
     await expect.poll(scale).toBeGreaterThan(openScale);
     expect((await chartState(page)).values).toEqual(before.values);

@@ -27,7 +27,7 @@ function CountPanel({ value, max, matchesFit, noun, onChange, close }) {
 export default function MagCountControl({ value, max, capacity = 1000, noun = 'MAG', onChange }) {
   const maximum = Math.max(1, Math.min(capacity, max));
   return <div className="mag-inline-field">{noun}<ToolbarPopover label={max === 0 ? '暂无匹配' : `${value} ${noun === 'MAG' ? '个' : '项'} ⌄`}
-    title={`展示${noun}数量`} ariaLabel={`展示${noun}数量`} className="mag-top-n-popover" fitViewport disabled={max === 0}>
+    title={`展示${noun}数量`} ariaLabel={`展示${noun}数量`} className="mag-top-n-popover" disabled={max === 0}>
     {close => <CountPanel value={value} max={maximum} matchesFit={max <= capacity} noun={noun} onChange={onChange} close={close} />}
   </ToolbarPopover></div>;
 }

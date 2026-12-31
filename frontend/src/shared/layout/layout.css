@@ -111,12 +111,15 @@
   padding: var(--space-5);
   overflow: auto;
   background: var(--color-bg-app);
-  animation: workspace-fade 0.2s ease-out both;
 }
 
+/* A retained transform makes fixed chart drawers scroll with the workspace. */
+@media (prefers-reduced-motion: no-preference) {
+  .main-content { animation: workspace-fade 200ms ease-out; }
+}
 @keyframes workspace-fade {
-  from { transform: translateY(2px); }
-  to { transform: translateY(0); }
+  from { opacity: .85; }
+  to { opacity: 1; }
 }
 
 @media (max-width: 900px) {

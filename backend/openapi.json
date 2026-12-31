@@ -1632,6 +1632,27 @@
         "title": "ChartProjectionResponse",
         "type": "object"
       },
+      "CompleteResultGroupCounts": {
+        "description": "Matching stored rows by phenotype across all pages.",
+        "properties": {
+          "AD": {
+            "minimum": 0.0,
+            "title": "Ad",
+            "type": "integer"
+          },
+          "NC": {
+            "minimum": 0.0,
+            "title": "Nc",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "AD",
+          "NC"
+        ],
+        "title": "CompleteResultGroupCounts",
+        "type": "object"
+      },
       "CompleteResultPageResponse": {
         "additionalProperties": true,
         "properties": {
@@ -1666,6 +1687,9 @@
             "additionalProperties": true,
             "title": "Filters",
             "type": "object"
+          },
+          "groupCounts": {
+            "$ref": "#/components/schemas/CompleteResultGroupCounts"
           },
           "items": {
             "items": {
@@ -1712,6 +1736,7 @@
           "featureKind",
           "featureLabel",
           "total",
+          "groupCounts",
           "limit",
           "offset"
         ],
@@ -1824,6 +1849,18 @@
             "default": "unknown",
             "title": "Abundancescale",
             "type": "string"
+          },
+          "availableFeatureCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Distinct stored feature IDs in this revision, including retained KO zeros.",
+            "title": "Availablefeaturecount"
           },
           "cohortSource": {
             "anyOf": [
@@ -11341,6 +11378,20 @@
     "/api/analysis-runs": {
       "get": {
         "operationId": "analysis_runs_api_analysis_runs_get",
+        "parameters": [
+          {
+            "description": "Set false for navigation to omit stored matrix feature counts. Import counts are retained.",
+            "in": "query",
+            "name": "includeFeatureCounts",
+            "required": false,
+            "schema": {
+              "default": true,
+              "description": "Set false for navigation to omit stored matrix feature counts. Import counts are retained.",
+              "title": "Includefeaturecounts",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -11355,6 +11406,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Analysis Runs",

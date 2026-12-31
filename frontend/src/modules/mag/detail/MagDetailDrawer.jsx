@@ -21,8 +21,8 @@ function EvidenceSection({ title, children }) {
   return <section className="mag-detail-section"><h3>{title}</h3>{children}</section>;
 }
 
-function EvidenceList({ items }) {
-  return <dl className="mag-detail-values">{items.map(([label, value, wide]) => <div key={label} className={wide ? 'mag-detail-values__wide' : undefined}>
+function EvidenceList({ items, scope = false }) {
+  return <dl className={scope ? 'mag-detail-values mag-detail-values--scope' : 'mag-detail-values'}>{items.map(([label, value, wide]) => <div key={label} className={wide ? 'mag-detail-values__wide' : undefined}>
     <dt>{label}</dt><dd>{value ?? '未提供'}</dd>
   </div>)}</dl>;
 }
@@ -83,12 +83,12 @@ export default function MagDetailDrawer({ magId, overview, scope, onClose, onNav
       <SlidingTabs className="mag-detail-tabs" aria-label="MAG 证据类型">{TABS.map(([key, label], index) => <button key={key} id={`mag-tab-${key}`} role="tab" type="button" aria-selected={tab === key} tabIndex={tab === key ? 0 : -1} aria-controls="mag-detail-panel" onClick={() => setTab(key)}
         onKeyDown={event => { const next = event.key === 'ArrowRight' ? (index + 1) % TABS.length : event.key === 'ArrowLeft' ? (index + TABS.length - 1) % TABS.length : event.key === 'Home' ? 0 : event.key === 'End' ? TABS.length - 1 : null;
           if (next != null) { event.preventDefault(); setTab(TABS[next][0]); dialog.current.querySelector(`#mag-tab-${TABS[next][0]}`).focus(); } }}>{label}</button>)}</SlidingTabs>
-      <section id="mag-detail-panel" role="tabpanel" aria-labelledby={`mag-tab-${tab}`} className="mag-detail-drawer__body">
+      <section key={tab} id="mag-detail-panel" role="tabpanel" aria-labelledby={`mag-tab-${tab}`} className="mag-detail-drawer__body">
         {error ? <ErrorState message={error.message} onRetry={() => { catalog.refetch(); evidence.refetch(); distribution.refetch(); }} /> : null}
         {(catalog.isPending || (overview.capabilities.lineage && evidence.isPending)) && <LoadingState message="正在关联分类、质量与来源证据…" />}
         {tab === 'abundance' && <>
           <EvidenceSection title="当前样本范围">
-            <EvidenceList items={[
+            <EvidenceList scope items={[
               ['AD 样本', overview.provenance.groupCounts.AD], ['NC 样本', overview.provenance.groupCounts.NC],
               ['丰度阈值', `${scope.abundanceThresholdPercent}%`],
             ]} />

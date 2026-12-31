@@ -73,6 +73,27 @@ export function defaultProjectionState(policy) {
   return policyDefaults(policy);
 }
 
+// Controls use parsed defaults, but an explicit link must round-trip before
+// a result can load. Otherwise an invalid selection may display the cohort.
+export function scopeLinkError(params, scope, samples) {
+  const mode = params.get('scope') ?? 'cohort';
+  const ambiguous = ['scope', 'group', 'samples'].some(key => params.getAll(key).length > 1);
+  if (ambiguous || scope.mode !== mode || params.has('group') !== (mode === 'group')
+      || params.has('samples') !== ['sample', 'subset'].includes(mode)) {
+    return '链接中的样本范围或分组无效，请检查范围、AD / NC 分组和样本编号。';
+  }
+  if (scope.sampleCodes.length) {
+    const codes = new Set(scope.sampleCodes);
+    if (codes.size !== params.get('samples').split(',').length) return '链接中的样本编号有重复或缺失。';
+    if (samples) {
+      const available = new Set(samples.map(sample => sample.sampleCode));
+      const missing = scope.sampleCodes.filter(code => !available.has(code));
+      if (missing.length) return `该版本找不到 ${missing.length} 个指定样本（${missing.slice(0, 3).join('、')}）。`;
+    }
+  }
+  return '';
+}
+
 export function readProjectionState(searchParams, policy = null) {
   const defaults = policyDefaults(policy);
   const requestedMode = searchParams.get('scope') || 'cohort';

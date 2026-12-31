@@ -1,4 +1,5 @@
 import {
+  autoTaxonomyHeight,
   getTaxonomyViewportPolicy,
   resolveSankeyCanvasConstraints,
   resolveSankeyCanvasHeight,
@@ -9,6 +10,17 @@ import {
   resolveTreemapCanvasSize,
   SUNBURST_LABEL_DISTANCE,
 } from './taxonomyViewportPolicy';
+
+test('bounds automatic sizing by available width and label needs without limiting Sankey rows', () => {
+  const large = { width: 2400, height: 1600 };
+  expect(autoTaxonomyHeight('sunburst', large)).toBe(980);
+  expect(autoTaxonomyHeight('treemap', large)).toBe(960);
+  expect(autoTaxonomyHeight('radialtree', large)).toBe(1060);
+  expect(autoTaxonomyHeight('treemap', { width: 1250, height: 1600 })).toBe(800);
+  expect(autoTaxonomyHeight('sunburst', { width: 1200, height: 940 })).toBe(868);
+  expect(autoTaxonomyHeight('radialtree', { width: 360, height: 650 })).toBe(920);
+  expect(autoTaxonomyHeight('sankey', large)).toBe(1600);
+});
 
 test('uses a taller hierarchy viewport for large circular charts', () => {
   expect(getTaxonomyViewportPolicy('sunburst').maxHeight).toBe(1320);

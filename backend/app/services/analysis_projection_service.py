@@ -12,7 +12,7 @@ from app.core import database
 from app.core.config import CACHE_ROOT
 from app.core.database import connect
 from app.domain.analysis_scope import AbundanceProjectionRequest, AnalysisScope, FeatureSelection, RankedDisplayPage
-from app.services.dataset_service import count_revision_features
+from app.services.dataset_service import remember_complete_feature_count, revision_feature_counts
 from app.services.projection_file_cache import read_json as read_cached_json
 from app.services.projection_file_cache import write_json as write_cached_json
 
@@ -83,6 +83,8 @@ def _resolve_artifact(conn, run_id: int, artifact_key: str):
                datasets.slug AS dataset_slug,
                datasets.feature_kind, datasets.feature_label,
                dataset_revisions.revision_key,
+               dataset_revisions.status AS revision_status,
+               dataset_revisions.published_at AS revision_published_at,
                dataset_revisions.abundance_scale,
                dataset_revisions.normalization
         FROM analysis_artifacts
@@ -478,7 +480,6 @@ def _compute_abundance_projection(
         selected = _select_scope_samples(available, scope)
         selected_codes = tuple(str(sample["sample_code"]) for sample in selected)
         series_sample_ids = _revision_series_sample_ids(conn, artifact, selected, scope)
-        revision_feature_count = count_revision_features(conn, artifact["dataset_revision_id"])
         cache_path = _aggregate_cache_path(
             {
                 "schemaVersion": "2.0",
@@ -499,10 +500,29 @@ def _compute_abundance_projection(
                 for row in _abundance_aggregates(conn, artifact, series_sample_ids)
             ]
             _write_aggregate_cache(cache_path, rows)
+        existing_ids = {str(row["feature_id"]) for row in rows}
+        revision_id = artifact["dataset_revision_id"]
+        revision_feature_count = None
+        if not rank_only:
+            # The series IDs were resolved against this exact revision above.
+            # A run may expose only part of that revision, even in cohort mode.
+            # Only a complete aggregate contains every stored ID (including KO
+            # zero rows). Never infer the full count from a group or a sample.
+            complete = mode == "cohort" and len(set(selected_codes)) == conn.execute(
+                "SELECT COUNT(*) AS n FROM revision_sample_info WHERE revision_id = ?",
+                (revision_id,),
+            ).fetchone()["n"]
+            if complete:
+                revision_feature_count = len(existing_ids)
+                # A cached chart may be replayed, but must not seed the catalog.
+                if cached_rows is None:
+                    remember_complete_feature_count(artifact, revision_feature_count)
+            else:
+                revision_feature_count = revision_feature_counts(conn, [artifact])[revision_id]
+
         # Sparse scoped aggregates omit objects with zero abundance in that
         # scope. Validate those against the same complete revision catalog used
         # by the picker before creating their zero-valued chart entries.
-        existing_ids = {str(row["feature_id"]) for row in rows}
         scoped_zero_ids = [feature_id for feature_id in explicit_ids if feature_id not in existing_ids]
         zero_items: dict[str, tuple[str, str]] = {}
         if scoped_zero_ids:

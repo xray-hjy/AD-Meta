@@ -53,7 +53,7 @@
 .joint-pair-picker__actions { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
 .joint-pair-picker__actions > .analysis-button { display: inline-flex; align-items: center; gap: 5px; min-height: 34px; }
 .joint-pair-picker__actions svg { width: 14px; height: 14px; flex: 0 0 auto; }
-.joint-pair-picker--compact { gap: 6px 8px; align-items: center; }
+.joint-pair-picker--compact { gap: 6px 8px; align-items: center; container: joint-pair / inline-size; }
 .joint-pair-picker--compact .joint-pair-picker__input {
   flex: 1 1 180px;
   min-width: min(180px, 100%);
@@ -64,26 +64,47 @@
 }
 .joint-pair-picker--compact .joint-pair-picker__actions { gap: 6px; }
 .joint-pair-picker--compact .joint-pair-picker__actions > .analysis-button { padding-inline: 9px; }
-
-.joint-association--workspace .selection-workspace__panel { max-height: calc(100dvh - 90px); }
-.joint-association--workspace .selection-workspace__heading {
-  padding: 14px 15px;
-  border-radius: 11px 11px 0 0;
-  background: var(--workspace-panel-heading-background);
+/* Align both input edges when the lookups stack. Reserve space for 起点物种
+   only in a directional view. Actions never take space from just one row. */
+.joint-pair-picker--compact { --joint-label-width: 24px; }
+.joint-pair-picker--compact:has([data-anchor]) { --joint-label-width: 48px; }
+@container joint-pair (max-width: 399px) {
+  .joint-pair-picker--compact .joint-pair-picker__input {
+    flex-basis: 100%;
+    grid-template-columns: var(--joint-label-width) minmax(0, 1fr);
+  }
+  .joint-pair-picker__actions { width: 100%; }
+  .joint-pair-picker__actions .analysis-button { flex: 1 1 auto; justify-content: center; }
 }
-.joint-association--workspace .selection-workspace__heading h2 { color: var(--workspace-ink); font-size: 15px; }
+.abundance-head .abundance-head__rank:has(.sheet-filters > .joint-pair-picker) { flex: 1 1 680px; }
+.abundance-head .abundance-head__rank .sheet-filters > .joint-pair-picker { flex: 1 1 500px; }
+@container (max-width: 540px) {
+  .abundance-head .abundance-head__rank:has(.sheet-filters > .joint-pair-picker) .sliding-choice-group { width: 100%; }
+  .abundance-head .abundance-head__rank:has(.sheet-filters > .joint-pair-picker) .sliding-choice-group button { flex: 1; }
+}
+
 .joint-pool-draft { color: var(--workspace-accent); font-weight: 600; }
-.joint-pool-panel, .joint-pool-panel__axis { display: grid; gap: 12px; min-width: 0; }
+.joint-pool-panel, .joint-pool-panel__axis { display: grid; gap: 8px; min-width: 0; }
 .joint-pool-panel__tabs { display: flex; width: fit-content; max-width: 100%; }
 .joint-pool-panel__tabs button { min-width: 60px; }
 .joint-pool-panel__search { display: grid; gap: 5px; min-width: 0; }
-.joint-pool-panel__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
-.joint-pool-panel__actions > .analysis-button { min-height: 30px; padding: 4px 8px; font-size: 11px; }
-.joint-pool-panel__actions .projection-controls__top-n { flex: 0 1 auto; justify-content: flex-start; gap: 6px; }
+.joint-pool-panel__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.joint-pool-panel__actions > .analysis-button { flex: 1 1 auto; justify-content: center; min-height: 30px; padding: 4px 8px; font-size: 11px; }
+.joint-pool-panel__actions .projection-controls__top-n { flex: 1 0 100%; justify-content: flex-start; gap: 6px; }
 .joint-pool-panel__actions .projection-controls__top-n label small { display: none; }
 .joint-pool-panel .boxplot-selector-pool-list { max-height: 225px; }
-.joint-association-results { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-
-@container selection-workspace (max-width: 1099px) {
-  .joint-association--workspace .selection-workspace__panel { max-height: none; }
+@media (max-height: 660px) {
+  /* The active tab already names the catalog. Keep its input label available
+     to assistive technology and leave the first result above the fold. */
+  .joint-pool-panel__search > label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .joint-pool-panel, .joint-pool-panel__axis, .joint-pool-panel__actions { gap: 4px; }
+  .joint-pool-panel .boxplot-selector-pool { padding-top: 5px; row-gap: 5px; }
+  .joint-pool-panel .boxplot-selector-apply { position: static; }
 }
+.joint-association-results { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 16px; }

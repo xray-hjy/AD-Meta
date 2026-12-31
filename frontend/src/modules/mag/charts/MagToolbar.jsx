@@ -29,75 +29,85 @@ export function MagChartInteractionTools({ brushing, onBrushToggle, onClear, onR
         title="框选定位下方目录" onClick={onBrushToggle}>框选 MAG</button>
       <button type="button" className="chart-style-toolbar__action" onClick={onClear}>清除框选</button>
     </>}
-    {onRestore && <button type="button" className="chart-style-toolbar__action" title="Alt + 滚轮可局部缩放"
+    {onRestore && <button type="button" className="chart-style-toolbar__action" title="恢复初始视图"
       onClick={onRestore}>恢复视图</button>}
   </div>;
 }
 
-export function ToolbarPopover({ label, title, children, disabled = false, className = '', ariaLabel, fitViewport = false }) {
-  const [open, setOpen] = useState(false);
+export function ToolbarPopover({ label, title, children, disabled = false, className = '', ariaLabel }) {
+  const [anchor, setAnchor] = useState(null);
+  const open = Boolean(anchor);
   const id = useId();
-  const rootRef = useRef(null);
-  const triggerRef = useRef(null);
   const panelRef = useRef(null);
-  const [placement, setPlacement] = useState(null);
-  const close = useCallback(() => { setOpen(false); document.getElementById(`${id}-trigger`)?.focus(); }, [id]);
+  const close = useCallback(() => {
+    setAnchor(null);
+    anchor?.focus({ preventScroll: true });
+  }, [anchor]);
   useLayoutEffect(() => {
-    if (!open || !fitViewport) return undefined;
+    const panel = panelRef.current;
+    if (!anchor || !panel) return undefined;
     const place = () => {
-      const trigger = triggerRef.current?.getBoundingClientRect();
-      if (!trigger || !rootRef.current || !panelRef.current) return;
-      const width = Math.min(320, window.innerWidth - 32);
-      const maxHeight = Math.max(120, window.innerHeight - 80);
-      const height = Math.min(panelRef.current.scrollHeight + 2, maxHeight);
+      const trigger = anchor.getBoundingClientRect();
+      const { width, height } = panel.getBoundingClientRect();
+      const bottomLimit = window.innerHeight - height - 12;
       const below = trigger.bottom + 8;
       const above = trigger.top - 8 - height;
-      const top = below + height <= window.innerHeight - 16 ? below : above >= 64 ? above
-        : Math.max(64, window.innerHeight - height - 16);
-      const left = Math.max(16, Math.min(trigger.left, window.innerWidth - width - 16));
-      // The body portal escapes chart-card clipping; copy the workspace theme
-      // because CSS inheritance no longer follows the trigger's ancestors.
-      const computed = getComputedStyle(rootRef.current);
-      const theme = Object.fromEntries(['--workspace-accent', '--workspace-accent-soft', '--color-border',
-        '--color-bg-panel', '--color-text-main', '--color-text-muted'].map(key => [key, computed.getPropertyValue(key)]));
-      const next = { position: 'fixed', top, left, right: 'auto', bottom: 'auto', width, maxHeight, ...theme };
-      setPlacement(previous => previous && Object.keys(next).every(key => previous[key] === next[key]) ? previous : next);
+      const top = below <= bottomLimit ? below : above >= 12 ? above : bottomLimit;
+      panel.style.top = Math.max(12, Math.min(top, bottomLimit)) + 'px';
+      panel.style.left = Math.max(12, Math.min(trigger.left, window.innerWidth - width - 12)) + 'px';
     };
     place();
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(place) : null;
-    observer?.observe(panelRef.current);
-    window.addEventListener('resize', place);
-    window.addEventListener('scroll', place, true);
-    return () => { observer?.disconnect(); window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); };
-  }, [open, fitViewport]);
+    observer?.observe(panel);
+    let frame;
+    const schedule = () => {
+      if (frame != null) return;
+      frame = requestAnimationFrame(() => { frame = null; place(); });
+    };
+    const onScroll = event => {
+      if (event.target === document || event.target.contains?.(anchor)) schedule();
+    };
+    window.addEventListener('resize', schedule);
+    window.addEventListener('scroll', onScroll, true);
+    return () => {
+      if (frame != null) cancelAnimationFrame(frame);
+      observer?.disconnect();
+      window.removeEventListener('resize', schedule);
+      window.removeEventListener('scroll', onScroll, true);
+    };
+  }, [anchor]);
   useEffect(() => {
-    if (!open) return undefined;
-    const outside = event => { if (!rootRef.current?.contains(event.target) && !panelRef.current?.contains(event.target)) setOpen(false); };
-    const escape = event => { if (event.key === 'Escape') { setOpen(false); triggerRef.current?.focus(); } };
+    if (!anchor) return undefined;
+    const outside = event => { if (!anchor.contains(event.target) && !panelRef.current?.contains(event.target)) setAnchor(null); };
+    const escape = event => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      close();
+    };
     panelRef.current?.querySelector('input, select, button')?.focus({ preventScroll: true });
     document.addEventListener('pointerdown', outside);
     document.addEventListener('keydown', escape);
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
-  }, [open]);
-  const panel = open ? <div ref={panelRef} id={id}
-    className={`mag-toolbar-popover__panel${fitViewport ? ' mag-toolbar-popover__panel--viewport' : ''}`}
-    role="dialog" aria-label={title} style={fitViewport ? placement : undefined}>
-    <div className="mag-toolbar-popover__heading"><strong>{title}</strong><button type="button" className="analysis-button" aria-label={`关闭${title}`} onClick={() => { setOpen(false); triggerRef.current?.focus(); }}>×</button></div>
+  }, [anchor, close]);
+  const panel = open ? <div ref={panelRef} id={id} className="mag-toolbar-popover__panel" role="dialog" aria-label={title}>
+    <div className="mag-toolbar-popover__heading"><strong>{title}</strong><button type="button" className="analysis-button" aria-label={`关闭${title}`} onClick={close}>×</button></div>
     {children(close)}
   </div> : null;
-  return <div className={`mag-toolbar-popover ${className}`.trim()} ref={rootRef}>
-    <button ref={triggerRef} id={`${id}-trigger`} type="button" className="analysis-button" aria-label={ariaLabel} disabled={disabled} aria-expanded={open} aria-controls={open ? id : undefined}
-      aria-haspopup="dialog" onClick={() => setOpen(value => !value)}>
+  // Escape clipping while keeping column settings inside the active modal and
+  // all other popovers inside the themed workspace.
+  return <div className={`mag-toolbar-popover ${className}`.trim()}>
+    <button id={`${id}-trigger`} type="button" className="analysis-button" aria-label={ariaLabel} disabled={disabled} aria-expanded={open} aria-controls={open ? id : undefined}
+      aria-haspopup="dialog" onClick={event => setAnchor(open ? null : event.currentTarget)}>
       {label}
     </button>
-    {fitViewport && panel ? createPortal(panel, document.body) : panel}
+    {anchor && createPortal(panel, anchor.closest('dialog[open], .app') || document.body)}
   </div>;
 }
 
 export function MagHeatmapCountControl(props) {
   return <div className="mag-heatmap-count-control"><span>显示 MAG 数</span>
     <ToolbarPopover label={<>{Number(props.value) === 0 ? '全部匹配' : `${props.value} 个`}<span aria-hidden="true">⌄</span></>}
-      title="热图 MAG 显示数量" ariaLabel={props.ariaLabel || '显示 MAG 数'} className="mag-top-n-popover mag-heatmap-count-popover" fitViewport>
+      title="热图 MAG 显示数量" ariaLabel={props.ariaLabel || '显示 MAG 数'} className="mag-top-n-popover mag-heatmap-count-popover">
       {close => <MagHeatmapCountSettings {...props} close={close} />}
     </ToolbarPopover>
   </div>;
@@ -152,7 +162,7 @@ export function MagRankedCountControl({ topN, onTopNChange, matchedCount = 0, lo
   noun = 'MAG', ariaLabel = '图表显示 MAG 数', context }) {
   return <div className="mag-inline-field"><span>显示</span>
     <ToolbarPopover label={<>{manual ? 'Top N' : topN === 0 ? (noun === 'MAG' ? '全部 MAG' : '全部分类') : `Top ${topN}`}<span aria-hidden="true">⌄</span></>}
-      ariaLabel={ariaLabel} title={`${noun}显示数量`} className="mag-top-n-popover" fitViewport disabled={!matchedCount && !loading}>
+      ariaLabel={ariaLabel} title={`${noun}显示数量`} className="mag-top-n-popover" disabled={!matchedCount && !loading}>
       {close => <MagTopNSettings value={topN} matchedCount={matchedCount} loading={loading}
         manual={manual} onApply={onTopNChange} noun={noun} context={context} close={close} />}
     </ToolbarPopover>

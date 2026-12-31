@@ -10,7 +10,8 @@ export default function JointPcaOpacityControl({ value, onChange }) {
         <span>散点透明度</span><span className="joint-pca-opacity-value chart-style-toolbar__value">{value}%</span><span aria-hidden="true">⌄</span>
       </Popover.Trigger>
       <Popover.Portal container={host}>
-        <Popover.Positioner align="end" sideOffset={6} collisionPadding={12} className="joint-pca-positioner">
+        <Popover.Positioner positionMethod="fixed" align="end" sideOffset={6}
+          collisionPadding={{ top: 66, right: 12, bottom: 12, left: 12 }} className="joint-pca-positioner">
           <Popover.Popup className="joint-pca-panel joint-pca-opacity-panel" aria-label="散点透明度">
             <label className="joint-pca-opacity-control">
               <span>不透明度</span><span className="joint-pca-opacity-value" aria-hidden="true">{value}%</span>

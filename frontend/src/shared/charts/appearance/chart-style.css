@@ -44,10 +44,17 @@
 .chart-palette-select { position: relative; display: flex; align-items: center; gap: 6px; }
 .chart-palette-select__label { white-space: nowrap; }
 .chart-palette-select__trigger { display: flex; align-items: center; gap: 7px; min-height: 26px; border: 1px solid var(--color-border); border-radius: 5px; padding: 3px 6px; background: var(--color-bg-panel); color: inherit; font: inherit; cursor: pointer; }
+/* Reserve the widest short label, including when the workspace font changes. */
+.chart-palette-select__name { display: grid; min-width: 0; max-width: 8em; text-align: left; }
+.chart-palette-select__name > span { grid-area: 1 / 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chart-palette-select__name > [data-label] { visibility: hidden; }
+.chart-palette-select__name > [data-label]::before { content: attr(data-label); }
 .chart-palette-select__swatch { width: 42px; height: 12px; border-radius: 2px; box-shadow: inset 0 0 0 1px #00000012; }
-.chart-palette-select__panel { position: absolute; top: calc(100% + 8px); right: 0; width: min(275px, 80vw); border: 1px solid var(--color-border); border-radius: 7px; padding: 7px; background: color-mix(in srgb, var(--color-bg-panel) 96%, var(--workspace-accent)); box-shadow: 0 6px 24px #17233b24; z-index: 20; }
+.chart-palette-select > [data-base-ui-portal] { position: absolute; }
+.chart-palette-select__positioner { z-index: 20; }
+.chart-palette-select__panel { display: flex; flex-direction: column; box-sizing: border-box; width: min(275px, var(--available-width, 80vw)); max-height: var(--available-height, 65dvh); overflow: auto; overscroll-behavior: contain; border: 1px solid var(--color-border); border-radius: 7px; padding: 7px; background: color-mix(in srgb, var(--color-bg-panel) 96%, var(--workspace-accent)); box-shadow: 0 6px 24px #17233b24; z-index: 20; }
 .chart-palette-select__hint { padding: 4px 6px 8px; color: var(--color-text-muted); font-size: 11px; }
-.chart-palette-select__panel [role=listbox] { max-height: 310px; overflow-y: auto; }
+.chart-palette-select__panel [role=listbox] { min-height: min(100px, 25dvh); max-height: 310px; overflow-y: auto; overscroll-behavior: contain; }
 .chart-palette-select__panel [role=option] { display: grid; gap: 6px; padding: 8px; width: 100%; border: 1px solid transparent; border-radius: 4px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .chart-palette-select__panel [role=option]:hover, .chart-palette-select__panel [role=option]:focus-visible { background: var(--workspace-accent-soft); }
 .chart-palette-select__panel [role=option][aria-selected=true] { border-color: color-mix(in srgb, var(--workspace-accent) 40%, transparent); background: color-mix(in srgb, var(--workspace-accent) 8%, transparent); }
@@ -105,13 +112,10 @@
 .chart-frame__style-slot { min-width: 0; max-width: 100%; }
 .chart-frame__style-slot:empty, .chart-frame__style-slot[hidden] { display: none; }
 .chart-style-toolbar:has([aria-expanded='true']) { z-index: 12; }
+/* Keep the popup portal out of the flex row so it adds no extra gap. */
+.chart-style-toolbar > [data-base-ui-portal] { position: absolute; }
 :is(.result-section__bar--toolbar, .chart-frame__action-strip) .chart-palette-select { position: static; }
 :is(.result-section__bar--toolbar, .chart-frame__action-strip) .chart-palette-select__swatch { width: 36px; }
-:is(.result-section__bar--toolbar, .chart-frame__action-strip) .chart-palette-select__panel {
-  inset-inline: auto 0;
-  box-sizing: border-box;
-  max-width: 100%;
-}
 .chart-style-toolbar__title { opacity: 0.65; font-weight: 500; white-space: nowrap; }
 .chart-style-switch, .chart-style-toolbar__action {
   display: inline-flex;
@@ -165,6 +169,7 @@
   width: min(285px, var(--available-width, calc(100vw - 24px)));
   max-height: min(430px, var(--available-height, 65dvh));
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 9px 10px;
   border-radius: 8px;
   border: 1px solid var(--color-border, #d9dee7);
@@ -196,6 +201,21 @@
   accent-color: var(--workspace-accent);
 }
 .chart-style-toolbar__panel output { text-align: end; font-variant-numeric: tabular-nums; }
+/* Let short screens trade width for rows. The positioner can supply less
+   width than the viewport, including inside an enlarged chart dialog. */
+@media (min-width: 520px) and (max-height: 520px) {
+  .chart-style-toolbar__panel:has(> :nth-child(4)) {
+    width: min(504px, var(--available-width, calc(100vw - 24px)));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
+    column-gap: 16px;
+    row-gap: 4px;
+    padding-block: 6px;
+    align-items: center;
+  }
+  .chart-style-toolbar__panel > .chart-style-select {
+    grid-template-columns: minmax(78px, 1fr) minmax(0, 1fr) 3ch;
+  }
+}
 .chart-style-select { display: flex; align-items: center; justify-content: space-between; gap: 8px; white-space: nowrap; }
 .chart-style-select select { min-width: 64px; border: 1px solid var(--workspace-accent-soft, #dbe3ee); border-radius: 5px; padding: 4px; font: inherit; color: inherit; background: var(--workspace-surface, #fff); }
 .chart-style-select input[type=number] { width: 52px; padding: 4px; border: 1px solid var(--color-border); border-radius: 5px; font: inherit; color: inherit; background: var(--workspace-surface, #fff); }
@@ -278,8 +298,30 @@
   .chart-style-toolbar .chart-palette-select { position: static; }
   .chart-style-toolbar .chart-palette-select__panel { width: min(240px, 78vw); }
 }
+.chart-style-toolbar__fold { display: none; }
+@media (pointer: coarse) and (max-width: 900px) {
+  .abundance-head__style .chart-style-toolbar {
+    gap: 4px 7px;
+    background-color: var(--chart-style-tint);
+    backdrop-filter: none;
+  }
+  .abundance-head__style .chart-style-toolbar :is(.chart-style-switch, .chart-style-toolbar__action, .styled-select-trigger, .chart-palette-select__trigger),
+  .chart-style-toolbar__panel :is(.chart-style-switch, .chart-style-toolbar__action, .styled-select-trigger) {
+    min-height: 34px;
+  }
+}
 @media (max-width: 560px) {
   .chart-style-toolbar { gap: 5px 8px; padding: 5px 8px; }
+  :is(.app--mag, .app--joint) .result-section__actions .chart-style-toolbar__fold {
+    display: inline-flex; align-items: center; justify-content: space-between; gap: 6px;
+    color: var(--workspace-accent); font: inherit; font-weight: 600; min-height: 28px;
+    background: transparent; border: 0; cursor: pointer;
+  }
+  :is(.app--mag, .app--joint) .result-section__actions .chart-style-toolbar__fold[aria-expanded=false] ~ *,
+  :is(.app--mag, .app--joint) .result-section__actions .chart-style-toolbar__fold + .chart-style-toolbar__title {
+    display: none;
+  }
+  :is(.app--mag, .app--joint) .result-section__actions .chart-style-toolbar__fold[aria-expanded=true] span { transform: rotate(180deg); }
 }
 @container result-toolbar (max-width: 380px) {
   .chart-style-toolbar__title { display: none; }
@@ -296,3 +338,20 @@
 .chart-palette-states small { font-size: 9px; color: var(--color-text-muted); white-space: nowrap; }
 .chart-palette-states--compact { width: 48px; gap: 2px; }
 .chart-palette-states--compact i { height: 13px; }
+
+/* Keep the chart action row compact until the user asks for styling controls. */
+.chart-style-toolbar[data-foldable] > .chart-style-toolbar__fold {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 0 6px;
+  background: transparent; color: var(--workspace-accent); border: 0;
+  font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.chart-style-toolbar[data-foldable] > .chart-style-toolbar__fold[aria-expanded=true] span { transform: rotate(180deg); }
+.chart-style-toolbar[data-foldable] > .chart-style-toolbar__title,
+.chart-style-toolbar[data-foldable] > .chart-style-toolbar__fold[aria-expanded=false] ~ * { display: none; }
+.result-section__bar .result-section__actions:has(.chart-style-toolbar[data-foldable] > [aria-expanded=false]:first-child) {
+  flex: 0 1 auto; min-width: 0; margin-left: auto;
+}
+.result-section__bar .result-section__actions > .chart-frame__style-slot:has(.chart-style-toolbar[data-foldable] > [aria-expanded=false]:first-child),
+.result-section__actions .chart-style-toolbar[data-foldable]:has(> [aria-expanded=false]:first-child) {
+  flex: 0 0 auto; width: auto; min-width: 0; padding-block: 1px;
+}

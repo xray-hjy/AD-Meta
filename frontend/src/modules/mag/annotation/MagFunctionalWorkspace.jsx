@@ -1,3 +1,4 @@
+import { WorkspaceSlot } from '../../../shared/charts/frame/WorkspaceSlots';
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getMagFunctions, magFunctionDownloadUrl } from '../api/mag';
@@ -5,7 +6,10 @@ import ChartFrame from '../../../shared/charts/frame/ChartFrame';
 import ChartContextBar from '../../../shared/charts/frame/ChartContextBar';
 import { ChartStyleControl } from '../../../shared/charts/appearance/ChartStyleToolbar';
 import CollapsibleResultSection from '../../../shared/charts/frame/CollapsibleResultSection';
+import ChartSupplement from '../../../shared/charts/frame/ChartSupplement';
+import ChartTableAction from '../../../shared/charts/frame/ChartTableAction';
 import ResultDisclosure from '../../../shared/data-display/ResultDisclosure';
+import ResultAction from '../../../shared/data-display/ResultAction';
 import DataTableViewport from '../../../shared/data-display/DataTableViewport';
 import PaginationControls from '../../../shared/data-display/PaginationControls';
 import StyledSelect from '../../../shared/ui/selection/StyledSelect';
@@ -56,7 +60,34 @@ function QueryState({ query, children, loading }) {
   return children;
 }
 
+function CopyViewLink({ createUrl }) {
+  const [notice, setNotice] = useState('');
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = setTimeout(() => setNotice(''), 3600);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  const copy = async () => {
+    const url = createUrl();
+    if (url.length > 16000) {
+      setNotice('选择清单过长，请下载配置与溯源保存完整条件。');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setNotice('当前功能视图链接已复制');
+    } catch {
+      setNotice('复制不可用，请通过配置与溯源保存选择。');
+    }
+  };
+  return <div className="mag-functional-copy">
+    <button className="analysis-button" type="button" onClick={copy}>复制视图链接</button>
+    <span role="status">{notice}</span>
+  </div>;
+}
+
 function SignalPanel({ revision, namespace, scope, featureId, search = '' }) {
+  const [signalsOpen, setSignalsOpen] = useState(false);
   const [kind, setKind] = useState('carriers'), [page, setPage] = useState(1), [selected, setSelected] = useState(featureId || '');
   const params = { revision, ...scope, namespace, kind, featureId: selected, query: search, offset: (page - 1) * 25, limit: 25 };
   const query = useQuery({ queryKey: ['mag', 'functional-signals', params], queryFn: ({ signal }) => getMagFunctions('signals', params, { signal }) });
@@ -68,15 +99,15 @@ function SignalPanel({ revision, namespace, scope, featureId, search = '' }) {
         {chartData && <MagFunctionalChart kind="signals" data={chartData} buildOption={signalOption} />}
       </QueryState>
     </CollapsibleResultSection>}
-    <CollapsibleResultSection title="派生信号结果" summary={chartData && `${chartData.total} 项 · 检验族 ${chartData.testFamily}`} controls={signalControl}
+    <ChartTableAction open={signalsOpen} onOpenChange={setSignalsOpen} title="派生信号结果" summary={chartData && `${chartData.total} 项 · 检验族 ${chartData.testFamily}`} controls={signalControl}
       actions={<a className="analysis-button" href={magFunctionDownloadUrl('signals', { revision, ...scope, namespace, signalKind: kind, query: search })}>完整匹配 CSV</a>}>
         <ChartContextBar summary={<span>沿用工作区样本范围 · 代表 MAG 丰度加权代理量</span>}>
           <p>以样本为检验单位，对所选功能库内全部功能作 BH 校正。原始群落 KO 使用独立数据与计量单位。</p>
         </ChartContextBar>
         <QueryState query={query}>{chartData && <DataTableViewport ariaLabel="功能派生信号" pagination={<PaginationControls page={page} pageCount={Math.ceil(query.data.total / 25)} onPageChange={setPage} ariaLabel="派生信号分页" />}>
-          <thead><tr><th>功能</th><th>AD 均值</th><th>NC 均值</th><th>秩效应量</th><th>BH q</th></tr></thead><tbody>{query.data.items.map(r => <tr key={r.featureId}><td><button type="button" className="mag-functional-link" onClick={() => setSelected(r.featureId)}>{r.featureId}</button></td><td>{fmt(r.adMean)}</td><td>{fmt(r.ncMean)}</td><td>{fmt(r.effect)}</td><td>{fmt(r.qValue)}</td></tr>)}</tbody>
+          <thead><tr><th>功能</th><th>AD 均值</th><th>NC 均值</th><th>秩效应量</th><th>BH q</th></tr></thead><tbody>{query.data.items.map(r => <tr key={r.featureId}><td><button type="button" className="mag-functional-link" onClick={() => { setSelected(r.featureId); setSignalsOpen(false); }}>{r.featureId}</button></td><td>{fmt(r.adMean)}</td><td>{fmt(r.ncMean)}</td><td>{fmt(r.effect)}</td><td>{fmt(r.qValue)}</td></tr>)}</tbody>
         </DataTableViewport>}</QueryState>
-    </CollapsibleResultSection>
+    </ChartTableAction>
   </>;
 }
 
@@ -120,7 +151,6 @@ export default function MagFunctionalWorkspace({ overview, scope, initialMagId =
   const [page, setPage] = useState(saved.page), [carrierPage, setCarrierPage] = useState(saved.carrierPage), [carrierSort, setCarrierSort] = useState('geneCount');
   const [comparison, setComparison] = useState(saved.comparison), [brush, setBrush] = useState([]), [theme, setTheme] = useState('butyrate');
   const [themeMag, setThemeMag] = useState(0);
-  const [copyMessage, setCopyMessage] = useState('');
   const [selectionError, setSelectionError] = useState(saved.notice);
   useEffect(() => { try { sessionStorage.setItem(key, JSON.stringify({ applied, tab, feature, comparison, focusedMag, page, carrierPage })); } catch { /* Optional state. */ } }, [key, applied, tab, feature, comparison, focusedMag, page, carrierPage]);
   const params = { revision, ...applied };
@@ -143,6 +173,9 @@ export default function MagFunctionalWorkspace({ overview, scope, initialMagId =
     queryFn: ({ signal }) => getMagFunctions('compare', compareParams, { signal }) });
   const tabs = [hasDram && ['matrix', '功能谱'], hasDram && ['overview', '功能总览'], hasDram && ['themes', '代谢专题'],
     overview.capabilities.arg && ['arg', 'ARG'], overview.capabilities.bgc && ['bgc', 'BGC'], hasDram && ['signals', '样本代理量']].filter(Boolean);
+  const [directoryOpen, setDirectoryOpen] = useState(false);
+  const [carriersOpen, setCarriersOpen] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
   const chooseFeature = id => { setFeature(id); setCarrierPage(1); };
   const openCell = item => { if (item?.magId) { setFocusedMag(item.magId); onDetail?.(item.magId, { tab: item.role === 'annotation' ? 'quality' : 'function', featureId: item.featureId || '', namespace: item.namespace || applied.namespace }); } };
   const add = ids => setComparison(current => [...new Set([...current, ...ids])]);
@@ -182,14 +215,12 @@ export default function MagFunctionalWorkspace({ overview, scope, initialMagId =
   const availableMatrixFeatures = ['arg', 'bgc'].includes(tab) ? draft.featureLimit : availableFeatures;
   const magCapacity = hasMatrixBudget ? Math.min(1000, Math.floor(100_000 / Math.max(1, Math.min(draft.featureLimit, availableMatrixFeatures)))) : 1000;
   const featureCapacity = hasMatrixBudget ? Math.min(1000, Math.floor(100_000 / Math.max(1, Math.min(draft.magLimit, availableMags)))) : 1000;
-  const copyLink = async () => {
+  const createUrl = () => {
     const url = new URL(window.location.href);
     const payload = { release: revision, datasetKey: overview.provenance.datasetKey, scope,
       state: { applied, tab, feature, focusedMag, comparison } };
     url.searchParams.set('magFn', JSON.stringify(payload));
-    if (url.href.length > 16000) { setCopyMessage('选择清单过长，请下载配置与溯源保存完整条件。'); return; }
-    try { await navigator.clipboard.writeText(url.href); setCopyMessage('当前功能视图链接已复制'); }
-    catch { setCopyMessage('复制不可用，请通过配置与溯源保存选择。'); }
+    return url.href;
   };
   const buildBars = useMemo(() => (data, style) => functionBarOption(data.items, style), []);
   const selectAxis = event => {
@@ -197,25 +228,24 @@ export default function MagFunctionalWorkspace({ overview, scope, initialMagId =
     if (event.axis === featureAxis && matrix.data.features.some(r => r.featureId === event.value)) chooseFeature(event.value);
     else if (matrix.data.mags.some(r => r.magId === event.value)) openCell({ magId: event.value });
   };
+  const viewControls = <div className="mag-functional-views">
+    <SlidingTabs className="mag-functional-tabs" aria-label="功能分析视图">{tabs.map(([id, label]) => <button key={id} id={`mag-fn-${id}`} type="button" role="tab" aria-selected={tab === id} aria-controls="mag-functional-panel" onClick={() => setTab(id)}>{label}</button>)}</SlidingTabs>
+    <CopyViewLink createUrl={createUrl} />
+  </div>;
   return <ChartFrame title="MAG 功能注释" subtitle="查看代表 MAG 的功能谱、样本分布与基因证据。" layout="document"
-    controls={<div className="mag-workspace-toolbar">
-      <SlidingTabs className="mag-functional-tabs" aria-label="功能分析视图">{tabs.map(([id, label]) => <button key={id} id={`mag-fn-${id}`} type="button" role="tab" aria-selected={tab === id} aria-controls="mag-functional-panel" onClick={() => setTab(id)}>{label}</button>)}</SlidingTabs>
-      <div className="mag-inline-controls"><button className="analysis-button" type="button" onClick={copyLink}>复制视图链接</button>{copyMessage && <span className="mag-muted" role="status">{copyMessage}</span>}</div>
-    </div>}>
-    <div id="mag-functional-panel" className="mag-functional-panel" role="tabpanel" aria-labelledby={`mag-fn-${tab}`}>
-      <ChartContextBar summary={<><strong>代表 MAG 目录</strong><span>{overview.provenance.magCount} 个 MAG</span></>}>
-        <p>功能注释沿用当前发布。样本筛选作用于丰度旁注、候选分布和样本代理量，协变量校正另行计算。</p>
-      </ChartContextBar>
-      {scopeControls && (feature || comparison.length || tab === 'signals') ? <ResultDisclosure title="样本统计范围"
-        summary={`AD ${overview.provenance.groupCounts.AD} / NC ${overview.provenance.groupCounts.NC}`}>{scopeControls}</ResultDisclosure> : null}
-      {hasDram && <form className="mag-heatmap-settings mag-functional-settings" onSubmit={apply} aria-label="功能注释展示设置">
-        <div className="mag-heatmap-settings__main">{['matrix', 'overview', 'signals'].includes(tab) && <><label>功能库<StyledSelect {...field('namespace')}>{Object.entries(names).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</StyledSelect></label>
-          <label>功能 ID / 描述<input {...field('query')} placeholder="搜索 KO、家族或原始描述" /></label></>}
-          {tab !== 'signals' && <><label>MAG / 分类<input {...field('magQuery')} placeholder="MAG ID 或 GTDB 名称" /></label>
+    controls={hasDram ?
+      <form className="mag-heatmap-settings mag-functional-settings" data-view={tab} onSubmit={apply} aria-label="功能注释展示设置">
+        {viewControls}
+        <div className="mag-heatmap-settings__main mag-functional-query">{['matrix', 'overview', 'signals'].includes(tab) && <><label>功能库<StyledSelect {...field('namespace')}>{Object.entries(names).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</StyledSelect></label>
+          <label>功能 ID / 描述<input {...field('query')} placeholder="KO、家族或描述" /></label></>}
+          {tab !== 'signals' && <label>MAG / 分类<input {...field('magQuery')} placeholder="MAG ID 或 GTDB" /></label>}
+        </div>
+        {tab !== 'signals' && <div className="mag-heatmap-settings__main mag-functional-limits">
           <CountControl value={draft.magLimit} max={availableMags} capacity={magCapacity} noun="MAG" onChange={magLimit => setDraft(s => ({ ...s, magLimit }))} />
           {tab !== 'themes' && <CountControl value={draft.featureLimit} max={['arg', 'bgc'].includes(tab) ? 100 : availableFeatures}
             capacity={featureCapacity} noun="功能" onChange={featureLimit => setDraft(s => ({ ...s, featureLimit }))} />}
-          {tab === 'matrix' && <label>数值含义<StyledSelect {...field('valueKind')}><option value="presence">存在 / 本次未命中</option><option value="count">注释基因计数 · log1p 颜色</option></StyledSelect></label>}</>}</div>
+          {tab === 'matrix' && <label>数值含义<StyledSelect {...field('valueKind')}><option value="presence">存在 / 本次未命中</option><option value="count">注释基因计数 · log1p 颜色</option></StyledSelect></label>}
+        </div>}
         {tab !== 'signals' && <details><summary>高级 MAG 与功能选择</summary><div className="mag-heatmap-settings__advanced">
           <label>完整度 ≥ %<input type="number" min="0" max="100" {...field('minCompleteness')} /></label><label>污染率 ≤ %<input type="number" min="0" max="100" {...field('maxContamination')} /></label>
           {tab === 'matrix' && <><label>MAG 排列<StyledSelect {...field('rowOrder')}><option value="taxonomy">分类与 ID</option><option value="cluster">功能相似聚类</option></StyledSelect></label>
@@ -225,8 +255,14 @@ export default function MagFunctionalWorkspace({ overview, scope, initialMagId =
         {selectionError && <p role="alert" className="mag-inline-notice">{selectionError}</p>}
         <div className="mag-heatmap-settings__footer"><button className="analysis-button analysis-button--primary" type="submit">应用设置</button><button className="analysis-button" type="button" onClick={() => { setDraft(DEFAULTS); setSelectionError(''); }}>恢复默认条件</button><span role="status">{dirty ? '有未应用更改' : '设置已应用'}</span>
           {tab === 'matrix' && <span>展示上限 100,000 个单元格</span>}</div>
-      </form>}
-      {tab === 'matrix' && <CollapsibleResultSection title="MAG 功能谱" summary={matrix.data && <>
+      </form> : viewControls}>
+    <div id="mag-functional-panel" className="mag-functional-panel" role="tabpanel" aria-labelledby={`mag-fn-${tab}`}>
+      <WorkspaceSlot name="summary"><ChartContextBar summary={<><strong>代表 MAG 目录</strong><span>{overview.provenance.magCount} 个 MAG</span></>}>
+        <p>功能注释沿用当前发布。样本筛选作用于丰度旁注、候选分布和样本代理量，协变量校正另行计算。</p>
+      </ChartContextBar></WorkspaceSlot>
+      {scopeControls && (feature || comparison.length || tab === 'signals') ? <ResultDisclosure title="样本统计范围"
+        summary={`AD ${overview.provenance.groupCounts.AD} / NC ${overview.provenance.groupCounts.NC}`}>{scopeControls}</ResultDisclosure> : null}
+      {tab === 'matrix' && <CollapsibleResultSection primary title="MAG 功能谱" summary={matrix.data && <>
         {activeNamespace} · 匹配 MAG {matrix.data.selection.matchedMags} / {matrix.data.selection.catalogMags} · <span>匹配功能 {matrix.data.selection.matchedFeatures}</span>
         {matrix.isFetching && <> · <LoadingState variant="inline" message="更新中，暂显示上次结果" /></>}
       </>} storageKey="admeta:mag:functional-matrix:fold">
@@ -266,30 +302,30 @@ export default function MagFunctionalWorkspace({ overview, scope, initialMagId =
       {tab === 'signals' && (['kofam_ko', 'dbcan_family', 'dbcan_substrate', 'merops_family'].includes(applied.namespace)
         ? <SignalPanel key={`${applied.namespace}:${applied.query}`} revision={revision} namespace={applied.namespace} scope={scope} featureId={feature} search={applied.query} />
         : <p className="mag-overview-note">样本代理量支持 KO、CAZyme 家族/底物及 MEROPS 家族，请选择相应功能库并应用。</p>)}
-      {hasDram && ['matrix', 'overview'].includes(tab) && <CollapsibleResultSection title="功能目录" summary={directory.data ? `${directory.data.total} 项 · 第 ${page} 页` : ''} storageKey="admeta:mag:functional-directory:fold"
+      {hasDram && ['matrix', 'overview'].includes(tab) && <ChartTableAction open={directoryOpen} onOpenChange={setDirectoryOpen} title="功能目录" summary={directory.data ? `${directory.data.total} 项 · 第 ${page} 页` : ''}
         actions={<><MagFunctionalDownload kind="features" params={{ revision, namespace: applied.namespace, query: applied.query }}>完整目录 CSV</MagFunctionalDownload><MagFunctionalDownload kind="matrix" params={params}>图形原始矩阵</MagFunctionalDownload><MagFunctionalDownload kind="matrix" params={{ ...params, allMatches: 1 }}>全部匹配矩阵</MagFunctionalDownload><MagFunctionalDownload kind="provenance" params={params}>配置与溯源</MagFunctionalDownload></>}>
         <QueryState query={directory}><DataTableViewport ariaLabel="MAG 功能目录" pagination={<PaginationControls page={page} pageCount={Math.ceil((directory.data?.total || 0) / 25)} onPageChange={setPage} ariaLabel="功能目录分页" />}>
-          <thead><tr><th>功能 ID</th><th>来源描述</th><th>携带 MAG</th><th>注释基因</th></tr></thead><tbody>{directory.data?.items.map(r => <tr key={r.featureId} aria-selected={feature === r.featureId}><td><button type="button" className="mag-functional-link" onClick={() => chooseFeature(r.featureId)}>{r.featureId}</button></td><td>{r.description || '未提供描述'}</td><td>{fmt(r.carrierCount)}</td><td>{fmt(r.geneCount)}</td></tr>)}</tbody>
+          <thead><tr><th>功能 ID</th><th>来源描述</th><th>携带 MAG</th><th>注释基因</th></tr></thead><tbody>{directory.data?.items.map(r => <tr key={r.featureId} aria-selected={feature === r.featureId}><td><button type="button" className="mag-functional-link" onClick={() => { chooseFeature(r.featureId); setDirectoryOpen(false); }}>{r.featureId}</button></td><td>{r.description || '未提供描述'}</td><td>{fmt(r.carrierCount)}</td><td>{fmt(r.geneCount)}</td></tr>)}</tbody>
         </DataTableViewport></QueryState>
-      </CollapsibleResultSection>}
+      </ChartTableAction>}
       {feature && ['matrix', 'overview'].includes(tab) && <>
-        <CollapsibleResultSection title={`${feature} · 携带 MAG`} summary={`${carriers.data?.total ?? '…'} 个`} storageKey="admeta:mag:functional-carriers:fold"
+        <ChartTableAction open={carriersOpen} onOpenChange={setCarriersOpen} title={`${feature} · 携带 MAG`} summary={`${carriers.data?.total ?? '…'} 个`}
           controls={<label className="mag-inline-field">排序<StyledSelect value={carrierSort} onChange={e => { setCarrierSort(e.target.value); setCarrierPage(1); }}><option value="geneCount">基因计数</option><option value="qValue">MAG q 值</option><option value="meanPercent">MAG 平均丰度</option><option value="magId">MAG ID</option></StyledSelect></label>}
           actions={<MagFunctionalDownload kind="carriers" params={{ revision, ...scope, namespace: applied.namespace, featureId: feature }}>完整携带者 CSV</MagFunctionalDownload>}>
           <QueryState query={carriers}><DataTableViewport ariaLabel="功能携带 MAG" pagination={<PaginationControls page={carrierPage} pageCount={Math.ceil((carriers.data?.total || 0) / 25)} onPageChange={setCarrierPage} ariaLabel="携带 MAG 分页" />}>
-            <thead><tr><th>MAG</th><th>分类</th><th>基因计数</th><th>AD 均值 %</th><th>NC 均值 %</th><th>MAG q</th><th>比较</th></tr></thead><tbody>{carriers.data?.items.map(r => <tr key={r.magId}><td><button className="mag-functional-link" type="button" onClick={() => openCell({ ...r, featureId: feature })}>{r.magId}</button></td><td>{r.taxonomyName}</td><td>{r.geneCount}</td><td>{fmt(r.adMeanPercent)}</td><td>{fmt(r.ncMeanPercent)}</td><td>{fmt(r.qValue)}</td><td><button className="analysis-button" type="button" onClick={() => add([r.magId])}>加入</button></td></tr>)}</tbody>
+            <thead><tr><th>MAG</th><th>分类</th><th>基因计数</th><th>AD 均值 %</th><th>NC 均值 %</th><th>MAG q</th><th>比较</th></tr></thead><tbody>{carriers.data?.items.map(r => <tr key={r.magId}><td><button className="mag-functional-link" type="button" onClick={() => { setCarriersOpen(false); openCell({ ...r, featureId: feature }); }}>{r.magId}</button></td><td>{r.taxonomyName}</td><td>{r.geneCount}</td><td>{fmt(r.adMeanPercent)}</td><td>{fmt(r.ncMeanPercent)}</td><td>{fmt(r.qValue)}</td><td><button className="analysis-button" type="button" onClick={() => add([r.magId])}>加入</button></td></tr>)}</tbody>
           </DataTableViewport></QueryState><ChartContextBar summary={<span>q 值按当前样本范围、全部代表 MAG 检验族计算</span>}>
             <p>基因计数来自当前 MAG 的静态注释，丰度统计以样本为单位。</p>
           </ChartContextBar>
-        </CollapsibleResultSection>
+        </ChartTableAction>
         {applied.namespace === 'kofam_ko' && /^K\d{5}$/.test(feature) && <CommunityPanel revision={revision} featureId={feature} />}
       </>}
-      {comparison.length > 0 && <CollapsibleResultSection title="固定 MAG 比较集合" summary={`${comparison.length} 个`} storageKey="admeta:mag:functional-compare:fold" actions={<><button className="analysis-button" type="button" onClick={() => { setDraft(s => ({ ...s, magIds: comparison.join('\n'), magLimit: comparison.length })); setTab('matrix'); }}>用此集合配置功能谱</button><button className="analysis-button" type="button" onClick={() => setComparison([])}>清空集合</button></>}>
-        <QueryState query={compare}><DataTableViewport ariaLabel="固定 MAG 对照"><thead><tr><th>MAG</th><th>完整度 %</th><th>污染率 %</th><th>KO 种类</th><th>AD / NC 均值 %</th><th>操作</th></tr></thead><tbody>{compare.data?.items.map(r => <tr key={r.magId}><td><button className="mag-functional-link" type="button" onClick={() => onDetail(r.magId)}>{r.magId}</button></td><td>{fmt(r.completenessPercent)}</td><td>{fmt(r.contaminationPercent)}</td><td>{r.functional.kofam_ko_unique_features}</td><td>{fmt(r.adMeanPercent)} / {fmt(r.ncMeanPercent)}</td><td><button className="analysis-button" type="button" onClick={() => onNavigate('distribution', r.magId)}>样本分布</button><button className="analysis-button" type="button" onClick={() => setComparison(s => s.filter(id => id !== r.magId))}>移除</button></td></tr>)}</tbody></DataTableViewport></QueryState>
-      </CollapsibleResultSection>}
+      {comparison.length > 0 && <ChartTableAction open={compareOpen} onOpenChange={setCompareOpen} title="固定 MAG 比较集合" summary={`${comparison.length} 个`} actions={<><button className="analysis-button" type="button" onClick={() => { setCompareOpen(false); setDraft(s => ({ ...s, magIds: comparison.join('\n'), magLimit: comparison.length })); setTab('matrix'); }}>用此集合配置功能谱</button><button className="analysis-button" type="button" onClick={() => { setCompareOpen(false); setComparison([]); }}>清空集合</button></>}>
+        <QueryState query={compare}><DataTableViewport ariaLabel="固定 MAG 对照"><thead><tr><th>MAG</th><th>完整度 %</th><th>污染率 %</th><th>KO 种类</th><th>AD / NC 均值 %</th><th>操作</th></tr></thead><tbody>{compare.data?.items.map(r => <tr key={r.magId}><td><button className="mag-functional-link" type="button" onClick={() => onDetail(r.magId)}>{r.magId}</button></td><td>{fmt(r.completenessPercent)}</td><td>{fmt(r.contaminationPercent)}</td><td>{r.functional.kofam_ko_unique_features}</td><td>{fmt(r.adMeanPercent)} / {fmt(r.ncMeanPercent)}</td><td><button className="analysis-button" type="button" onClick={() => onNavigate('distribution', r.magId)}>样本分布</button><button className="analysis-button" type="button" onClick={() => { if (comparison.length === 1) setCompareOpen(false); setComparison(s => s.filter(id => id !== r.magId)); }}>移除</button></td></tr>)}</tbody></DataTableViewport></QueryState>
+      </ChartTableAction>}
       {comparison.length > 0 && <CandidateDistributions revision={revision} scope={scope} comparison={comparison} onDetail={onDetail} />}
-      {hasDram && <details className="mag-heatmap-methods"><summary>方法、功能边界与汇总核对</summary><p>注释表示编码潜力；不等于表达、代谢活性或临床结论。KO、CAZyme、ARG 和 BGC 各保留来源与计数单位。</p><p>DRAM 源运行：{functional.data?.report.runId}；汇总：{functional.data?.report.summaryRunId}。</p>
-        <p>distill 单 KO 行与矩阵存在差异：{functional.data?.report.distill.differingRows} 行。专题使用已核对的基因计数，原始 distill 保留待核对；不将其零值直接解释为功能缺失。</p></details>}
+      {hasDram && <ChartSupplement><ResultAction kind="info" title="方法、功能边界与汇总核对"><p>注释表示编码潜力；不等于表达、代谢活性或临床结论。KO、CAZyme、ARG 和 BGC 各保留来源与计数单位。</p><p>DRAM 源运行：{functional.data?.report.runId}；汇总：{functional.data?.report.summaryRunId}。</p>
+        <p>distill 单 KO 行与矩阵存在差异：{functional.data?.report.distill.differingRows} 行。专题使用已核对的基因计数，原始 distill 保留待核对；不将其零值直接解释为功能缺失。</p></ResultAction></ChartSupplement>}
     </div>
   </ChartFrame>;
 }

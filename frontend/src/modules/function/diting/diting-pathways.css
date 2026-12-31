@@ -1,7 +1,7 @@
 .diting-workspace {
   container: diting-workspace / inline-size;
   display: grid;
-  gap: 12px;
+  gap: 8px;
   width: 100%;
   min-width: 0;
   color: var(--workspace-ink, #17233b);
@@ -18,23 +18,32 @@
   background: color-mix(in srgb, var(--workspace-accent-soft) 36%, var(--color-bg-panel, #fff));
 }
 
-.diting-research-context { padding: 10px 14px; font-size: 12px; }
+.diting-research-context { padding: 7px 12px; font-size: 12px; }
 .diting-scope-line { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 16px; }
 .diting-scope-line > strong { color: var(--workspace-accent); }
-.diting-scope-line--results { margin-top: 7px; }
+.diting-scope-line--results { margin-top: 4px; }
 .diting-context-detail { color: var(--color-text-muted); }
 .diting-scope-line b { margin-inline-start: 2px; font-variant-numeric: tabular-nums; }
 
 .diting-setup { display: grid; grid-template-columns: minmax(0, 1fr); }
-.diting-panel { display: grid; min-width: 0; align-content: start; gap: 8px; padding: 10px 14px; }
+.diting-panel { display: grid; min-width: 0; align-content: start; gap: 8px; padding: 7px 12px; }
 .diting-panel--display { border-top: 1px solid var(--color-border); }
-.diting-panel > h3, .diting-plot__header h3 { margin: 0; font-size: 13px; }
+.diting-plot__header h3 { margin: 0; font-size: 13px; }
+.diting-location-toggle { display: none; }
+@container diting-workspace (max-width: 690px) {
+  .diting-location-toggle {
+    display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    min-height: 32px; padding: 0; border: 0; background: none;
+    font: inherit; font-size: 12px; font-weight: 600; color: var(--workspace-ink); cursor: pointer;
+  }
+  .diting-location-toggle span { color: var(--workspace-accent); }
+  .diting-location-toggle[aria-expanded=false] + .diting-location-controls { display: none; }
+}
 .diting-location-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; }
 .diting-location-fields {
   display: grid;
   flex: 1 1 500px;
   min-width: 0;
-  max-width: 560px;
   grid-template-columns: minmax(0, 1fr);
   align-items: end;
   gap: 8px 12px;
@@ -59,8 +68,22 @@
 }
 .diting-search input:focus-visible { outline: 2px solid var(--workspace-accent-soft); border-color: var(--workspace-accent); }
 .diting-search-status { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11px; color: var(--color-text-muted); }
-.diting-pool-controls { display: flex; flex: 0 1 300px; min-width: 0; flex-wrap: wrap; align-items: end; gap: 8px; }
+.diting-pool-controls { display: flex; flex: 1 1 230px; min-width: 0; flex-wrap: wrap; align-items: end; gap: 8px; }
 .diting-pool-controls > label { flex: 1 1 86px; }
+.diting-pool-controls .projection-controls__top-n { flex: 0 0 auto; }
+.diting-setup, .chart-facet-dialog .diting-display-options { --diting-field-height: 34px; }
+@media (pointer: coarse) {
+  .diting-setup, .chart-facet-dialog .diting-display-options { --diting-field-height: 44px; }
+}
+.diting-setup :is(.styled-select-trigger, .diting-search input, .diting-selection summary),
+.chart-facet-dialog .diting-inline-field .styled-select-trigger {
+  min-height: var(--diting-field-height);
+}
+.diting-selection summary { line-height: calc(var(--diting-field-height, 34px) - 16px); }
+.diting-display-options .diting-control-row .sliding-choice-group {
+  padding-block: 1px;
+  min-height: var(--diting-field-height);
+}
 
 .diting-control-row, .diting-inline-field {
   display: grid;
@@ -82,8 +105,28 @@
   cursor: pointer;
 }
 .diting-workspace .sliding-choice-group button[aria-pressed=true] { color: var(--workspace-accent); font-weight: 600; }
-.diting-display-options { display: flex; flex-wrap: wrap; align-items: start; gap: 10px 20px; }
+.diting-display-options { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 14px; }
+.chart-facet-dialog .chart-frame__settings:has(.diting-display-options) { container: pathway-settings / inline-size; }
+@container pathway-settings (max-width: 620px) {
+  .diting-display-options { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+  .diting-display-options > :is(.diting-control-row, .diting-inline-field) { justify-items: stretch; }
+  .diting-display-options > .diting-control-row { grid-column: 1 / -1; }
+  .diting-display-options .sliding-choice-group { flex-wrap: wrap; }
+  .diting-display-options .sliding-choice-group button { flex: 1 1 auto; padding-inline: 4px; }
+  .diting-display-options .diting-inline-field:last-child { grid-area: 2 / 2; }
+  .diting-display-options .styled-select-trigger { width: 100%; min-width: 0; }
+}
 .diting-panel--display .diting-display-options { align-items: end; gap: 8px 14px; }
+@container diting-workspace (min-width: 930px) and (max-width: 1159px) {
+  .diting-location-fields { flex-basis: 382px; }
+  .diting-location-fields .diting-field,
+  .diting-panel--display :is(.diting-inline-field, .diting-control-row) {
+    display: flex; align-items: center; white-space: nowrap;
+  }
+  .diting-pool-controls > .diting-field { display: flex; align-items: center; }
+  .diting-pool-controls .diting-field .styled-select-trigger { width: auto; }
+  .diting-panel--display .diting-display-options { align-items: center; }
+}
 .diting-canvas-controls:empty { display: none; }
 .diting-canvas-controls > .chart-zoom-toolbar { order: -1; }
 .diting-selection-actions, .diting-pagination, .diting-plot-actions, .diting-workspace-tools {
@@ -94,7 +137,30 @@
   color: var(--color-text-muted);
   font-size: 12px;
 }
+.chart-frame__style-slot:has(> .diting-workspace-tools) { flex: 0 1 660px; }
 .diting-workspace-tools .chart-style-toolbar { margin: 0; }
+@media (max-width: 680px) {
+  /* Allow data and image export to share one row below the style controls. */
+  .chart-frame__style-slot:has(> .diting-workspace-tools), .diting-workspace-tools { display: contents; }
+}
+@container diting-workspace (max-width: 690px) {
+  .diting-panel, .diting-research-context { padding: 5px 9px; }
+  .diting-panel--display :is(.diting-inline-field, .diting-control-row) {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+  .diting-panel--display .diting-display-options { gap: 6px 12px; }
+  .diting-control-row .sliding-choice-group > button { flex: 1 1 auto; padding-inline: 6px; }
+}
+@container diting-workspace (max-width: 440px) {
+  .diting-panel--display :is(.diting-inline-field, .diting-control-row) {
+    width: 100%;
+    justify-items: stretch;
+  }
+  .diting-panel--display .diting-control-row:has(button:nth-of-type(3)) { grid-template-columns: minmax(0, 1fr); }
+  .diting-inline-field .styled-select-trigger { width: 100%; }
+  .diting-scope-line { gap: 3px 8px; }
+}
 .diting-selection { min-width: 0; font-size: 12px; }
 .diting-selection[open] { flex: 1 0 100%; border-top: 1px solid var(--color-border); }
 .diting-selection summary { padding: 8px 0; }
@@ -105,19 +171,70 @@
 .diting-selection-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr));
+  grid-auto-rows: max-content;
   gap: 6px;
   max-height: 205px;
   overflow: auto;
 }
 .diting-selection-list label { display: flex; align-items: start; gap: 7px; line-height: 1.5; overflow-wrap: anywhere; }
-.diting-selection-list input { flex: none; accent-color: var(--workspace-accent); }
+.diting-selection-list input { flex: none; margin: 3px 0 0; accent-color: var(--workspace-accent); }
 .diting-selection-list .ranked-result-badge { margin-inline-start: auto; }
-@container diting-workspace (min-width: 1160px) {
-  .diting-setup { grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr); }
-  .diting-panel--display {
-    border-top: 0;
-    border-inline-start: 1px solid var(--color-border);
+@media (pointer: coarse) {
+  .diting-selection-actions .analysis-button { min-height: var(--diting-field-height); }
+  .diting-selection-list { row-gap: 2px; max-height: 208px; }
+  .diting-selection-list label { min-height: 40px; align-items: center; }
+  .diting-selection-list input { margin-top: 0; }
+}
+@container (max-width: 500px) {
+  .diting-pool-controls { flex-basis: 100%; }
+  .diting-selection-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .diting-selection-actions .analysis-button:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+}
+/* The setup is rendered in the header, outside .diting-workspace. */
+@supports not selector(details::details-content) {
+  @container (min-width: 1500px) {
+    .abundance-head .diting-setup:not(:has(.diting-selection[open])) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 18px;
+      align-items: end;
+    }
   }
+}
+/* Keep the disclosure and chart controls stationary. The pool receives its
+   own full-width row without stretching the search fields on expansion. */
+@supports selector(details::details-content) {
+  .diting-location-controls .diting-selection { display: contents; }
+  .diting-selection::details-content {
+    flex: 1 0 100%;
+    min-width: 0;
+    padding-block: 8px 4px;
+    border-top: 1px solid var(--color-border);
+  }
+  .diting-selection:not([open])::details-content { display: none; }
+  @container (min-width: 1500px) {
+    .abundance-head .abundance-head__rank .diting-setup {
+      grid-template-columns: minmax(0, 1fr) 235px max-content auto;
+      align-items: start;
+      column-gap: 12px;
+    }
+    .diting-setup .diting-panel--location {
+      grid-area: 1 / 1 / 2 / 4;
+      grid-template-columns: subgrid;
+    }
+    .diting-setup .diting-panel--location:has(.diting-selection[open]) { grid-column: 1 / -1; }
+    .diting-setup .diting-location-controls {
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+    }
+    .diting-selection::details-content { grid-column: 1 / -1; }
+    .diting-setup .diting-panel--display { grid-area: 1 / 4; max-width: 720px; }
+    .diting-search-status { grid-column: 1 / -1; }
+  }
+}
+@container diting-workspace (min-width: 930px) {
+  .diting-pool-controls { flex: 0 1 235px; }
+  .diting-field .styled-select-value { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 
 .diting-plot__header {
@@ -150,7 +267,11 @@
   border-radius: 7px;
   background: color-mix(in srgb, var(--workspace-accent-soft) 25%, var(--color-bg-panel, #fff));
 }
-.diting-focus-groups dl { display: flex; flex-wrap: wrap; gap: 5px 14px; margin: 5px 0 0; }
+.diting-focus-groups dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px 14px; margin: 5px 0 0; }
+.diting-focus-groups dd { overflow-wrap: anywhere; }
+@container diting-workspace (max-width: 920px) {
+  .diting-focus-groups dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .diting-focus-groups dt { color: var(--color-text-muted); }
 .diting-focus-groups dd { margin: 2px 0 0; font-variant-numeric: tabular-nums; }
 @container diting-workspace (max-width: 520px) {
@@ -169,6 +290,14 @@
 }
 .diting-row-link:hover { text-decoration: underline; }
 .diting-row-link { text-align: left; max-width: 360px; }
+@container query-table (max-width: 620px) {
+  .diting-row-link {
+    max-width: 50cqi;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.45;
+  }
+}
 .diting-method {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));

@@ -43,6 +43,18 @@ test('long rotated MAG labels are shortened with a visible suffix instead of a c
   }
 });
 
+test('sizes the viewport to the displayed row axis for short matrices', () => {
+  const props = { data, exportConfig };
+  const { container, rerender } = render(<MagZoomableHeatmap {...props} />);
+  const height = () => container.querySelector('.zoomable-chart__viewport').style.height;
+  const tall = height();
+  rerender(<MagZoomableHeatmap {...props} heatmapStyle={{ transposed: true }} />);
+  expect(height()).not.toBe(tall);
+  expect(height()).toMatch(/^clamp\([23]\d\dpx, /);
+  rerender(<MagZoomableHeatmap {...props} />);
+  expect(height()).toBe(tall);
+});
+
 test('centered short matrices keep their legend, annotations and labels attached in both orientations', () => {
   const source = { ...data, samples: Array.from({ length: 50 }, (_, i) => ({ sampleId: `S${i}`, disease: 'AD', batch: '1' })),
     values: Array.from({ length: 50 }, () => data.values[0]) };
@@ -59,7 +71,8 @@ test('centered short matrices keep their legend, annotations and labels attached
     const top = Number(plot.getAttribute('y')), height = Number(plot.getAttribute('height'));
     const count = transposed ? source.samples.length : source.magIds.length;
     expect(y + count * 22 * k / 2).toBeCloseTo(top + height / 2);
-    expect(y).toBeGreaterThan(top);
+    expect(y).toBeGreaterThanOrEqual(top);
+    expect(screen.getByRole('button', { name: '缩小图形' })).toBeDisabled();
     expect(Number(svg.querySelector('.mag-heatmap-color-legend rect').getAttribute('y'))).toBeCloseTo(y - top + 8);
     const annotation = svg.querySelector('.mag-heatmap-annotations rect');
     expect(Number(annotation.getAttribute('y'))).toBeCloseTo(transposed ? y : y - top + 43);
@@ -204,12 +217,15 @@ test('slider updates coalesce into one frame and an explicit fit cancels pending
   render(<MagZoomableHeatmap data={data} exportConfig={exportConfig} />);
   const slider = screen.getByRole('slider', { name: '缩放滑动条' });
   const input = screen.getByLabelText('图形缩放比例');
+  const fitPercent = input.value;
+  // Start away from both endpoints so End and Home each emit a change.
+  fireEvent.click(screen.getByRole('button', { name: '原始大小' }));
   fireEvent.keyDown(slider, { key: 'End' });
   fireEvent.keyDown(slider, { key: 'Home' });
   expect(frames.size).toBe(1);
   const [key, callback] = frames.entries().next().value;
   frames.delete(key); act(() => callback(16));
-  expect(input).toHaveValue('5');
+  expect(input).toHaveValue(fitPercent);
   fireEvent.keyDown(slider, { key: 'End' });
   fireEvent.click(screen.getByRole('button', { name: '适应视口' }));
   expect(frames.size).toBe(0);

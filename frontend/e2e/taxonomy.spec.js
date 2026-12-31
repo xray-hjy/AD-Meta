@@ -72,7 +72,7 @@ async function expectSectionOrder(page) {
   const search = await page.getByRole('searchbox', { name: '查找分类名称或路径' }).boundingBox();
   const path = await page.getByRole('navigation', { name: '当前分类路径' }).boundingBox();
   expect(search.y + search.height).toBeLessThan(path.y);
-  const guide = await page.getByRole('region', { name: '图表解读与聚合规则' }).boundingBox();
+  const guide = await page.getByRole('button', { name: '图表解读与聚合规则' }).boundingBox();
   expect(guide.y).toBeGreaterThan(bounds.y + bounds.height);
 }
 
@@ -84,8 +84,8 @@ test('treemap fills wide canvas and supports exact-path focus, back, sizes and s
   await page.goto(URL('treemap'));
   await expect(page.locator('.taxonomy-chart-surface canvas')).toBeVisible();
   await expectSectionOrder(page);
-  const units = page.getByRole('region', { name: '图表解读与聚合规则' }).locator('summary');
-  await expect(units).toContainText(/样本相对丰度之和|源丰度之和/);
+  const units = page.getByRole('button', { name: '图表解读与聚合规则' });
+  await expect(units).toHaveAttribute('title', /样本相对丰度之和|源丰度之和/);
   const size = await page.locator('.taxonomy-treemap-panel').evaluate(element => ({ width: element.clientWidth, available: element.parentElement.clientWidth }));
   expect(size.width / size.available).toBeGreaterThan(.96);
   await page.locator('.taxonomy-explorer').screenshot({ path: test.info().outputPath('opt004-treemap-wide.png') });
@@ -290,9 +290,10 @@ for (const mode of ['radialtree', 'sankey']) {
     await page.goto(URL(mode));
     await expect(page.locator('.taxonomy-chart-surface')).toBeVisible();
     await expectSectionOrder(page);
-    const guide = page.getByRole('region', { name: '图表解读与聚合规则' });
-    await guide.locator('summary').click();
+    const guide = page.getByRole('dialog', { name: '图表解读与聚合规则' });
+    await page.getByRole('button', { name: '图表解读与聚合规则' }).click();
     await expect(guide.getByText(mode === 'radialtree' ? /分支关系来自分类注释/ : /连线表示分类归属，线宽与累计丰度成正比/)).toBeVisible();
+    await page.keyboard.press('Escape');
     await page.getByRole('searchbox', { name: '查找分类名称或路径' }).fill('Firmicutes');
     await page.getByRole('region', { name: '分类查找结果' }).getByRole('button').first().click();
     await expect(page.getByRole('region', { name: '分类节点详情' })).toBeVisible();
@@ -323,7 +324,11 @@ test('real MetaPhlAn hierarchy preserves 185-sample semantics and Other member a
   });
   await page.setViewportSize({ width: 2000, height: 1250 });
   await page.goto(URL('treemap'));
-  await expect(page.getByText(/完整范围累计值 185/)).toBeVisible();
+  const guide = page.getByRole('dialog', { name: '图表解读与聚合规则' });
+  await expect(page.getByRole('button', { name: '图表解读与聚合规则' })).toHaveAttribute('title', /185 个样本/);
+  await page.getByRole('button', { name: '图表解读与聚合规则' }).click();
+  await expect(guide.getByText(/整图占比以累计值 185(?:\.\d+)? 为分母/)).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.getByRole('searchbox', { name: '查找分类名称或路径' }).fill('Other genera');
   await page.getByRole('region', { name: '分类查找结果' }).getByRole('button').first().click();
   const detail = page.getByRole('region', { name: '分类节点详情' });
@@ -396,7 +401,10 @@ test('real MetaPhlAn hierarchy preserves 185-sample semantics and Other member a
   const totalNodes = nodes => nodes.reduce((sum, node) => sum + (node.sourceMembers?.length
     ? totalNodes(node.sourceMembers) : 1 + totalNodes(node.children || [])), 0);
   await expect.poll(async () => (await rendered()).length, { timeout: 15_000 }).toBe(1 + totalNodes(model.tree));
+  const fittedScale = await viewport.getAttribute('data-scale');
   await page.getByRole('button', { name: '展开全局预览', exact: true }).click();
+  await expect(page.getByRole('button', { name: '固定全局预览', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  expect(await viewport.getAttribute('data-scale')).toBe(fittedScale);
   await expect.poll(labelsFit).toBe(true);
   await expect.poll(visiblePoleLabels).toBeGreaterThanOrEqual(3);
   const zoom = page.getByRole('textbox', { name: '图形缩放比例', exact: true });

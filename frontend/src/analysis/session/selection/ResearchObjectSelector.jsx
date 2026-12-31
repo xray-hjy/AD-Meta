@@ -8,6 +8,7 @@ import EntityAutocomplete from '../../../shared/ui/selection/EntityAutocomplete'
 import LoadingState from '../../../shared/ui/feedback/LoadingState';
 import SpeciesEvidence, { SpeciesMappingNotice, useSpeciesMappings } from '../../evidence-links/SpeciesEvidence';
 import PaginationControls from '../../../shared/data-display/PaginationControls';
+import PoolBatchActions from './PoolBatchActions';
 import ResearchObjectStatus from './ResearchObjectStatus';
 import { rankedDisplayOptions } from './rankedDisplay';
 import './boxplot-feature-selector.css';
@@ -48,7 +49,7 @@ export default function ResearchObjectSelector({
   pool, sourceFeatureCount, featureLabel = '物种', evidenceEnabled = false, config = {},
   showRankedControls = true, maxSelected = MAX_PLOTTED_FEATURES, poolActions = null, disabled = false,
   notDisplayed = EMPTY_ITEMS, rankingControl = null, pagedRanking = false, rankedItems = plottedItems, ranks,
-  poolSelectionActive = true, filterBulkSelection = false,
+  poolSelectionActive = true, filterBulkSelection = false, poolItemName = name => name,
 }) {
   const { defaultLimit = 30, rankedLimits: baseLimits = [10, 20, 30, 50, 100, 200, 500],
     warningThreshold = 30, strongWarningThreshold = 100 } = config || {};
@@ -82,15 +83,13 @@ export default function ResearchObjectSelector({
   const filteredPool = useMemo(() => {
     const term = poolSearch.trim().toLocaleLowerCase();
     return poolItems.filter(item => (
-      (poolFilter === 'all' || (poolFilter === 'paused' ? item.included === false
+      (poolFilter === 'all' || (poolFilter === 'checked' ? item.included !== false : poolFilter === 'paused' ? item.included === false
         : plottedIds.has(String(item.featureId)) === (poolFilter === 'shown')))
-      && (!term || [item.fullName, item.shortName, item.featureId].some(text => String(text).toLocaleLowerCase().includes(term)))
+      && (!term || [item.fullName, item.shortName, item.featureId, poolItemName(item.shortName)].some(text => String(text).toLocaleLowerCase().includes(term)))
     ));
-  }, [poolFilter, poolSearch, poolItems, plottedIds]);
+  }, [poolFilter, poolSearch, poolItems, plottedIds, poolItemName]);
   const useFilteredBulk = filterBulkSelection && (Boolean(poolSearch.trim()) || poolFilter !== 'all');
   const bulkItems = useFilteredBulk ? filteredPool : poolItems;
-  const bulkIncludedCount = useFilteredBulk ? filteredPool.filter(item => item.included !== false).length : includedCount;
-  const bulkUncheckedCount = bulkItems.length - bulkIncludedCount;
   const poolPageCount = Math.max(1, Math.ceil(filteredPool.length / PAGE_SIZE));
   const poolPage = Math.min(poolRequestedPage, poolPageCount);
   const poolOffset = (poolPage - 1) * PAGE_SIZE;
@@ -114,15 +113,6 @@ export default function ResearchObjectSelector({
     ...current, items: current.items.map(item => String(item.featureId) === String(featureId)
       ? { ...item, included: item.included === false } : item),
   }));
-  const setBulkIncluded = included => {
-    const bulkIds = useFilteredBulk ? new Set(bulkItems.map(item => String(item.featureId))) : null;
-    editPool(current => ({
-      ...current, items: current.items.map(item => {
-        if ((bulkIds && !bulkIds.has(String(item.featureId))) || (item.included !== false) === included) return item;
-        return { ...item, included };
-      }),
-    }));
-  };
 
   return <section className="boxplot-feature-selector" aria-label={`${featureLabel}选择`}>
     {showEvidence && <SpeciesMappingNotice mappings={mappings} />}
@@ -184,41 +174,36 @@ export default function ResearchObjectSelector({
         </div>
       ))}
       <div className="boxplot-selector-pool">
-        <div className="boxplot-selector-pool-heading"><strong>对象池 {poolItems.length} 个{featureLabel}</strong>
-          <span>{poolSelectionActive ? '待绘图' : '池内已勾选'} {includedCount} 个</span></div>
-        <p className="boxplot-selector-status">{value.mode === 'ranked'
-          ? pagedRanking ? '按排名浏览。可在查找列表里将感兴趣的对象加入自选池。' : '编辑池内对象会转为自定义选择。'
-          : `取消勾选后，${featureLabel}仍保留在对象池中。`}</p>
+        <div className="boxplot-selector-pool-summary">
+          <div className="boxplot-selector-pool-heading"><strong>对象池 {poolItems.length} 个{featureLabel}</strong>
+            <span>{poolSelectionActive ? '待绘图' : '池内已勾选'} {includedCount} 个</span></div>
+          <p className="boxplot-selector-status">{value.mode === 'ranked'
+            ? pagedRanking ? '按排名浏览。可在查找列表里将感兴趣的对象加入自选池。' : '编辑池内对象会转为自定义选择。'
+            : `取消勾选后，${featureLabel}仍保留在对象池中。`}</p>
+        </div>
         {poolActions}
         <label className="boxplot-selector-pool-search">池内搜索<input className="analysis-field" type="search" value={poolSearch} placeholder="名称或 ID"
           onChange={event => { setPoolSearch(event.target.value); setPoolPage(1); }} /></label>
         <label className="boxplot-selector-pool-filter">池内状态<StyledSelect aria-label="池内状态" value={poolFilter}
           onChange={event => { setPoolFilter(event.target.value); setPoolPage(1); }}>
           <option value="all">全部对象（{poolItems.length}）</option><option value="shown">已展示</option>
-          <option value="hidden">未展示</option><option value="paused">暂不绘图（{poolItems.length - includedCount}）</option>
+          <option value="hidden">未展示</option><option value="checked">参与绘图（{includedCount}）</option><option value="paused">暂不绘图（{poolItems.length - includedCount}）</option>
         </StyledSelect></label>
-        <div className="boxplot-selector-batch">
-          <button type="button" className="analysis-button" disabled={!bulkUncheckedCount || includedCount + bulkUncheckedCount > maxSelected}
-            onClick={() => setBulkIncluded(true)}>{useFilteredBulk ? '勾选匹配项' : '全池参与绘图'}</button>
-          <button type="button" className="analysis-button" disabled={!bulkIncludedCount}
-            onClick={() => setBulkIncluded(false)}>{useFilteredBulk ? '取消勾选匹配项' : '全池暂不绘图'}</button>
-          {useFilteredBulk && <span role="status" className="boxplot-selector-bulk-count">
-            匹配 {filteredPool.length.toLocaleString('zh-CN')} 项 · 已勾选 {bulkIncludedCount.toLocaleString('zh-CN')} 项
-          </span>}
-        </div>
+        <PoolBatchActions items={bulkItems} pageItems={poolPageItems} filtered={useFilteredBulk}
+          includedCount={includedCount} maxSelected={maxSelected} editPool={editPool} />
         <div className="boxplot-selector-pool-list" ref={poolListRef} role="list" aria-label="对象池列表">
           {poolPageItems.map(item => <div key={item.featureId} className={`boxplot-selector-pool-item${item.included === false ? ' is-excluded' : ''}`} role="listitem">
             <div className="boxplot-selector-name">
-              <label className="analysis-checkbox"><input type="checkbox" checked={item.included !== false} aria-label={`参与绘图 ${item.shortName}`}
+              <label className="analysis-checkbox"><input type="checkbox" checked={item.included !== false} aria-label={`参与绘图 ${poolItemName(item.shortName)}`}
                 disabled={item.included === false && includedCount >= maxSelected}
-                onChange={() => toggleFeature(item.featureId)} /><strong>{item.shortName}</strong></label>
+                onChange={() => toggleFeature(item.featureId)} /><strong title={item.fullName}>{poolItemName(item.shortName)}</strong></label>
               <ResearchObjectStatus plotted={plottedIds.has(String(item.featureId))} poolItem={item} />
               {item.included !== false && exclusionById.has(String(item.featureId)) &&
                 <small>{exclusionById.get(String(item.featureId))}</small>}
               <FeatureIdentity feature={item} />
             </div>
             <div className="boxplot-selector-row-actions">
-              <button type="button" className="analysis-button" aria-label={`从对象池移除 ${item.shortName}`} onClick={() => removeFeature(item.featureId)}>移除</button>
+              <button type="button" className="analysis-button" aria-label={`从对象池移除 ${poolItemName(item.shortName)}`} onClick={() => removeFeature(item.featureId)}>移除</button>
               {showEvidence ? <SpeciesEvidence subjectId={item.featureId} mappings={mappings} /> : null}
               {ranks?.[item.featureId] > 0 && <span className="ranked-result-badge"
                 title="当前图表口径下的全局排名">Top {ranks[item.featureId].toLocaleString()}</span>}
@@ -229,7 +214,7 @@ export default function ResearchObjectSelector({
         </div>
         <PaginationControls page={poolPage} pageCount={poolPageCount} onPageChange={setPoolPage} ariaLabel="对象池分页" />
         {poolItems.length > maxSelected ? <p className="boxplot-selector-status">每次最多绘制 {maxSelected} 个{featureLabel}，其他对象仍保留在池中。</p> : null}
-        {value.mode === 'explicit' && (includedCount === 0 && poolItems.length ? <p className="boxplot-selector-warning">请至少勾选一个绘图对象后再应用。</p>
+        {value.mode === 'explicit' && (includedCount === 0 ? <p className="boxplot-selector-warning">请至少勾选一个绘图对象后再应用。</p>
           : showRankedControls && includedCount > strongWarningThreshold ? <p className="boxplot-selector-warning">待绘图 {includedCount} 个{featureLabel}，绘制大量箱体与离群点可能降低交互性能。</p>
             : showRankedControls && includedCount > warningThreshold ? <p className="boxplot-selector-status">应用后可通过图表分页浏览 {includedCount} 个绘图对象。</p> : null)}
       </div>

@@ -111,10 +111,14 @@
   .admeta-home .hero h1 { font-size: clamp(28px, 8.5vw, 36px); }
   .admeta-home .hero-lead { font-size: 14px; text-wrap: balance; }
   .admeta-home .entry-panel { margin-top: 24px; }
-  .admeta-home .entry-tabs { display: grid; grid-template-columns: 1fr 1fr 1.4fr 1fr 1fr; }
+  .admeta-home .entry-tabs { display: grid; grid-template-columns: 1fr 1fr 1.5fr 1.12fr 1fr; }
   .admeta-home .entry-tab { font-size: 12px; padding-inline: 2px; text-wrap: balance; }
   .admeta-home .entry-content { display: grid; gap: 16px; padding: 20px 18px 12px; }
   .admeta-home .entry-copy strong { font-size: 16px; }
   .admeta-home .entry-actions { width: 100%; }
   .admeta-home .entry-preview { min-height: 42px; }
+}
+@media (max-width: 355px) {
+  .admeta-home .entry-tabs { grid-template-columns: 1fr 1fr 1.6fr 1.12fr 1fr; }
+  .admeta-home .entry-tab { font-size: 11.5px; padding-inline: 0; letter-spacing: -.02em; }
 }

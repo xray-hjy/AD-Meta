@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ChartNavigationDock from '../../../shared/charts/viewport/navigation/ChartNavigationDock';
-import { CHART_NAVIGATION_PANEL_HEIGHT, chartNavigationLayout } from '../../../shared/charts/viewport/navigation/chartNavigationLayout';
 import ChartStyleToolbar from '../../../shared/charts/appearance/ChartStyleToolbar';
 import { useChartFrameActions, useChartFrameToolbarTarget } from '../../../shared/charts/frame/ChartFrameActionsContext';
 import useChartStylePreferences from '../../../shared/charts/appearance/useChartStylePreferences';
@@ -44,14 +43,11 @@ export default function MagPhylogenyTracks({ data, mode, onSelect }) {
   const [hostWidth, setHostWidth] = useState(815);
   const [viewportHeight, setViewportHeight] = useState(() => window.innerHeight);
   const [frame, setFrame] = useState(null);
-  const [panMode, setPanMode] = useState(false);
   const [navigationOpen, setNavigationOpen] = useState(false);
-  const [panelHeight, setPanelHeight] = useState(CHART_NAVIGATION_PANEL_HEIGHT);
-  const [navigationTarget, setNavigationTarget] = useState(null);
   const [exportStatus, setExportStatus] = useState('');
   const stageRef = useRef(null), scrollRef = useRef(null), svgRef = useRef(null);
   const selectedLeaf = useRef(null), pendingAnchor = useRef(null), savedFitAnchor = useRef(null);
-  const drag = useRef(null), suppressClick = useRef(false), fractionalPan = useRef(0);
+  const fractionalPan = useRef(0);
   const toolbarTarget = useChartFrameToolbarTarget();
   const preferences = useChartStylePreferences('mag-phylogeny-tracks');
   const style = useMemo(() => ({ ...DEFAULT_STYLE, ...preferences.values }), [preferences.values]);
@@ -72,12 +68,11 @@ export default function MagPhylogenyTracks({ data, mode, onSelect }) {
     setViewportHeight(window.innerHeight);
     const measured = chartFrame(svgRef.current);
     const stageBox = stageRef.current.getBoundingClientRect();
-    const bottom = Math.min(measured.clip.bottom, measured.rect.bottom);
-    setNavigationTarget(previous => previous ?? stageRef.current?.closest('.app') ?? document.body);
-    const next = { visible: measured.visible, availableWidth: Math.min(scrollRef.current.clientWidth, measured.clip.right - measured.clip.left),
-      dockBottom: Math.max(8, window.innerHeight - bottom + 10),
-      dockRight: Math.max(8, window.innerWidth - Math.min(measured.rect.right, measured.clip.right) + 10),
-      railTop: Math.max(0, Math.max(measured.clip.top, measured.rect.top) - stageBox.top) };
+    // The SVG may span many screens. Bound the floating controls to the
+    // currently visible tree, clear of the leaf range rail and native scrollbars.
+    const next = { visible: measured.visible,
+      left: Math.max(0, measured.rect.left + measured.visible.x - stageBox.left),
+      top: Math.max(0, measured.rect.top + measured.visible.y - stageBox.top) };
     setFrame(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
   }, []);
 
@@ -119,9 +114,6 @@ export default function MagPhylogenyTracks({ data, mode, onSelect }) {
   }, [view, width, height, start, step, transposed]);
 
   const visible = frame?.visible ?? { x: 0, y: 0, width: Math.min(width, hostWidth), height: Math.min(height, viewportHeight) };
-  const availableWidth = frame?.availableWidth ?? hostWidth;
-  const { panelWidth } = chartNavigationLayout({ width: availableWidth });
-  const dockHeight = navigationOpen ? panelHeight + 20 : 74;
   const visibleStart = clamp(start + Math.floor((visible[axis] - PHYLOGENY_LEAF_INSET_START) / step), start, end);
   const visibleEnd = clamp(start + Math.ceil((visible[axis] + visible[extent] - PHYLOGENY_LEAF_INSET_START) / step), visibleStart, end);
   const previewVisible = { ...visible, [axis]: visible[axis] + start * step };
@@ -211,36 +203,23 @@ export default function MagPhylogenyTracks({ data, mode, onSelect }) {
     navigate(previewVisible.x + (transposed ? shift : dx), previewVisible.y + (transposed ? dy : shift));
   };
 
-  useEffect(() => {
-    const node = scrollRef.current;
-    const onWheel = event => {
-      if (!event.altKey || event.ctrlKey || event.metaKey || event.deltaY === 0 || !svgRef.current) return;
-      event.preventDefault();
-      const { rect, clip } = chartFrame(svgRef.current);
-      const pointer = transposed ? event.clientX : event.clientY;
-      const local = pointer - (transposed ? rect.left : rect.top);
-      const index = clamp(start + (local - PHYLOGENY_LEAF_INSET_START) / step, start + .5, end - .5);
-      const anchor = { index, offset: pointer - (transposed ? clip.left : clip.top) };
-      const factor = event.deltaY > 0 ? 1.22 : 1 / 1.22;
-      if (policy === 'auto') {
-        const scale = clamp(view.scale / factor, 1, 3);
-        if (scale === view.scale) return;
-        pendingAnchor.current = anchor;
-        setView({ ...view, scale });
-      } else if (policy === 'fixed') {
-        const previous = end - start;
-        const next = clamp(Math.round(previous * factor + (event.deltaY > 0 ? .5 : -.5)), 1, capacity);
-        const fraction = clamp((index - start) / previous, 0, 1);
-        setView({ ...view, range: centeredLeafRange(count, next, index, fraction) });
-      } else if (event.deltaY < 0) {
-        const readableRows = leafCapacity(count, Number(view.height), minSpacing);
-        pendingAnchor.current = anchor;
-        setView({ ...view, fit: false, range: view.height === 'auto' ? view.range : centeredLeafRange(count, readableRows, index) });
-      }
-    };
-    node.addEventListener('wheel', onWheel, { passive: false });
-    return () => node.removeEventListener('wheel', onWheel);
-  }, [axis, capacity, count, end, minSpacing, policy, start, step, transposed, view]);
+  function zoomFromPreview(deltaY) {
+    const anchor = anchorFromFrame();
+    const factor = deltaY > 0 ? 1.22 : 1 / 1.22;
+    if (policy === 'auto') {
+      const scale = clamp(view.scale / factor, 1, 3);
+      if (scale !== view.scale) changeView({ scale }, anchor);
+    } else if (policy === 'fixed') {
+      const previous = end - start;
+      const next = clamp(Math.round(previous * factor + (deltaY > 0 ? .5 : -.5)), 1, capacity);
+      if (next === previous) return;
+      const fraction = clamp((anchor.index - start) / previous, 0, 1);
+      setView({ ...view, range: centeredLeafRange(count, next, anchor.index, fraction) });
+    } else if (deltaY < 0) {
+      const readableRows = leafCapacity(count, Number(view.height), minSpacing);
+      changeView({ fit: false, range: view.height === 'auto' ? view.range : centeredLeafRange(count, readableRows, anchor.index) }, anchor);
+    }
+  }
 
   const select = useCallback(cell => {
     selectedLeaf.current = indices.get(cell.magId);
@@ -278,7 +257,7 @@ export default function MagPhylogenyTracks({ data, mode, onSelect }) {
       policy === 'fit' ? `适应一屏 · 全部 ${count} 个叶节点` : `自动展开 · 全部 ${count} 个叶节点 · ${transposed ? '横向滚动' : '页面滚动'}`}
       {exportStatus && <span role="status">{exportStatus}</span>}</p>
     <div ref={stageRef} className={`mag-phylogeny-stage${hasSideRange ? ' mag-phylogeny-stage--rail' : ''}`}>
-      <div ref={scrollRef} className={`mag-phylogeny-scroll${panMode ? ' is-panning' : ''}`} tabIndex={0} role="group" aria-label="MAG 系统发育树与功能轨道"
+      <div ref={scrollRef} className="mag-phylogeny-scroll" tabIndex={0} role="group" aria-label="MAG 系统发育树与功能轨道"
         onKeyDown={event => {
           if (event.target !== event.currentTarget || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
           const direction = {
@@ -289,31 +268,19 @@ export default function MagPhylogenyTracks({ data, mode, onSelect }) {
             event.preventDefault();
             pan(direction[0] * step * 3, direction[1] * step * 3);
           }
-        }}
-        onPointerDownCapture={event => {
-          suppressClick.current = false;
-          if (event.button !== 0 || (!event.altKey && !panMode)) return;
-          event.preventDefault();
-          event.currentTarget.setPointerCapture(event.pointerId);
-          drag.current = { x: event.clientX, y: event.clientY };
-          suppressClick.current = true;
-        }} onPointerMove={event => {
-          if (!drag.current) return;
-          pan(drag.current.x - event.clientX, drag.current.y - event.clientY);
-          drag.current = { x: event.clientX, y: event.clientY };
-        }} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }} onLostPointerCapture={() => { drag.current = null; }}
-        onClickCapture={event => { if (suppressClick.current && event.detail > 0) { event.stopPropagation(); suppressClick.current = false; } }}>
+        }}>
         <MagPhylogenySurface ref={svgRef} {...surface} width={width} height={height} start={start} end={end}
           cellStart={cellStart} cellEnd={cellEnd} onSelect={select} />
       </div>
-      {hasSideRange && renderRange({ top: (frame?.railTop ?? 0) + 12, height: Math.max(96, Math.min(480, (visible.height || height) - 24)) })}
+      {hasSideRange && renderRange({ top: (frame?.top ?? 0) + 12, height: Math.max(96, Math.min(480, (visible.height || height) - 24)) })}
+      {frame && visible.height >= 72 && visible.width >= 140 && <div className="mag-phylogeny-navigation" data-navigation-placement="overlay"
+        style={{ left: frame.left, top: frame.top, width: visible.width, height: visible.height }}>
+        <ChartNavigationDock world={world} visible={previewVisible} preview={preview} stretch onNavigate={navigate} onPan={pan} canPan={canPan}
+          open={navigationOpen} onOpenChange={setNavigationOpen} onPreviewWheel={zoomFromPreview} viewport={visible}
+          style={{ bottom: 10, right: 10 }} ariaLabel="MAG 系统发育树全局预览"
+          previewLabel="全树与功能轨道，方框标示当前可见区域" />
+      </div>}
     </div>
-    {navigationTarget && createPortal(<ChartNavigationDock world={world} visible={previewVisible} preview={preview} stretch onNavigate={navigate} onPan={pan} canPan={canPan}
-        open={navigationOpen} onOpenChange={setNavigationOpen} panMode={panMode} onTogglePan={() => setPanMode(current => !current)} viewport={visible}
-        onPanelHeightChange={setPanelHeight}
-        style={{ position: 'fixed', zIndex: 8, transition: 'none', bottom: frame?.dockBottom ?? 8, right: frame?.dockRight ?? 8,
-          width: Math.min(panelWidth, Math.max(0, availableWidth - 20)),
-          visibility: frame && (visible.height < dockHeight || visible.width < 140) ? 'hidden' : undefined }} />, navigationTarget)}
     {transposed && policy === 'fixed' && renderRange()}
   </div>;
 }

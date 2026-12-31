@@ -220,6 +220,10 @@ export const HOME_COPY = {
   },
   header: {
     navigationLabel: '首页导航',
+    jump: '快捷导航',
+    gallery: '浏览图集',
+    direct: '直接进入',
+    galleryLink: label => '浏览' + label + '图集',
     showcase: '图表展示',
     foundation: '数据与方法',
     customization: '图表自定义',

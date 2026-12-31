@@ -301,7 +301,7 @@ try {
         results.tests.push(`真实主物种 ${chosen.id}：原箱线图 → 固定版本评估 → 返回并恢复对象`);
         results.speciesCase = chosen.mapping;
         const fullResults = page.locator('.complete-results');
-        if (await fullResults.getAttribute('open') === null) await fullResults.locator('summary').click();
+        if (!await fullResults.isVisible()) await page.getByRole('button', { name: '完整结果与下载' }).click();
         await fullResults.getByRole('textbox', { name: '完整结果搜索' }).fill(chosen.id);
         const searchResponse = page.waitForResponse(response => response.url().includes('/results?')
           && new URL(response.url()).searchParams.get('query') === chosen.id, { timeout: 60000 });

@@ -7,8 +7,48 @@
   background: var(--workspace-surface);
 }
 
-.mag-detail-drawer .mag-detail-section h3 {
-  margin: 0 0 10px;
+.mag-detail-drawer {
+  --detail-gutter: 20px;
+}
+.mag-detail-drawer .mag-detail-drawer__surface > header {
+  padding: 14px var(--detail-gutter);
+  gap: 8px;
+}
+.mag-detail-drawer__surface > header > div { min-width: 0; overflow-wrap: anywhere; }
+.mag-detail-drawer .mag-detail-drawer__close { padding: 0; line-height: 1; }
+.mag-detail-drawer .mag-detail-drawer__surface > header h2 { margin: 3px 0; line-height: 1.4; }
+.mag-detail-drawer .mag-detail-drawer__surface > header p { margin: 0; }
+.mag-detail-drawer .mag-detail-tabs {
+  padding: 6px var(--detail-gutter);
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.mag-detail-drawer .mag-detail-tabs button {
+  padding: 6px 3px;
+  min-height: 36px;
+  white-space: normal;
+}
+.mag-detail-drawer .mag-detail-drawer__body { padding: 14px var(--detail-gutter); }
+.mag-detail-drawer .mag-detail-drawer__surface > footer {
+  padding: 10px var(--detail-gutter) max(10px, env(safe-area-inset-bottom));
+}
+/* Use the drawer as the surface, with a single divider between sections. */
+.mag-detail-drawer__body > :is(.mag-detail-section, .mag-robustness-evidence) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 0;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.mag-detail-drawer__body > * + :is(.mag-detail-section, .mag-robustness-evidence) {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border-soft);
+}
+.mag-detail-drawer .mag-detail-section :is(h3, .mag-external-reference, .mag-detail-note, .analysis-button) {
+  margin-block: 0;
 }
 
 .mag-detail-values {
@@ -64,7 +104,7 @@
 }
 
 .mag-detail-comparison {
-  overflow: hidden;
+  overflow-x: auto;
   border: 1px solid var(--color-border-soft);
   border-radius: 6px;
   font-size: 12px;
@@ -85,8 +125,38 @@
   font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 540px) {
+@media (max-width: 640px) {
+  dialog.mag-detail-drawer {
+    --detail-gutter: 12px;
+    width: 100%;
+  }
+  .mag-detail-drawer .mag-detail-drawer__surface > header { padding-block: 9px; }
+  .mag-detail-drawer .mag-detail-drawer__surface > header h2 { font-size: 14px; text-wrap: balance; }
+  .mag-detail-drawer .mag-detail-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mag-detail-drawer .mag-detail-drawer__surface > footer { flex-wrap: nowrap; gap: 5px; }
+  .mag-detail-drawer .mag-detail-drawer__surface > footer > button {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 5px;
+    white-space: normal;
+    line-height: 1.4;
+    text-wrap: balance;
+  }
+  .mag-detail-drawer__body .analysis-filter-form > label { min-width: 0; flex: 1 1 92px; }
+  .mag-detail-drawer__body .analysis-filter-form :is(input, .styled-select-trigger) { min-width: 0; width: 100%; }
   .mag-detail-values {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
   }
+  .mag-detail-values > div { padding: 6px 8px; }
+  .mag-detail-comparison .data-table :is(th, td) { padding-inline: 6px; }
+}
+.mag-detail-values--scope { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mag-detail-drawer__body .mag-function-list .data-table { min-width: 0; }
+.mag-function-list .data-table td:nth-child(2) { white-space: normal; overflow-wrap: anywhere; }
+.mag-function-list .data-table :is(th, td):not(:nth-child(2)) { width: 1%; white-space: nowrap; }
+.mag-function-list .data-table :is(th, td):last-child { text-align: right; }
+/* Landscape phones need a single scroller instead of a squashed central pane. */
+@media (max-height: 500px) {
+  .mag-detail-drawer .mag-detail-drawer__surface { height: auto; min-height: 100%; }
+  .mag-detail-drawer .mag-detail-drawer__body { flex: none; overflow: visible; }
 }

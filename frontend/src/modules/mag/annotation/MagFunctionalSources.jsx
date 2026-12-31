@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getMagFunctions, getMagRecords, getMagSources, magSourceDownloadUrl, magFunctionDownloadUrl } from '../api/mag';
 import CollapsibleResultSection from '../../../shared/charts/frame/CollapsibleResultSection';
+import ChartTableAction from '../../../shared/charts/frame/ChartTableAction';
 import ChartContextBar from '../../../shared/charts/frame/ChartContextBar';
 import DataTableViewport from '../../../shared/data-display/DataTableViewport';
 import PaginationControls from '../../../shared/data-display/PaginationControls';
@@ -16,6 +17,7 @@ import CountControl from '../charts/MagCountControl';
 const fmt = n => n == null ? '—' : Number(n).toLocaleString('en-US', { maximumSignificantDigits: 4 });
 
 export default function MagFunctionalSources({ module, revision, overview, selection, initialMagId, onDetail }) {
+  const [recordsOpen, setRecordsOpen] = useState(false);
   const arg = module === 'arg';
   const storageKey = `admeta:mag:functional-source:${revision}:${module}`;
   const [saved] = useState(() => { try { return JSON.parse(sessionStorage.getItem(storageKey) || 'null') || {}; } catch { return {}; } });
@@ -74,15 +76,15 @@ export default function MagFunctionalSources({ module, revision, overview, selec
       <button className="analysis-button analysis-button--primary" type="submit">查看明细</button><button className="analysis-button" type="button" onClick={() => { setMag(''); setDraftMag(''); setQuery(''); setDraftQuery(''); setPage(1); }}>全部结果</button>
       {mag && <button className="analysis-button" type="button" onClick={() => onDetail(mag, { tab: 'function' })}>MAG 研究证据</button>}
     </form>
-    <CollapsibleResultSection title={arg ? 'ARG 蛋白记录' : 'BGC 区域记录'} summary={`${details.data?.total ?? '…'} 条`} storageKey={`admeta:mag:${module}:details:fold`}
+    <ChartTableAction open={recordsOpen} onOpenChange={setRecordsOpen} title={arg ? 'ARG 蛋白记录' : 'BGC 区域记录'} summary={`${details.data?.total ?? '…'} 条`}
       actions={<a className="analysis-button" href={magFunctionDownloadUrl(module, { revision, magId: mag, query, category: arg ? category : '' })}>完整匹配 CSV</a>}>
       {details.error ? <ErrorState message={details.error.message} onRetry={details.refetch} /> : details.isPending ? <LoadingState /> : <DataTableViewport ariaLabel={`${module} 完整记录`} pagination={<PaginationControls page={page} pageCount={Math.ceil(details.data.total / 25)} onPageChange={setPage} ariaLabel={`${module} 分页`} />}>
         <thead><tr>{(arg ? ['MAG', '蛋白', '类别', '命中名称', '模型分数'] : ['MAG', 'Contig / 区域', 'Product', '原坐标', '区域 CDS']).map(name => <th key={name}>{name}</th>)}</tr></thead>
-        <tbody>{details.data.items.map(r => <tr key={r.id}><td><button className="mag-functional-link" type="button" onClick={() => pick(r)}>{r.magId}</button></td>
-          {arg ? <><td><button className="mag-functional-link" type="button" onClick={() => setSelected(r)}>{r.proteinId}</button></td><td>{r.category === 'known_hmm_hit' ? 'HMM 命中' : '模型候选'}</td><td>{r.queryName}</td><td>{fmt(r.modelScore)}</td></>
-            : <><td><button className="mag-functional-link" type="button" onClick={() => { pick(r); setSelected(r); }}>{r.contigId} / {r.regionNumber}</button></td><td>{r.products.join(', ')}</td><td>{r.start}–{r.end}</td><td>{r.geneCount}</td></>}</tr>)}</tbody>
+        <tbody>{details.data.items.map(r => <tr key={r.id}><td><button className="mag-functional-link" type="button" onClick={() => { setRecordsOpen(false); pick(r); }}>{r.magId}</button></td>
+          {arg ? <><td><button className="mag-functional-link" type="button" onClick={() => { setRecordsOpen(false); setSelected(r); }}>{r.proteinId}</button></td><td>{r.category === 'known_hmm_hit' ? 'HMM 命中' : '模型候选'}</td><td>{r.queryName}</td><td>{fmt(r.modelScore)}</td></>
+            : <><td><button className="mag-functional-link" type="button" onClick={() => { setRecordsOpen(false); pick(r); setSelected(r); }}>{r.contigId} / {r.regionNumber}</button></td><td>{r.products.join(', ')}</td><td>{r.start}–{r.end}</td><td>{r.geneCount}</td></>}</tr>)}</tbody>
       </DataTableViewport>}
-    </CollapsibleResultSection>
+    </ChartTableAction>
     {!arg && mag && <CollapsibleResultSection title="BGC 区域轨道" summary={mag} storageKey="admeta:mag:bgc-track:fold">
       {tracks.error ? <ErrorState message={tracks.error.message} onRetry={tracks.refetch} /> : tracks.data && <>
         <ChartContextBar summary={<span>绘制 {tracks.data.items.length} / {tracks.data.total} 个区域</span>} label="坐标口径">

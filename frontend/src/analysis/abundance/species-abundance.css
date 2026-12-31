@@ -1,0 +1,314 @@
+.abundance-head { padding: 14px 20px 0; }
+.abundance-head .abundance-head__mobile { display: none; }
+.abundance-head [hidden] { display: none; }
+.abundance-head__title, .abundance-head__tools, .abundance-head__filters,
+.abundance-head__rank, .abundance-head__meta, .abundance-head__pool-summary {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-width: 0;
+}
+.abundance-head__title .chart-frame__title { font-size: 21px; font-weight: 650; color: var(--workspace-ink); margin: 0; }
+.abundance-head__tools, .abundance-head__pool { margin-left: auto; }
+.abundance-head__rank { max-width: 100%; }
+.abundance-head__filters { box-sizing: border-box; max-width: 100%; }
+@container (min-width: 850px) {
+  /* Independent filter bands span the sheet. Only controls sharing a title
+     line use intrinsic width (see the named heading containers below). */
+  .abundance-head__filters { column-gap: 18px; }
+  .abundance-head__filters > .projection-controls + .abundance-head__rank { margin-inline-start: auto; }
+}
+.abundance-head__filters { margin: 11px 0 6px; padding: 8px 14px; border-radius: 10px; background: var(--workspace-filter-bg, var(--workspace-surface-muted)); }
+.abundance-head__filters .projection-controls { padding: 0; border: none; background: transparent; }
+/* A scope explanation belongs to the whole filter band. Keep short hints
+   inline when the controls fit, but give them a fresh line before the editor
+   when a parameter group wraps or opens. */
+.abundance-head__filters .projection-controls__scope-description,
+.abundance-head__filters .projection-controls__notice,
+.abundance-head__filters .projection-controls:has(.projection-controls__advanced-toggle[aria-expanded=true]) > .projection-controls__hint {
+  flex: 1 0 100%;
+  order: 3;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@container (max-width: 1240px) {
+  .abundance-head__filters .projection-controls[data-quick] > .projection-controls__hint,
+  .abundance-head__filters .projection-controls__parameters ~ .projection-controls__hint {
+    flex: 1 0 100%;
+    order: 3;
+    margin: 0;
+  }
+}
+@container (max-width: 640px) {
+  .abundance-head__filters .projection-controls__hint {
+    flex: 1 0 100%;
+    order: 3;
+    margin: 0;
+  }
+}
+/* Keep the same flex items before and after opening the sample editor.
+   Only the extra fields should start a new row. */
+.abundance-head__filters > .projection-controls { display: contents; }
+.abundance-head__filters > .projection-controls > :is(.projection-scope-status, .projection-subset-picker, .projection-sample-picker),
+.abundance-head__filters > .projection-controls[data-quick] > div:has(> .projection-controls__parameters) {
+  order: 4;
+  flex: 1 0 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.abundance-head__filters > .projection-controls > .projection-controls__primary {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.abundance-head__filters .projection-controls__parameters { flex-wrap: wrap; justify-content: flex-start; }
+/* Inline parameters can share the scope row on tablets. Only a separate
+   advanced editor needs the divider above its controls. */
+.abundance-head__filters .projection-controls > .projection-controls__parameters {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+@container (min-width: 541px) {
+  .abundance-head__filters .projection-segments { display: flex; flex-wrap: wrap; }
+  .abundance-head__filters :is(.projection-controls__primary, .projection-controls__group) {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+@container (max-width: 540px) {
+  .abundance-head__filters > .projection-controls > :is(.projection-controls__primary, .projection-controls__parameters, .projection-controls__hint) { width: 100%; }
+  .abundance-head__filters .projection-controls__parameters > label {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    row-gap: 4px;
+  }
+  .abundance-head__filters .projection-controls__parameters > label > span { flex-wrap: wrap; }
+  /* A long value can move below the label without hiding a numeric threshold. */
+  .abundance-head__filters .projection-controls__parameters .styled-select-trigger {
+    flex: 1 1 max-content;
+    max-width: 100%;
+  }
+  .abundance-head__filters .projection-controls__parameters .styled-select-value { white-space: normal; overflow-wrap: anywhere; }
+}
+/* Keep a pair of statistical cutoffs together when the whole toolbar no
+   longer fits. The advanced editor and single controls keep their own layout. */
+@container (min-width: 455px) and (max-width: 849px) {
+  .abundance-head__filters:has(> .abundance-head__rank > .projection-controls__top-n)
+    > .projection-controls > .projection-controls__parameters:has(> label:nth-child(2):last-child) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex-basis: 100%;
+    order: 2;
+  }
+  .abundance-head__filters > .projection-controls > .projection-controls__parameters > label > .styled-select-trigger {
+    flex: 1;
+    min-width: 60px;
+  }
+}
+.abundance-head__filters .projection-subset-picker { border: 0; padding-top: 0; }
+.abundance-head__filters .projection-subset-picker__list {
+  max-height: 148px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+}
+@media (max-width: 700px) {
+  .abundance-head__filters .projection-subset-picker__list { max-height: 128px; }
+}
+.abundance-head__filters .projection-subset-picker__header input { flex: 1 1 180px; max-width: 360px; min-width: 0; }
+.abundance-head__filters .projection-subset-picker__header > button:only-of-type { grid-column: 1 / -1; }
+.abundance-head__filters .projection-scope-status[data-pending=true] { padding: 2px 0; border: 0; background: none; }
+.abundance-head__filters .projection-scope-status[data-pending=true] .analysis-button { min-height: 28px; }
+.abundance-head__filters .projection-subset-picker__list label { box-sizing: border-box; }
+.abundance-head__meta { color: var(--color-text-muted); font-size: 12px; }
+.abundance-head__pool-summary > span { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.abundance-head__title { row-gap: 0; }
+.abundance-head__tools { justify-content: flex-end; }
+.abundance-head__style {
+  flex: 1 1 100%; min-width: 0; display: grid; justify-items: end; margin-top: 6px;
+}
+.abundance-head__style > .chart-frame__style-slot { min-height: 0; min-width: 0; }
+/* Resolve the chart's final size once. Animating the grid row resizes every
+   canvas underneath for the duration of the animation. */
+.abundance-head__style[data-open=false] { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .abundance-head__style > .chart-frame__style-slot,
+  .abundance-head__tools[data-open=true],
+  .projection-controls[data-quick] > :not([hidden]) > .projection-controls__parameters {
+    animation: reveal-chart-controls 150ms ease-out;
+  }
+  @keyframes reveal-chart-controls { from { opacity: 0; } }
+}
+.abundance-head__style .chart-style-toolbar { margin: 0; justify-content: flex-end; }
+.abundance-head__title:has(.chart-frame__style-slot:empty) .abundance-head__style-toggle,
+.abundance-head__title:has(.chart-frame__style-slot:empty) .abundance-head__style,
+.abundance-head__rank:empty { display: none; }
+@container (min-width: 850px) {
+  .abundance-head__filters .projection-controls__parameters { padding-top: 0; border-top: none; }
+  .abundance-head__filters .projection-controls__hint { margin: 0; }
+  .abundance-head__filters .projection-controls__advanced-toggle { margin-inline-start: 0; }
+}
+/* Let the advanced toggle wrap with the lookup controls on tablets. */
+@container (max-width: 1240px) {
+  .abundance-head__filters > .projection-controls[data-quick] > .projection-controls__primary { display: contents; }
+  .abundance-head__filters > .projection-controls[data-quick] + .abundance-head__rank {
+    width: auto;
+    margin-inline-start: 0;
+  }
+  .abundance-head__filters .projection-controls__advanced-toggle.analysis-button { margin-inline-start: 0; }
+  .abundance-head__filters .projection-controls__quick { max-width: 100%; }
+}
+@container (min-width: 900px) and (max-width: 1499px) {
+  .abundance-head__title { margin-top: -5px; }
+  .abundance-head__style { margin-top: 4px; }
+  .abundance-head__style .chart-style-toolbar { min-height: 32px; padding-block: 2px; }
+  .abundance-head__filters { padding-block: 4px; margin: 5px 0 2px; }
+}
+@container (min-width: 1500px) {
+  .abundance-head__tools { order: 2; }
+  .abundance-head__style { order: 1; }
+  .abundance-head__style {
+    flex: 1 1 auto; display: flex; justify-content: flex-end; margin-top: 0;
+  }
+  .abundance-head__title { min-height: 38px; margin-top: -3px; }
+  .abundance-head__filters { margin-top: 8px; }
+}
+.abundance-tool {
+  cursor: pointer; display: inline-flex; justify-content: center; align-items: center; gap: 6px;
+  padding: 5px 9px; min-height: 32px; border-radius: 7px; border: 1px solid var(--workspace-divider, var(--color-border));
+  background: #fff; color: var(--workspace-control-ink, var(--workspace-accent)); font: inherit; font-weight: 550; font-size: 12px; white-space: nowrap;
+}
+.abundance-tool:hover, .abundance-tool[aria-expanded=true] { border-color: color-mix(in srgb, var(--workspace-accent) 40%, white); background: var(--workspace-accent-soft); color: var(--workspace-accent); }
+.abundance-head__filters .projection-controls__top-n label { display: none; }
+.abundance-head__pool-summary { justify-content: flex-end; }
+.abundance-head__meta .chart-context-bar { border: none; padding: 0; background: transparent; }
+.abundance-head__meta .chart-context-bar__summary { flex: 0 1 auto; }
+.abundance-head + .chart-frame__body { padding: 3px 20px 16px; }
+/* Short selectors share the title line. Container widths exclude the sidebar,
+   so opening or closing navigation can change the layout without a resize. */
+.abundance-head {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 12px;
+}
+.abundance-head > :not(.abundance-head__filters) { flex: 1 0 100%; min-width: 0; }
+.abundance-head__filters { width: 100%; }
+.abundance-head__meta { order: 5; }
+.abundance-head__source { order: 4; }
+.abundance-head:has(.joint-evidence__picker) { container-name: evidence-heading; }
+.abundance-head:has(.mag-taxonomy-controls) { container-name: taxonomy-heading; }
+.abundance-head:has(.sheet-filters > .sliding-choice-group:only-child,
+  .abundance-head__filters > .projection-controls > .projection-controls__primary + :is(.projection-controls__hint, .projection-controls__notice)) {
+  container-name: scope-heading;
+}
+@container evidence-heading (min-width: 850px) {
+  .abundance-head__filters { width: fit-content; }
+  .abundance-head__title { display: contents; }
+  .abundance-head__filters {
+    margin: 0;
+    padding: 0 0 0 14px;
+    border-inline-start: 1px solid var(--workspace-divider);
+    background: none;
+    border-radius: 0;
+  }
+}
+@container taxonomy-heading (min-width: 600px) and (max-width: 929px) {
+  .abundance-head__filters { width: fit-content; padding: 0; background: none; }
+  .abundance-head__meta { display: contents; }
+  .abundance-head__meta .chart-context-bar { margin-block: 6px; }
+  .abundance-head__meta .sheet-subtitle { flex-basis: 100%; }
+}
+@container taxonomy-heading (min-width: 930px) {
+  .abundance-head__title { display: contents; }
+  .abundance-head__filters { width: fit-content; margin-block: 4px; background: none; padding: 0; }
+}
+@container taxonomy-heading (min-width: 1800px) {
+  .abundance-head__filters { padding-inline-start: 14px; border-inline-start: 1px solid var(--workspace-divider); border-radius: 0; }
+}
+/* Keep the title and actions together and put both tool groups on row two. */
+@container taxonomy-heading (min-width: 930px) and (max-width: 1799px) {
+  .abundance-head__tools { order: 0; }
+  .abundance-head__title::after { content: ''; flex-basis: 100%; }
+  .abundance-head__filters { order: 1; }
+  .abundance-head__style {
+    order: 2;
+    flex: 1 1 0;
+    margin-top: 0;
+    display: flex;
+    justify-content: end;
+  }
+}
+/* Keep the scope switch and rank picker anchored when the sample editor opens. */
+@container scope-heading (min-width: 2050px) {
+  .abundance-head__title, .abundance-head__filters { display: contents; }
+  .abundance-head__filters > .projection-controls + .abundance-head__rank { margin-inline-start: 0; }
+  .abundance-head__filters > .projection-controls > :is(.projection-scope-status, .projection-subset-picker, .projection-sample-picker) {
+    padding: 8px 12px;
+    background: var(--workspace-filter-bg, var(--workspace-surface-muted));
+  }
+}
+@container (max-width: 820px) {
+  .abundance-head__rank, .abundance-head__pool { margin-left: 0; }
+}
+@container (max-width: 540px) {
+  .abundance-head .abundance-head__mobile { display: inline-flex; }
+  .abundance-head__tools { margin-left: 0; width: 100%; justify-content: flex-start; gap: 6px; }
+  .abundance-head__style .chart-style-toolbar { justify-content: flex-start; }
+  .abundance-head__style .chart-style-toolbar__title { display: none; }
+  .abundance-head__style { justify-items: stretch; margin-top: 0; }
+  .abundance-head__style .chart-style-toolbar { width: 100%; }
+  .abundance-head__tools[data-open=false],
+  .abundance-head__tools[data-open=false] + .abundance-head__style { display: none; }
+  .abundance-head__title { gap: 6px; justify-content: space-between; }
+  .abundance-head__title > .abundance-tool { padding-inline: 6px; }
+  .abundance-head__title > .chart-frame__title { margin-inline-end: auto; }
+  /* Keep the two MAG disclosures and the tools button on a balanced pair of lines. */
+  .abundance-head__title:has(.mag-data-card__flow-toggle) > .chart-frame__title { flex: 1 0 calc(100% - 84px); }
+  .mag-taxonomy-controls { width: 100%; }
+  .mag-taxonomy-controls .mag-inline-field { flex: 1; }
+  .mag-taxonomy-controls .mag-top-n-popover { flex: 1; }
+  .mag-taxonomy-controls .mag-top-n-popover > button { width: 100%; }
+  .abundance-head__title > .abundance-tool svg { display: none; }
+  .abundance-head__title .chart-frame__title { font-size: 17px; }
+  .abundance-head__filters { margin-top: 8px; padding: 8px; }
+  .abundance-head__filters .projection-controls__group { width: 100%; }
+  .abundance-head__filters .projection-controls__group > .projection-controls__label { display: none; }
+  .abundance-head__filters .projection-segments { display: flex; gap: 0; flex-wrap: wrap; width: 100%; }
+  .abundance-head__filters .projection-segments button[data-mode] { flex: 1 1 auto; min-width: 0; padding-inline: 4px; font-size: 12px; }
+  .abundance-head__rank { width: 100%; justify-content: flex-start; order: 1; }
+  /* Share the row with advanced settings whenever the complete controls fit.
+     Let a changed-parameter count or a longer Top N value wrap the group. */
+  .abundance-head__filters:has(> .abundance-head__rank > .projection-controls__top-n),
+  .abundance-head__rank:has(> .projection-controls__top-n) { column-gap: 6px; }
+  .abundance-head__rank > .projection-controls__top-n { flex: 1 1 auto; }
+  .abundance-head__rank > .projection-controls__top-n > button { width: 100%; min-height: 34px; }
+  .abundance-head__rank > .projection-controls__top-n + button { flex: 1 1 auto; }
+  .abundance-head__filters > .projection-controls[data-quick] + .abundance-head__rank:has(> .projection-controls__top-n) {
+    flex: 1 1 max-content;
+  }
+  .abundance-head__filters .projection-controls__advanced-toggle.analysis-button {
+    min-height: 34px;
+    padding-inline: 6px;
+    gap: 4px;
+  }
+  .abundance-head__meta { gap: 0; }
+  .abundance-head__meta .chart-context-bar { gap: 0; flex-direction: row; align-items: center; }
+  .abundance-head__meta .chart-context-bar__summary { gap: 6px; }
+  .abundance-head__meta .projection-disclosure__scope { display: none; }
+  .abundance-head__pool-summary { justify-content: flex-start; }
+  .abundance-head__pool-summary > span { gap: 4px; }
+}
+@container (max-width: 320px) {
+  .abundance-head__filters > .projection-controls[data-quick] + .abundance-head__rank > .projection-controls__top-n + button { padding-inline: 6px; }
+  .abundance-head__tools .abundance-head__style-toggle { padding-inline: 6px; }
+  .abundance-head__tools .abundance-head__style-toggle svg { display: none; }
+  .abundance-head__filters .projection-segments button[data-mode] { padding-inline: 2px; }
+  .abundance-head__filters .projection-segments:has(> button:nth-of-type(5)) > button { flex-basis: 30%; }
+}
+@container (max-width: 289px) {
+  .abundance-head__title:has(.sheet-tools > *, .chart-frame-actions, .chart-frame__style-slot > *):not(:has(.mag-data-card__flow-toggle)) .chart-frame__title { flex-basis: 100%; }
+  .abundance-head__tools .chart-frame-actions > .analysis-button,
+  .abundance-head__tools .chart-frame-actions .chart-toolbar-popover > button { padding-inline: 6px; }
+}
+@media (max-width: 760px) {
+  .abundance-head, .abundance-head + .chart-frame__body { padding: 10px; }
+}

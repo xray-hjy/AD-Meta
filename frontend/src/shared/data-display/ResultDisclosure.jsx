@@ -1,6 +1,6 @@
 import './result-section.css';
 
-/** Native disclosure behavior with the same full-width header as MAG results. */
+/** Inline editors stay mounted so closing does not discard a selection or search. */
 export default function ResultDisclosure({ title, summary, className = '', children, open, onToggle }) {
   return <details className={`result-section result-section--disclosure ${className}`.trim()} aria-label={title} open={open} onToggle={onToggle}>
     <summary className="result-section__bar">

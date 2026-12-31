@@ -8,7 +8,7 @@ from typing import Any
 from app.core.database import connect, utcnow
 from app.domain.analysis_manifest import AnalysisRunManifest, canonical_manifest_json, load_analysis_manifest
 from app.services.analysis_run_presentation import present_analysis_runs
-from app.services.dataset_service import REVISION_FEATURE_COUNT_SQL
+from app.services.dataset_service import revision_feature_counts
 
 
 class AnalysisManifestConflict(ValueError):
@@ -306,7 +306,9 @@ def _artifact_payload(row, run_sample_count: int) -> dict[str, Any]:
     }
 
 
-def _load_analysis_runs(run_key: str | None = None) -> list[dict[str, Any]]:
+def _load_analysis_runs(
+    run_key: str | None = None, *, include_feature_counts: bool = True
+) -> list[dict[str, Any]]:
     with connect() as conn:
         where_clause = "WHERE analysis_runs.run_key = ?" if run_key is not None else ""
         parameters = (run_key,) if run_key is not None else ()
@@ -324,26 +326,13 @@ def _load_analysis_runs(run_key: str | None = None) -> list[dict[str, Any]]:
 
         run_ids = tuple(int(run["id"]) for run in runs)
         run_placeholders = ", ".join("?" for _ in run_ids)
-        group_rows = conn.execute(
-            f"""
-            SELECT analysis_run_id, phenotype, COUNT(*) AS value
-            FROM analysis_run_samples
-            WHERE analysis_run_id IN ({run_placeholders})
-            GROUP BY analysis_run_id, phenotype
-            ORDER BY analysis_run_id, phenotype
-            """,
-            run_ids,
-        ).fetchall()
-        groups_by_run: dict[int, dict[str, int]] = {run_id: {} for run_id in run_ids}
-        for row in group_rows:
-            groups_by_run[int(row["analysis_run_id"])][str(row["phenotype"])] = int(row["value"])
-
         artifact_rows = conn.execute(
             f"""
             SELECT analysis_artifacts.*, datasets.slug AS dataset_slug,
                    datasets.feature_kind, datasets.feature_label,
-                   {REVISION_FEATURE_COUNT_SQL} AS feature_count,
                    dataset_revisions.revision_key,
+                   dataset_revisions.status AS revision_status,
+                   dataset_revisions.published_at AS revision_published_at,
                    dataset_revisions.validation_json,
                    dataset_revisions.abundance_scale,
                    dataset_revisions.normalization
@@ -355,29 +344,39 @@ def _load_analysis_runs(run_key: str | None = None) -> list[dict[str, Any]]:
             """,
             run_ids,
         ).fetchall()
-        artifacts_by_run: dict[int, list[dict[str, Any]]] = {run_id: [] for run_id in run_ids}
-        artifact_ids = tuple(int(row["id"]) for row in artifact_rows)
-        groups_by_artifact: dict[int, dict[str, int]] = {artifact_id: {} for artifact_id in artifact_ids}
-        if artifact_ids:
-            artifact_placeholders = ", ".join("?" for _ in artifact_ids)
-            artifact_group_rows = conn.execute(
-                f"""
-                SELECT analysis_artifact_samples.artifact_id,
-                       analysis_run_samples.phenotype,
-                       COUNT(*) AS value
-                FROM analysis_artifact_samples
-                JOIN analysis_run_samples
-                  ON analysis_run_samples.id = analysis_artifact_samples.run_sample_id
-                WHERE analysis_artifact_samples.artifact_id IN ({artifact_placeholders})
-                GROUP BY analysis_artifact_samples.artifact_id, analysis_run_samples.phenotype
-                """,
-                artifact_ids,
-            ).fetchall()
-            for row in artifact_group_rows:
-                groups_by_artifact[int(row["artifact_id"])][str(row["phenotype"])] = int(row["value"])
+        # Count run membership separately from each artifact's coverage. The
+        # navigation catalog needs both, but never needs to scan abundance rows.
+        group_rows = conn.execute(
+            f"""
+            SELECT analysis_run_id, NULL AS artifact_id, phenotype, COUNT(*) AS value
+            FROM analysis_run_samples
+            WHERE analysis_run_id IN ({run_placeholders})
+            GROUP BY analysis_run_id, phenotype
+            UNION ALL
+            SELECT NULL, a.artifact_id, s.phenotype, COUNT(*)
+            FROM analysis_artifact_samples a
+            JOIN analysis_run_samples s ON s.id = a.run_sample_id
+            JOIN analysis_artifacts ar ON ar.id = a.artifact_id
+            WHERE ar.analysis_run_id IN ({run_placeholders})
+            GROUP BY a.artifact_id, s.phenotype
+            ORDER BY analysis_run_id, artifact_id, phenotype
+            """,
+            (*run_ids, *run_ids),
+        ).fetchall()
+        groups_by_run: dict[int, dict[str, int]] = {run_id: {} for run_id in run_ids}
+        groups_by_artifact: dict[int, dict[str, int]] = {int(row["id"]): {} for row in artifact_rows}
+        for row in group_rows:
+            groups = (
+                groups_by_run[int(row["analysis_run_id"])] if row["artifact_id"] is None
+                else groups_by_artifact[int(row["artifact_id"])]
+            )
+            groups[str(row["phenotype"])] = int(row["value"])
 
+        counts = revision_feature_counts(conn, artifact_rows) if include_feature_counts else {}
+        artifacts_by_run: dict[int, list[dict[str, Any]]] = {run_id: [] for run_id in run_ids}
         for artifact in artifact_rows:
             artifact_dict = dict(artifact)
+            artifact_dict["feature_count"] = counts.get(artifact["dataset_revision_id"])
             artifact_groups = groups_by_artifact[int(artifact["id"])]
             artifact_dict["sample_count"] = sum(artifact_groups.values())
             artifact_dict["group_counts_json"] = _json(artifact_groups)
@@ -413,8 +412,8 @@ def _load_analysis_runs(run_key: str | None = None) -> list[dict[str, Any]]:
     return present_analysis_runs(payloads)
 
 
-def list_analysis_runs() -> list[dict[str, Any]]:
-    return _load_analysis_runs()
+def list_analysis_runs(*, include_feature_counts: bool = True) -> list[dict[str, Any]]:
+    return _load_analysis_runs(include_feature_counts=include_feature_counts)
 
 
 def get_analysis_run(run_key: str) -> dict[str, Any] | None:

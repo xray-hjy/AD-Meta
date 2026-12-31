@@ -9,18 +9,31 @@ import './mag-overview.css';
 
 function Fact({ label, children }) { return <div><dt>{label}</dt><dd>{children}</dd></div>; }
 
-export default function MagDatasetDescription({ provenance, capabilities = {}, cohort = {}, pending = false }) {
+export default function MagDatasetDescription({ inline = false, provenance, capabilities = {}, cohort = {}, pending = false, children }) {
   const [open, setOpen] = useState(false);
+  const [flowState, setFlowState] = useState('idle');
+  const flowOpen = flowState === 'open';
+  const flowId = useId();
   const id = useId();
   const model = provenance ? getMagOverviewModel(provenance, capabilities) : null;
   const identity = { ...cohort, ...provenance?.cohort };
   const project = [identity.projectAccession, identity.studyAccession].filter(Boolean).join(' · ');
-  return <section className="chart-frame dataset-description-card mag-data-card" aria-label={COPY.dataTitle} aria-busy={pending}>
-    <header className="chart-frame__header"><button type="button" className="dataset-description-card__toggle" aria-label={COPY.dataTitle}
+  return <section className={inline ? "mag-data-card sheet-source" : "chart-frame dataset-description-card mag-data-card"} data-compact="" aria-label={COPY.dataTitle} aria-busy={pending}>
+    <header className={inline ? "sheet-source__buttons" : "chart-frame__header"}><button type="button" className={inline ? "abundance-tool" : "dataset-description-card__toggle"} aria-label={COPY.dataTitle}
       aria-expanded={open} aria-controls={id} onClick={() => setOpen(v => !v)}>
-      <div><h2 className="chart-frame__title">{COPY.dataTitle}</h2><p className="chart-frame__subtitle">{COPY.dataSubtitle}</p></div>
+      {inline ? <>数据说明</> : <><div><h2 className="chart-frame__title">{COPY.dataTitle}</h2><p className="chart-frame__subtitle">{COPY.dataSubtitle}</p></div>
       <div className="mag-data-card__summary"><span><strong>{magCount(model?.total)}</strong> 样本</span><span><strong>{magCount(provenance?.magCount)}</strong> MAG</span><span className="dataset-description-card__state">{open ? COPY.collapse : COPY.expand}<span className="mag-data-card__chevron" aria-hidden="true">⌄</span></span></div>
-    </button></header>
+      </>}
+    </button>
+    {children && <button type="button" className="mag-data-card__flow-toggle" aria-expanded={flowOpen} aria-controls={flowId}
+      onClick={() => setFlowState(flowOpen ? 'closed' : 'open')}>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round">
+        <rect x="5.5" y="1" width="5" height="4" rx="1" /><path d="M8 5v3M3 11V8h10v3" />
+        <rect x="1" y="11" width="4" height="4" rx="1" /><rect x="11" y="11" width="4" height="4" rx="1" />
+      </svg>
+      {COPY.flowTitle}<span aria-hidden="true" className="mag-data-card__chevron">⌄</span>
+    </button>}
+    </header>
     <MagCollapse open={open} id={id} label={COPY.dataRegion}>
       <div className="mag-data-card__body">
         {!provenance ? <LoadingState variant="compact" message="正在读取 MAG 数据与样本范围…" /> : <>
@@ -43,5 +56,8 @@ export default function MagDatasetDescription({ provenance, capabilities = {}, c
         </>}
       </div>
     </MagCollapse>
+    {children && <MagCollapse open={flowOpen} id={flowId}>
+      {flowState !== 'idle' && children}
+    </MagCollapse>}
   </section>;
 }

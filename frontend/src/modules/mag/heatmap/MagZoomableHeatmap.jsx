@@ -229,13 +229,20 @@ export default function MagZoomableHeatmap({ data, heatmapStyle, exportConfig, o
         getOption: () => ({ xAxis: { data: transposed ? data.magIds : data.samples.map(sample => sample.sampleId) } }) }, exportConfig);
     }) }], [exportConfig, data.samples, data.magIds, transposed, exporting, runExport]);
   useChartFrameActions(actions);
+  // Keep space for the axes and navigation even with a single visible row.
+  const bottomInset = labels ? 95 : 16;
+  // Fit the matrix to the measured plot width before reserving vertical space.
+  // Keep a small usable area for zooming into matrices with very few rows.
+  const minimumHeight = rowAxis.insets.top + bottomInset + 112;
   // Style edits and folding preserve the camera; a new matrix/order resets it.
   const resetKey = `${data.projectionFingerprint || ''}:${data.magIds.join('|')}:${data.samples.map(s => s.sampleId).join('|')}`;
   return <>
     {exportStatus && <p className="mag-muted" role="status">{exportStatus}</p>}
-    <NumericHeatmapViewport palette={model.z ? divergingPalette : palette} grid={borders}
+    <NumericHeatmapViewport
+      viewportHeight={null} minimumViewportHeight={minimumHeight}
+      palette={model.z ? divergingPalette : palette} grid={borders}
       world={world} resetKey={resetKey} preview={preview.url} insets={rowAxis.insets} toolbarTarget={toolbarTarget}
-      transposed={transposed} ariaLabel="MAG 热图">
+      navigationBottomInset={bottomInset} transposed={transposed} ariaLabel="MAG 热图">
       {viewport => <HeatmapSurface {...viewport} model={model} transposed={transposed} rowAxis={rowAxis} image={preview.image} onSelect={onSelect} />}
     </NumericHeatmapViewport>
   </>;

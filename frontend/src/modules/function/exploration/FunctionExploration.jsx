@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { getDitingExploration } from '../api/diting';
@@ -24,6 +24,10 @@ const EMPTY = [];
 const COHORT = { mode: 'cohort', groups: [], sampleCodes: [] };
 const fmt = v => v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toPrecision(5);
 function readScope(value) { try { const result = JSON.parse(value); return result?.mode ? result : COHORT; } catch { return COHORT; } }
+function reveal(target, block = 'start') {
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView?.({ block, inline: 'nearest' });
+}
 function download(name, text, type) {
   const url = URL.createObjectURL(new Blob([text], { type }));
   const link = document.createElement('a'); link.href = url; link.download = name; link.click();
@@ -51,11 +55,14 @@ function FunctionExplorationContent({ slug, revision: sourceRevision, projection
   const preferences = useChartStylePreferences('function-object-distribution');
   const groupPalette = resolveAdNcPalette(preferences.values.palette);
   const revision = projection?.datasetRevision || sourceRevision;
-  const chartRef = useRef(null), plotHost = useRef(null);
+  const chartRef = useRef(null);
   const [params, setParams] = useSearchParams();
   const evidenceRef = useRef(null);
-  const scrollToLinkedEvidence = useRef(!fixedCohort && Boolean(params.get('functionObject')));
-  const [search, setSearch] = useState(''), [sort, setSort] = useState('q'), [onlySignificant, setOnlySignificant] = useState(false), [limit, setLimit] = useState(20), [log, setLog] = useState(false);
+  const selectedRow = useRef(null);
+  const resultsRef = useRef(null);
+  const scrollToLinkedEvidence = useRef(Boolean(params.get('functionObject')));
+  const [searches, setSearches] = useState({ ko: '', pathway: '' });
+  const [sort, setSort] = useState('q'), [onlySignificant, setOnlySignificant] = useState(false), [limit, setLimit] = useState(20), [log, setLog] = useState(false);
   // Scope and thresholds travel in the URL across pathway/KO selections.
   const scope = fixedCohort ? COHORT : projection?.scope || readScope(params.get('functionScope'));
   const prevalence = projection?.projection?.parameters?.prevalenceMin ?? Number(params.get('functionPrevalence') || .1);
@@ -65,38 +72,57 @@ function FunctionExplorationContent({ slug, revision: sourceRevision, projection
     queryFn: ({ signal }) => getDitingExploration(slug, revision, request, signal), retry: false });
   const kind = params.get('functionKind') === 'pathway' || (!params.has('functionKind') && pathwayId) ? 'pathway' : 'ko';
   const rows = query.data?.[kind === 'ko' ? 'kos' : 'pathways'] || EMPTY;
-  const chosen = rows.find(r => r.id === params.get('functionObject')) || (kind === 'pathway' && rows.find(r => r.id === pathwayId)) || null;
-  const choose = (nextKind, id) => setParams(current => {
-    const next = new URLSearchParams(current); next.set('functionKind', nextKind); next.set('functionObject', id);
-    next.set('functionScope', JSON.stringify(scope)); next.set('functionPrevalence', String(prevalence)); next.set('functionQ', String(qMax)); return next;
-  });
+  const search = searches[kind];
+  const objectId = params.get('functionObject');
+  const chosen = useMemo(() => rows.find(r => r.id === objectId)
+    || (kind === 'pathway' && rows.find(r => r.id === pathwayId)) || null, [rows, objectId, kind, pathwayId]);
+  const choose = (nextKind, id) => {
+    if (nextKind === kind && !id) return;
+    if (nextKind === kind && chosen?.id === id) {
+      reveal(evidenceRef.current);
+      return;
+    }
+    scrollToLinkedEvidence.current = Boolean(id);
+    setParams(current => {
+      const next = new URLSearchParams(current);
+      next.set('functionKind', nextKind);
+      next.set('functionObject', id);
+      next.set('functionScope', JSON.stringify(scope));
+      next.set('functionPrevalence', String(prevalence));
+      next.set('functionQ', String(qMax));
+      return next;
+    });
+  };
   const detail = useQuery({ queryKey: ['function-detail', slug, revision, request, kind, chosen?.id], enabled: Boolean(chosen), staleTime: Infinity,
     queryFn: ({ signal }) => getDitingExploration(slug, revision, { ...request, kind, feature: chosen.id }, signal), retry: false });
-  const filtered = useMemo(() => rows.filter(r => r.name.toLowerCase().includes(search.toLowerCase()) && (!onlySignificant || (r.qValue != null && r.qValue < qMax)))
-    .sort((a, b) => sort === 'mean' ? b.mean - a.mean : sort === 'effect' ? Math.abs(b.effect ?? 0) - Math.abs(a.effect ?? 0) : (a.qValue ?? 2) - (b.qValue ?? 2) || a.name.localeCompare(b.name)), [rows, search, onlySignificant, qMax, sort]);
+  // Sort once per field change, not on every keystroke across the KO catalogue.
+  const sorted = useMemo(() => [...rows].sort((a, b) => sort === 'mean' ? b.mean - a.mean
+    : sort === 'effect' ? Math.abs(b.effect ?? 0) - Math.abs(a.effect ?? 0)
+      : (a.qValue ?? 2) - (b.qValue ?? 2) || a.name.localeCompare(b.name)), [rows, sort]);
+  const term = search.trim().toLowerCase();
+  const filtered = useMemo(() => sorted.filter(r =>
+    (!term || r.name.toLowerCase().includes(term) || String(r.id).toLowerCase().includes(term))
+    && (!onlySignificant || (r.qValue != null && r.qValue < qMax))), [sorted, term, onlySignificant, qMax]);
+  const visible = useMemo(() => filtered.slice(0, limit), [filtered, limit]);
   const data = detail.data, item = data?.item, samples = data?.record.samples || EMPTY;
   const detailReady = Boolean(item && !detail.isFetching && !detail.error);
-  useEffect(() => {
-    if (scrollToLinkedEvidence.current && detailReady && evidenceRef.current) {
+  useLayoutEffect(() => {
+    if (scrollToLinkedEvidence.current && evidenceRef.current) {
       scrollToLinkedEvidence.current = false;
-      evidenceRef.current.scrollIntoView?.({ block: 'start' });
+      reveal(evidenceRef.current);
     }
-  }, [detailReady]);
+  }, [kind, chosen?.id]);
   const option = useMemo(() => !data ? {} : ({ animation: false, grid: { left: 80, right: 25, top: 55, bottom: 55 },
     xAxis: { type: 'value', min: -.5, max: 1.5, interval: .5, axisLabel: { formatter: x => x === 0 ? 'AD' : x === 1 ? 'NC' : '' }, splitLine: { show: false } },
     yAxis: { type: 'value', name: log ? 'log10(上游原值 + 1)' : '上游标准化丰度（非百分比）', nameLocation: 'middle', nameGap: 55, nameTextStyle: { fontSize: 11 } },
     tooltip: { formatter: p => `${escapeTooltipText(p.data[2])}<br/>原值 ${fmt(p.data[3])}` },
     series: ['AD', 'NC'].map((group, g) => ({ type: 'scatter', name: group, symbolSize: 7, itemStyle: { color: groupPalette.colors[g], opacity: .7 },
       data: samples.flatMap((s, i) => s.group === group ? [[g + (((i * 17) % 23) / 23 - .5) * .3, log ? Math.log10(data.values[i] + 1) : data.values[i], s.id, data.values[i]]] : []) })) }), [data, samples, log, groupPalette]);
-  useEffect(() => {
-    const host = plotHost.current; if (!host) return undefined;
-    let frame;
-    const resize = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { const chart = chartRef.current?.getEchartsInstance?.(); if (chart && !chart.isDisposed()) chart.resize({ width: host.clientWidth, height: 360 }); }); };
-    const observer = new ResizeObserver(resize); observer.observe(host); resize();
-    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
-  }, [item?.id, detailReady]);
   const record = query.data?.record;
-  const tested = rows.filter(r => r.tested), passed = tested.filter(r => r.qValue < qMax);
+  const { tested, passed, minimum } = useMemo(() => {
+    const tested = rows.filter(r => r.tested);
+    return { tested, passed: tested.filter(r => r.qValue < qMax), minimum: Math.min(...tested.map(r => r.qValue)) };
+  }, [rows, qMax]);
   const statsDownload = () => {
     const keys = ['id', 'tested', 'reason', 'pValue', 'qValue', 'effect', 'AD_n', 'AD_detected', 'AD_mean', 'AD_median', 'AD_q1', 'AD_q3', 'NC_n', 'NC_detected', 'NC_mean', 'NC_median', 'NC_q1', 'NC_q3', 'analysisKey', 'revision', 'familyCount', 'detection', 'prevalenceMin', 'qThreshold', 'method', 'unit', 'koSourceSha256', 'pathwaySourceSha256'];
     const lines = rows.map(r => [r.id, r.tested, r.reason, r.pValue, r.qValue, r.effect,
@@ -127,7 +153,7 @@ function FunctionExplorationContent({ slug, revision: sourceRevision, projection
         <span>AD {record.samples.filter(sample => sample.group === 'AD').length} · NC {record.samples.filter(sample => sample.group === 'NC').length}</span>
         <span>源对象 {rows.length} 项 · 检验 {tested.length} 项</span>
         <span>q &lt; {qMax} 通过 <b>{passed.length} 项</b></span>
-        <span>最小 q {fmt(Math.min(...tested.map(row => row.qValue)))}</span>
+        <span>最小 q {fmt(minimum)}</span>
       </>}
     </>}>
       <p>切换对象保持样本范围。数据修订 <code>{revision?.slice(0, 12)}</code>。</p>
@@ -140,7 +166,7 @@ function FunctionExplorationContent({ slug, revision: sourceRevision, projection
         <button type="button" aria-pressed={kind === 'ko'} onClick={() => choose('ko', '')}>查看 KO 对象</button>
         <button type="button" aria-pressed={kind === 'pathway'} onClick={() => choose('pathway', '')}>查看通路对象</button>
       </SegmentedControl>
-      <label>搜索编号或名称<input aria-label="搜索功能对象" value={search} onChange={e => setSearch(e.target.value)} /></label>
+      <label className="function-exploration__search">搜索编号或名称<input type="search" aria-label="搜索功能对象" value={search} onChange={e => setSearches({ ...searches, [kind]: e.target.value })} /></label>
       <label>排序<StyledSelect aria-label="功能对象排序" value={sort} onChange={e => setSort(e.target.value)}><option value="q">q 值从小到大</option><option value="mean">平均丰度</option><option value="effect">绝对效应量（探索）</option></StyledSelect></label>
       <label>展示上限<StyledSelect aria-label="功能结果展示上限" value={limit} onChange={e => setLimit(Number(e.target.value))}>{[10,20,50,100].map(n => <option key={n}>{n}</option>)}</StyledSelect></label>
       <label><input type="checkbox" checked={onlySignificant} onChange={e => setOnlySignificant(e.target.checked)} />仅当前 q 阈值通过项</label>
@@ -152,7 +178,7 @@ function FunctionExplorationContent({ slug, revision: sourceRevision, projection
     </div>
     {query.isPending && <ProjectionLoadingState compact message="正在读取同一修订的 KO / 通路完整统计…" />}
     {query.error && <ErrorState title="功能联动暂不可用" message={query.error.message} onRetry={query.refetch} />}
-    {chosen && <section ref={evidenceRef} className="function-exploration__detail" aria-label="功能对象样本证据">
+    {chosen && <section ref={evidenceRef} tabIndex={-1} className="function-exploration__detail" aria-label="功能对象样本证据">
       <header className="function-exploration__controls function-exploration__plot-head chart-toolbar-container">
         <h4>{item?.name || chosen.name}</h4>
         {detailReady && <div className="function-exploration__controls chart-frame__action-strip--fill" role="group" aria-label="样本分布图工具栏">
@@ -164,6 +190,9 @@ function FunctionExplorationContent({ slug, revision: sourceRevision, projection
             onReset={() => { setLog(false); preferences.reset(); }} />
           <ChartExportMenu action={imageAction} storageKey="admeta:function-evidence:export" />
         </div>}
+        <button type="button" className="analysis-button" onClick={() => selectedRow.current
+          ? reveal(selectedRow.current, 'center')
+          : reveal(resultsRef.current)}>返回列表</button>
       </header>
       <div className="function-exploration__detail-body">
         {(detail.isFetching || detail.isPending) && <ProjectionLoadingState compact message="正在读取所选对象的样本级证据…" />}
@@ -174,8 +203,8 @@ function FunctionExplorationContent({ slug, revision: sourceRevision, projection
             <span>p {fmt(item.pValue)}</span><span>q {fmt(item.qValue)}</span><span>秩效应 {fmt(item.effect)}</span>
             <span>{kind === 'ko' ? '按 KO 编号查询' : '上游指标名称'}</span>
           </div>
-          <div ref={plotHost} className="function-exploration__canvas">
-            <CartesianEChart ref={chartRef} option={option} style={{ height: 360 }} showDataTable={false}
+          <div className="function-exploration__canvas">
+            <CartesianEChart ref={chartRef} option={option} style={{ height: 'var(--function-plot-height, 360px)' }} showDataTable={false}
               ariaLabel="功能对象 AD NC 全部样本原值分布" />
           </div>
           <ClientDataTable rows={['AD', 'NC']} ariaLabel="所选功能对象分组统计" renderRow={group => {
@@ -198,11 +227,17 @@ function FunctionExplorationContent({ slug, revision: sourceRevision, projection
       </div>
     </section>}
     {record && <>
-      <div className="function-exploration__status" role="status">
+      <div ref={resultsRef} tabIndex={-1} className="function-exploration__status" role="status">
         <span>匹配 {filtered.length} 项 · 当前展示 {Math.min(filtered.length, limit)} 项</span>
+        {!visible.length && (term || onlySignificant) && <button type="button" className="analysis-button" onClick={() => {
+          setSearches({ ...searches, [kind]: '' });
+          setOnlySignificant(false);
+        }}>清除筛选</button>}
         {!passed.length && <span>无对象达到当前 q 阈值，仍可搜索并查看样本证据。</span>}
       </div>
-      <ClientDataTable rows={filtered.slice(0, limit)} ariaLabel="功能对象完整统计查询" renderRow={r => <tr key={r.id}><td><button className="analysis-button" type="button" onClick={() => choose(kind, r.id)}>{r.name}</button></td><td>{r.tested ? '已检验' : '未纳入：低检出率'}</td><td>{fmt(r.groups.AD.mean)}</td><td>{fmt(r.groups.NC.mean)}</td><td>{r.groups.AD.detected}/{r.groups.AD.count}</td><td>{r.groups.NC.detected}/{r.groups.NC.count}</td><td>{fmt(r.effect)}</td><td>{fmt(r.pValue)}</td><td>{fmt(r.qValue)}</td></tr>}><thead><tr>{['研究对象', '纳入状态', 'AD 均值', 'NC 均值', 'AD 检出', 'NC 检出', '秩效应 AD−NC', 'p', 'BH q'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead></ClientDataTable>
+      <ClientDataTable rows={visible} ariaLabel="功能对象完整统计查询" renderRow={r => <tr key={r.id}><td><button className="analysis-button function-exploration__row" type="button"
+        ref={r.id === chosen?.id ? selectedRow : null} aria-current={r.id === chosen?.id || undefined}
+        onClick={() => choose(kind, r.id)}>{r.name}</button></td><td>{r.tested ? '已检验' : '未纳入：低检出率'}</td><td>{fmt(r.groups.AD.mean)}</td><td>{fmt(r.groups.NC.mean)}</td><td>{r.groups.AD.detected}/{r.groups.AD.count}</td><td>{r.groups.NC.detected}/{r.groups.NC.count}</td><td>{fmt(r.effect)}</td><td>{fmt(r.pValue)}</td><td>{fmt(r.qValue)}</td></tr>}><thead><tr>{['研究对象', '纳入状态', 'AD 均值', 'NC 均值', 'AD 检出', 'NC 检出', '秩效应 AD−NC', 'p', 'BH q'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead></ClientDataTable>
     </>}
   </section>;
 }

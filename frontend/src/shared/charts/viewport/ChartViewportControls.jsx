@@ -11,6 +11,6 @@ export default function ChartViewportControls({ zoom, navigation, toolbarTarget,
       {leadingControls && <div className="chart-zoom-toolbar-row__leading">{leadingControls}</div>}
       {inlineToolbar}
     </div>}
-    {children(navigation ? <ChartNavigationDock {...navigation} /> : null)}
+    {children(navigation ? <ChartNavigationDock zoom={zoom} {...navigation} /> : null)}
   </>;
 }

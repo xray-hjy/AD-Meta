@@ -38,7 +38,7 @@ export default function MagGeneEvidence({ revision, magId, namespace = '', featu
         <label>终点 bp<input type="number" min={windowStart || 0} value={windowStop} onChange={e => setWindowStop(e.target.value)} /></label><button className="analysis-button" type="submit">应用区间</button></form>
       {track.error ? <ErrorState message={track.error.message} onRetry={track.refetch} /> : track.data && <>
         <MagFunctionalChart kind="gene-track" data={track.data.items} buildOption={geneTrackOption} height={300} onSelect={setSelected} label="DRAM 局部基因原始坐标" />
-        <p className="mag-muted">区间内 {track.data.total} 个基因，绘制 {track.data.items.length} 个。{track.data.total > track.data.items.length ? '请缩小区间查看完整轨道。' : '当前区间基因已完整取得。'} Alt + 滚轮缩放；箭头方向来自原链向。</p>
+        <p className="mag-muted">区间内 {track.data.total} 个基因，绘制 {track.data.items.length} 个。{track.data.total > track.data.items.length ? '请缩小区间查看完整轨道。' : '当前区间基因已完整取得。'}箭头方向来自原链向。</p>
       </>}
     </CollapsibleResultSection>}
     {selected && <section className="mag-functional-gene-fields"><h4>{selected.geneId}</h4><dl className="mag-detail-facts">

@@ -55,13 +55,16 @@ test('aligns fractional row heights at the bottom and includes the footer when f
   }
 });
 
-test('shows every available row on a short page and disables unnecessary expansion', () => {
+test('shows all rows on a short page and hides the disabled resize controls', () => {
   const result = render(<DataTableViewport ariaLabel="末页表格" resizable><Rows count={72} /></DataTableViewport>);
   fireEvent.click(screen.getByRole('button', { name: '展开至72行' }));
   expect(screen.getByLabelText('末页表格')).toHaveAttribute('data-visible-rows', '72');
   result.rerender(<DataTableViewport ariaLabel="末页表格" resizable><Rows count={8} /></DataTableViewport>);
   expect(screen.getByLabelText('末页表格')).toHaveAttribute('data-visible-rows', '8');
-  expect(screen.getByRole('button', { name: '收起至20行' })).toBeDisabled();
+  const collapse = screen.getByLabelText('收起至20行');
+  expect(collapse).toBeDisabled();
+  expect(collapse).not.toBeVisible();
+  expect(screen.getByLabelText('拖动设置最大展示行数')).not.toBeVisible();
 });
 
 test('keeps resizing and scrolls the containing page while held at either edge, then stops on release', () => {

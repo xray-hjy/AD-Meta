@@ -1,0 +1,59 @@
+.entity-lookup:has(.lookup-batch) {
+  width: min(1040px, calc(100vw - 24px));
+}
+.entity-lookup__content:has(.lookup-batch) { height: min(960px, 90dvh); }
+.lookup-batch, .lookup-batch > div, .lookup-batch label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.lookup-batch {
+  flex: none;
+  justify-content: space-between;
+  padding: 7px 16px;
+  background: color-mix(in srgb, var(--workspace-accent-soft) 65%, white);
+  color: var(--color-text-main);
+  border-block-start: 1px solid var(--color-border-soft);
+}
+.lookup-batch label { cursor: pointer; gap: 8px; font-weight: 600; margin-right: 4px; min-height: 30px; }
+.lookup-batch button {
+  border: 0;
+  border-radius: 6px;
+  min-height: 30px;
+  padding: 4px 8px;
+  cursor: pointer;
+  background: transparent;
+  font: inherit;
+  font-weight: 550;
+  color: var(--workspace-accent);
+}
+.lookup-batch button:hover:not(:disabled) { background: #ffffffd9; }
+.lookup-batch button.is-add { background: var(--workspace-accent); color: white; padding-inline: 12px; }
+.lookup-batch button.is-add:hover:not(:disabled) { background: color-mix(in srgb, var(--workspace-accent) 88%, black); }
+.lookup-batch button.is-remove { color: #ac3227; background: #fcece9; }
+.lookup-batch button:disabled { color: #67788f; cursor: default; background: transparent; opacity: .7; }
+.lookup-batch small { flex-basis: 100%; color: #954212; font-size: 12px; }
+.lookup-batch input, .lookup-choice {
+  margin: 0;
+  accent-color: var(--workspace-accent);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+.boxplot-lookup__rows .entity-lookup__row {
+  display: grid;
+  grid-template-columns: 15px minmax(0,1fr) auto;
+  column-gap: 9px;
+  padding-inline: 16px;
+  margin-inline: -16px;
+}
+.boxplot-lookup__rows .entity-lookup__row[data-checked] { background: var(--workspace-accent-soft); }
+.boxplot-lookup__rows .entity-lookup__row:hover { box-shadow: inset 3px 0 var(--workspace-accent); }
+@media (max-width: 760px) {
+  .lookup-batch { padding: 5px 12px; }
+  .lookup-batch button { padding-inline: 5px; }
+  .boxplot-lookup__rows .entity-lookup__row { grid-template-columns: 15px minmax(0, 1fr); margin-inline: -12px; padding-inline: 12px; }
+  .boxplot-lookup__rows .entity-lookup__row-end { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; margin: 0; }
+  .entity-lookup__content:has(.lookup-batch) { height: calc(100dvh - 26px); }
+}

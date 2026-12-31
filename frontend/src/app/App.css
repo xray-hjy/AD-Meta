@@ -5,3 +5,4 @@
 @import './styles/workspace-theme.css';
 @import '../analysis/datasets/dataset-description.css';
 @import '../shared/layout/sidebar-motion.css';
+@import '../analysis/workspace/workspace-topbar.css';

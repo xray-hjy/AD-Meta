@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useId, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import ChartContextBar from '../../shared/charts/frame/ChartContextBar';
@@ -9,6 +9,8 @@ import ChartDataDownloads from '../../shared/charts/export/ChartDataDownloads';
 import DataTableViewport from '../../shared/data-display/DataTableViewport';
 import PaginationControls from '../../shared/data-display/PaginationControls';
 import ResultDisclosure from '../../shared/data-display/ResultDisclosure';
+import ChartSupplement from '../../shared/charts/frame/ChartSupplement';
+import ResultAction, { ResultDialog } from '../../shared/data-display/ResultAction';
 import EmptyState from '../../shared/ui/feedback/EmptyState';
 import ErrorState from '../../shared/ui/feedback/ErrorState';
 import LoadingState from '../../shared/ui/feedback/LoadingState';
@@ -16,7 +18,8 @@ import StyledSelect from '../../shared/ui/selection/StyledSelect';
 import JointCatalogPicker from './JointCatalogPicker';
 import JointLinkedSample from './JointLinkedSample';
 import JointMagCarrierChart from './JointMagCarrierChart';
-import JointMagEvidenceVisuals, { MAG_EVIDENCE_VIEWS, MagEvidencePreview } from './JointMagEvidenceVisuals';
+import MagEvidencePreview from './MagEvidencePreview';
+import JointMagEvidenceVisuals, { MAG_EVIDENCE_VIEWS } from './JointMagEvidenceVisuals';
 import { formatMagQuality, loadJointMagCarriers } from './jointMagCarriers';
 import { magPhylumComposition } from './jointMagEvidencePlots';
 import { koSearchPlaceholder } from './jointAssociationModel';
@@ -66,12 +69,12 @@ function EvidenceGenes({ params, carrier, onClose }) {
   const genes = useEvidencePage('genes', geneParams, page);
   const data = genes.data;
 
-  return <CollapsibleResultSection title="基因注释记录" summary={data && `${data.total.toLocaleString()} 条`}
-    className="joint-evidence__table-section" actions={<>
+  return <ResultDialog title="基因注释记录" onOpenChange={onClose} summary={data && `${data.total.toLocaleString()} 条`}
+    className="joint-evidence__table-section result-section--table result-dialog__table">
+    <div className="result-section__actions result-dialog__tools">
       {data?.total > 0 && <ChartDataDownloads label="下载基因数据"
         actions={[{ label: '导出基因 CSV', href: magFunctionDownloadUrl('genes', geneParams) }]} />}
-      <button type="button" className="analysis-button" onClick={onClose}>收起记录</button>
-    </>}>
+    </div>
     <ChartContextBar inline className="joint-evidence__gene-context" summary={<><strong>{params.featureId}</strong><span>{carrier.magId}</span></>}
       label="坐标约定">{data?.coordinateConvention && <p>{data.coordinateConvention}</p>}</ChartContextBar>
     {genes.isLoading ? <LoadingState message="正在读取基因注释记录…" /> : genes.error ?
@@ -83,7 +86,7 @@ function EvidenceGenes({ params, carrier, onClose }) {
       </DataTableViewport>
       <EvidencePages page={page} total={data.total} onPageChange={setPage} ariaLabel="基因注释分页" updating={genes.isPlaceholderData} />
     </> : data && <EmptyState message="当前 MAG 没有该 KO 的基因注释记录。" />}
-  </CollapsibleResultSection>;
+  </ResultDialog>;
 }
 
 function DitingPathwayEvidence({ runKey, source, koId }) {
@@ -141,7 +144,6 @@ function EvidenceCarriers({ cohortKey, release, koId, koRevision }) {
   const [view, setView] = useState('overview');
   const [filter, setFilter] = useState(null);
   const [carrier, setCarrier] = useState(null);
-  const geneRegion = useRef(null);
   const geneTrigger = useRef(null);
   const carrierSection = useRef(null);
   const params = { dataset: cohortKey, revision: release.key, namespace: 'kofam_ko', featureId: koId };
@@ -156,7 +158,7 @@ function EvidenceCarriers({ cohortKey, release, koId, koRevision }) {
   const composition = useQuery({
     queryKey: ['mag', 'catalog', release.key],
     queryFn: ({ signal }) => getMagCatalog({ revision: release.key }, { signal }),
-    enabled: Boolean(data && needsCatalog),
+    enabled: Boolean(data?.total && needsCatalog),
     select: composeCatalog,
     staleTime: Infinity,
   });
@@ -167,7 +169,7 @@ function EvidenceCarriers({ cohortKey, release, koId, koRevision }) {
     if (sortBy === 'geneCount') return items;
     return [...items].sort((a, b) => a.magId.localeCompare(b.magId));
   }, [view, data, sortBy, filter, completeItems]);
-  const choiceTitle = `${koId} 的代表 MAG 注释证据`;
+  const choiceTitle = `${koId} · MAG 注释`;
   const selectCarrier = useCallback((row, trigger) => {
     geneTrigger.current = trigger?.matches?.('button, select, [tabindex]') ? trigger : null;
     setCarrier(current => current?.magId === row?.magId ? null : row);
@@ -178,65 +180,61 @@ function EvidenceCarriers({ cohortKey, release, koId, koRevision }) {
     setView('table');
   }, []);
 
-  useEffect(() => {
-    if (!carrier) return;
-    geneRegion.current?.focus({ preventScroll: true });
-    geneRegion.current?.scrollIntoView({ block: 'nearest' });
-  }, [carrier]);
 
   let result;
   if (carriers.isLoading) result = <LoadingState message="正在读取该 KO 的代表 MAG 注释…" />;
   else if (carriers.error) result = <ErrorState message={carriers.error.message} onRetry={carriers.refetch} />;
   else if (data) {
-    if (view === 'overview') result = <ChartViewGallery views={MAG_EVIDENCE_VIEWS} onChange={setView} ariaLabel="MAG 图形总览"
+    if (data.total === 0) result = <div className="joint-evidence__empty" role="status">
+      <strong>本次 MAG 发布未查到 {koId} 的基因注释。</strong>
+      <p>DRAM2 / KOfam 记录代表 MAG 的基因注释。群落 KO 丰度来自 DiTing，不能由此判断群落中缺少该功能。</p>
+      <p>可在下方核对注释来源与发布版本，或打开 KO 目录，筛选“有 MAG 注释”的 KO。</p>
+    </div>;
+    else if (view === 'overview') result = <ChartViewGallery views={MAG_EVIDENCE_VIEWS} onChange={setView} ariaLabel="MAG 图形总览"
       preview={item => <MagEvidencePreview view={item.key} />} />;
     else if (needsCatalog && composition.isError) result = <ErrorState message={composition.error.message} onRetry={composition.refetch} />;
     else if (needsCatalog && !composition.data) result = <LoadingState message="正在读取完整代表 MAG 目录…" />;
     else if (view === 'table') result = <EvidenceCarrierTable items={tableItems} sortBy={sortBy} onSort={setSortBy}
       filter={filter} onClearFilter={() => setFilter(null)} carrierId={carrier?.magId} onSelect={selectCarrier} />;
-    else if (view === 'chart') result = data.total
-      ? <JointMagCarrierChart items={data.items} koId={koId} revision={release.key} carrierId={carrier?.magId} onSelect={selectCarrier} />
-      : <EmptyState message="此 MAG 发布中未检到该 KO 的基因注释。" />;
+    else if (view === 'chart') result = <JointMagCarrierChart items={data.items} koId={koId} revision={release.key} carrierId={carrier?.magId} onSelect={selectCarrier} />;
     else result = <JointMagEvidenceVisuals view={view} items={data.items} composition={composition.data} selectedId={carrier?.magId}
       onMag={selectCarrier} onSegment={selectSegment} koId={koId} revision={release.key} />;
   }
 
   return <div className="joint-evidence__results">
-    <CollapsibleResultSection ref={carrierSection} title={choiceTitle} summary={data && `${data.total.toLocaleString('zh-CN')} 个有注释`}
+    <CollapsibleResultSection ref={carrierSection} title={choiceTitle}
       className="joint-evidence__table-section joint-evidence__carriers" stackStyleControls
+      controls={data && <ChartContextBar inline label="注释口径" summary={
+        <strong>{data.total.toLocaleString('zh-CN')}{Number.isInteger(data.testFamily) ? ` / ${data.testFamily.toLocaleString('zh-CN')}` : ''} 个代表 MAG 有注释记录</strong>
+      }>
+        <p>代表 MAG 目录 · DRAM2 / KOfam 注释 · MAG 发布 <code title={release.key}>{release.key.slice(0, 12)}</code></p>
+        <p>分母为该发布的代表 MAG 目录，分子为有该 KO 注释记录的代表 MAG。0 条表示该发布无该 KO 的注释记录。</p>
+        <p>注释记录用于追溯功能潜力。群落 KO 丰度、基因表达和基因注释来自不同的测量或推断口径。</p>
+      </ChartContextBar>}
       actions={data?.total > 0 && <ChartDataDownloads label="下载 MAG 数据" actions={[
           { label: '全部注释 MAG CSV', href: magFunctionDownloadUrl('carriers', params) },
           { label: '功能注释来源 JSON', href: magFunctionDownloadUrl('provenance', params) },
         ]} description="CSV 包含本发布中该 KO 的全部注释 MAG，按注释基因数排列。" />}>
-      {data && <ChartContextBar label="注释范围与口径" summary={<>
-        <strong>{data.total.toLocaleString('zh-CN')}{Number.isInteger(data.testFamily) ? ` / ${data.testFamily.toLocaleString('zh-CN')}` : ''} 个代表 MAG 有注释记录</strong>
-        <span>MAG 发布 <code title={release.key}>{release.key.slice(0, 12)}</code></span>
-      </>}>
-        <p>分母为该发布的代表 MAG 目录，分子为有该 KO 注释记录的代表 MAG。0 条表示该发布无该 KO 的注释记录。</p>
-        <p>注释记录用于追溯功能潜力。群落 KO 丰度、基因表达和基因注释来自不同的测量或推断口径。</p>
-      </ChartContextBar>}
-      {data && <div className="joint-mag-evidence__switch">
-        <ChartViewSwitch views={MAG_EVIDENCE_VIEWS} active={view} onChange={setView} ariaLabel="MAG 证据视图" />
+      {data?.total > 0 && <div className="joint-mag-evidence__switch">
+        <ChartViewSwitch views={MAG_EVIDENCE_VIEWS} active={view} onChange={setView} ariaLabel="MAG 证据视图"
+          hint={`图形示例，选择视图查看 ${koId} 的结果`} />
       </div>}
       {result}
     </CollapsibleResultSection>
-    {carrier && <section className="joint-evidence__gene-region" ref={geneRegion} tabIndex={-1} aria-label="所选 MAG 的基因注释">
-      <EvidenceGenes key={carrier.magId} params={params} carrier={carrier} onClose={() => {
-        setCarrier(null);
-        const origin = geneTrigger.current?.isConnected ? geneTrigger.current
-          : carrierSection.current?.querySelector('.chart-view-switch [aria-pressed="true"]') ?? carrierSection.current?.querySelector('.result-section__toggle');
-        origin?.focus({ preventScroll: true });
-        origin?.scrollIntoView({ block: 'nearest' });
-      }} />
-    </section>}
-    <ResultDisclosure title="注释来源与发布版本" className="joint-evidence__source">
+    {data?.total > 0 && carrier && <EvidenceGenes key={carrier.magId} params={params} carrier={carrier} onClose={() => {
+      setCarrier(null);
+      const origin = geneTrigger.current?.isConnected ? geneTrigger.current
+        : carrierSection.current?.querySelector('.chart-view-switch [aria-pressed="true"]') ?? carrierSection.current?.querySelector('.result-section__toggle');
+      origin?.focus({ preventScroll: true });
+    }} />}
+    <ChartSupplement><ResultAction kind="info" title="注释来源与发布版本" className="joint-evidence__source">
       <p>基因数是 DRAM2 / KOfam 在每个代表 MAG 中注释到该 KO 的基因条数。群落 KO 丰度来自 DiTing。</p>
       <dl>
         <dt>群落 KO 修订</dt><dd><code>{koRevision}</code></dd>
         <dt>MAG 发布</dt><dd><code>{release.key}</code></dd>
         <dt>MAG 功能注释修订</dt><dd><code>{data?.annotationRevision || release.modules.metabolism}</code></dd>
       </dl>
-    </ResultDisclosure>
+    </ResultAction></ChartSupplement>
   </div>;
 }
 
@@ -269,13 +267,13 @@ function EvidenceKoPicker({ cohortKey, release, registry, entries, value, onChan
     onClick={() => coverage.refetch()}>重试注释状态</button>;
   return <div className="joint-evidence__picker">
     <label htmlFor={pickerId}>选择 KO</label>
-    <div className="joint-aux-search"><JointCatalogPicker id={pickerId} label="选择 KO" noun="KO" lookupLabel="筛选 KO"
+    <div className="joint-aux-search"><JointCatalogPicker id={pickerId} label="选择 KO" noun="KO" lookupLabel="筛选 KO" directoryButtonText="KO 目录"
       placeholder={koSearchPlaceholder(entries)} entries={entries} value={value} onChange={onChange}
       filters={filters} renderStatus={renderStatus} catalogStatus={<>
         {revision && <span title={revision}>代表 MAG 发布 {revision.slice(0, 12)}</span>}
         {retry}
       </>} /></div>
-    <span className="joint-evidence__annotation-state" aria-live="polite">{value && renderStatus({ value })}</span>
+    <span className="joint-evidence__annotation-state" aria-live="polite">{value && !counts && renderStatus({ value })}</span>
     {retry}
   </div>;
 }
@@ -289,17 +287,13 @@ export default function JointEvidence({ runKey, cohortKey, koRevision, koSource,
   const selected = KO_PATTERN.test(koId || '') && kos.find(ko => ko.id === koId);
   const validKo = Boolean(selected);
 
-  return <ChartFrame title="KO 功能证据" subtitle="追溯所选 KO 的代表 MAG 注释、基因坐标与通路关联。" layout="document"
+  return <ChartFrame title="KO 功能证据" subtitle={selected?.name !== koId ? selected?.name : undefined} layout="document"
     controls={onKoChange && <EvidenceKoPicker cohortKey={cohortKey} release={release} registry={registry}
       entries={entries} value={validKo ? koId : ''} onChange={onKoChange} />}>
     <div className="joint-evidence__results">
       {linkedSample && validKo && <ChartContextBar summary={<>
         <JointLinkedSample sample={linkedSample} />
         <span>按 {koId} 查询代表 MAG 注释目录</span>
-      </>} />}
-      {selected && (release || selected.name !== koId) && <ChartContextBar inline summary={<>
-        <strong>{selected.name !== koId ? selected.name : koId}</strong>
-        {release && <span>代表 MAG 目录 · DRAM2 / KOfam 注释</span>}
       </>} />}
       {registry.isLoading ? <LoadingState message="正在读取 MAG 注释发布…" /> : registry.error ?
         <ErrorState message={registry.error.message} onRetry={registry.refetch} /> : !release ?

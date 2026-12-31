@@ -1,62 +1,46 @@
-/* Keep navigation at its natural width while its space closes around it. */
+/* Reserve the final width immediately. A moving width would trigger
+   a resize and chart redraw on every animation frame. */
 .sidebar-region {
   --sidebar-width: 260px;
-  --sidebar-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  position: relative;
   flex: 0 0 auto;
-  display: grid;
-  grid-template-rows: 1fr;
   width: var(--sidebar-width);
-  min-width: 0;
   min-height: 0;
-  overflow: hidden;
-  visibility: visible;
-  transition: width 440ms var(--sidebar-ease), visibility 0s;
+  z-index: 1;
 }
 
 .sidebar-region__content {
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
+  width: var(--sidebar-width);
+  height: 100%;
+  background: var(--workspace-surface, white);
 }
 
 .sidebar-region__content > .sidebar {
-  width: var(--sidebar-width);
+  width: 100%;
   height: 100%;
   min-height: 0;
   overflow-x: hidden;
-  transform: translateX(0);
-  transition: transform 440ms var(--sidebar-ease);
+  overscroll-behavior: contain;
 }
-
-.sidebar-region .sidebar-section {
-  --sidebar-layer: 0;
-  opacity: 1;
-  transform: translateX(0) translateY(0);
-  transition:
-    opacity 240ms ease-out,
-    transform 340ms var(--sidebar-ease);
-  transition-delay: calc(55ms + var(--sidebar-layer) * 45ms);
-}
-
-.sidebar-region .sidebar-section:nth-child(2) { --sidebar-layer: 1; }
-.sidebar-region .sidebar-section:nth-child(3) { --sidebar-layer: 2; }
-.sidebar-region .sidebar-section:nth-child(n + 4) { --sidebar-layer: 3; }
 
 .app--sidebar-collapsed .sidebar-region {
   width: 0;
-  visibility: hidden;
   pointer-events: none;
-  transition: width 440ms var(--sidebar-ease), visibility 0s 440ms;
 }
 
-.app--sidebar-collapsed .sidebar-region__content > .sidebar {
-  transform: translateX(-32px);
-}
-
-.app--sidebar-collapsed .sidebar-region .sidebar-section {
+.app--sidebar-collapsed .sidebar-region__content {
+  transform: translateX(-100%);
   opacity: 0;
-  transform: translateX(-24px) translateY(3px);
-  transition-delay: calc(var(--sidebar-layer) * 30ms);
+  visibility: hidden;
+}
+
+@media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
+  .app:not([data-auto-navigation]) .sidebar-region__content {
+    transition: transform 210ms cubic-bezier(.2,.75,.25,1), opacity 160ms ease, visibility 0s;
+  }
+  .app--sidebar-collapsed:not([data-auto-navigation]) .sidebar-region__content {
+    transition-delay: 0s, 0s, 210ms;
+  }
 }
 
 /* A quiet glyph in the existing topbar, without button chrome. */
@@ -112,32 +96,29 @@
 .sidebar-toggle[aria-expanded='false'] .sidebar-toggle__arrow { transform: rotate(180deg); }
 
 @media (max-width: 900px) {
-  .sidebar-region,
-  .app--sidebar-collapsed .sidebar-region {
-    width: 100%;
-    transition: grid-template-rows 440ms var(--sidebar-ease), visibility 0s;
+  .sidebar-region { --sidebar-width: 100%; }
+  .sidebar-region__content, .sidebar-region__content > .sidebar { height: auto; }
+  .app:not([data-mobile-open]) .sidebar-region { display: none; }
+  .sidebar-region .analysis-nav-section__items {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(140px, 30%)), 1fr));
+    align-items: start;
+    gap: 4px;
   }
-
-  .sidebar-region__content > .sidebar { width: 100%; height: auto; }
-
-  .app--sidebar-collapsed .sidebar-region {
-    grid-template-rows: 0fr;
-    transition: grid-template-rows 440ms var(--sidebar-ease), visibility 0s 440ms;
+  .sidebar-region .nav-group:has(.nav-sublist) { grid-column: 1 / -1; }
+  .sidebar-region .nav-sublist {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr));
+    margin-left: 4px;
+    padding-left: 6px;
   }
+  .sidebar-region .sidebar-section--navigation .nav-list { gap: 12px; }
+  .sidebar-region .nav-item { padding-inline: 7px; }
+  .sidebar-region .nav-item--group { padding-right: 20px; }
 }
-
+@media (max-width: 900px) and (prefers-reduced-motion: no-preference) {
+  .app:not([data-auto-navigation]) .sidebar-region__content { animation: subnav-reveal 150ms ease-out; }
+}
 @media (pointer: coarse) {
   .sidebar-toggle { width: 44px; height: 44px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sidebar-region,
-  .app--sidebar-collapsed .sidebar-region,
-  .sidebar-region__content > .sidebar,
-  .sidebar-region .sidebar-section,
-  .sidebar-toggle,
-  .sidebar-toggle::before,
-  .sidebar-toggle__arrow {
-    transition: none;
-  }
 }

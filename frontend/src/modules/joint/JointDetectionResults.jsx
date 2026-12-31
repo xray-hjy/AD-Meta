@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { WorkspaceSlot } from '../../shared/charts/frame/WorkspaceSlots';
+import { useMemo, useRef, useState } from 'react';
 import { interpolateRgb, rgb } from 'd3';
 import ChartStyleToolbar from '../../shared/charts/appearance/ChartStyleToolbar';
 import useChartStylePreferences from '../../shared/charts/appearance/useChartStylePreferences';
@@ -7,6 +8,8 @@ import useEChartContainerResize from '../../shared/charts/echarts/useEChartConta
 import ChartDataDownloads from '../../shared/charts/export/ChartDataDownloads';
 import ChartContextBar from '../../shared/charts/frame/ChartContextBar';
 import CollapsibleResultSection from '../../shared/charts/frame/CollapsibleResultSection';
+import { ResultDialog } from '../../shared/data-display/ResultAction';
+import ChartTableAction from '../../shared/charts/frame/ChartTableAction';
 import { researchPaletteOptions } from '../../shared/charts/palettes/researchPalettes';
 import ClientDataTable from '../../shared/data-display/ClientDataTable';
 import DataTableViewport from '../../shared/data-display/DataTableViewport';
@@ -104,7 +107,7 @@ function detectionOption({ rows, states, percent, composition, palette, style, p
   };
 }
 
-function CohortDetectionSummary({ rows, picked, detailsId, onOpen }) {
+function CohortDetectionSummary({ rows, picked, onOpen }) {
   return <div className="joint-detection__cohorts" role="group" aria-label="AD / NC 共同检出对照">
     <strong>共同检出对照</strong>
     {COHORT_GROUPS.map(group => {
@@ -115,11 +118,11 @@ function CohortDetectionSummary({ rows, picked, detailsId, onOpen }) {
       const active = Boolean(picked?.grouping === 'group' && picked.group === group && picked.key === 'both');
       const detail = total ? `${count} / ${total}（${rate}）` : '范围内无样本';
       return <button type="button" key={group} disabled={!count} className="analysis-button joint-detection__cohort"
-        data-active={active || undefined} aria-controls={active ? detailsId : undefined}
+        data-active={active || undefined} aria-haspopup="dialog"
         aria-label={`${group} 共同检出 ${detail}${count ? '，查看样本' : ''}`} onClick={() => onOpen(row)}>
         <span>{group}</span><strong>{detail}</strong>
         {count > 0 && <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
-          <path d="M8 3v9m-3.5-3.5L8 12l3.5-3.5" />
+          <path d="M3 13 13 3M5 3h8v8" />
         </svg>}
       </button>;
     })}
@@ -127,14 +130,13 @@ function CohortDetectionSummary({ rows, picked, detailsId, onOpen }) {
 }
 
 export default function JointDetectionResults({ data, context, sampleCodes, linkedSample }) {
+  const [tableOpen, setTableOpen] = useState(false);
   const [grouping, setGrouping] = useState('group');
   const [scale, setScale] = useState('percent');
   const [composition, setComposition] = useState(true);
   const [selection, setSelection] = useState(null);
   const chartRef = useRef(null);
   const chartSectionRef = useRef(null);
-  const detailsRef = useRef(null);
-  const detailsId = useId();
   const resize = useEChartContainerResize();
   const preferences = useChartStylePreferences('joint-detection');
   const style = useMemo(() => ({ ...STYLE_DEFAULTS, ...preferences.values }), [preferences.values]);
@@ -168,12 +170,9 @@ export default function JointDetectionResults({ data, context, sampleCodes, link
     if (linkedStatus.key !== 'both') setComposition(true);
     setSelection({ rowId: row.id, key: linkedStatus.key, grouping, openDetails: true });
   };
-  useEffect(() => {
-    if (!selection?.openDetails) return;
-    detailsRef.current?.focus({ preventScroll: true });
-    detailsRef.current?.scrollIntoView({ block: 'start' });
-  }, [selection]);
+  const closeDetails = () => setSelection(current => current && { ...current, openDetails: false });
   const showBatchComparison = () => {
+    closeDetails();
     changeGrouping('batchGroup');
     const fold = chartSectionRef.current?.querySelector('.result-section__toggle');
     const collapsed = fold?.getAttribute('aria-expanded') === 'false';
@@ -182,6 +181,7 @@ export default function JointDetectionResults({ data, context, sampleCodes, link
     chartSectionRef.current?.scrollIntoView({ block: 'start' });
   };
   const plotTitle = composition ? '分层检出构成' : '分层共同检出';
+  const plotHeight = Math.max(196, rows.length * 38 + 96);
   const minimumExportHeight = Math.max(420, 27 * rows.length + 156);
   const pairIds = [data.species.id, data.ko.id];
   const download = () => downloadJointCsv('joint-co-detection',
@@ -193,7 +193,7 @@ export default function JointDetectionResults({ data, context, sampleCodes, link
     members.map(point => [...pairIds, picked.grouping, selectedRow.label, picked.key, point.sampleCode, point.group, point.batch,
       point.speciesValue, point.koValue]), context, sampleCodes);
   return <>
-    <CollapsibleResultSection ref={chartSectionRef} className="joint-pair-chart joint-detection" title={plotTitle} summary={`${rows.length} 个分层`} storageKey="admeta:joint:detection:fold"
+    <CollapsibleResultSection primary ref={chartSectionRef} className="joint-pair-chart joint-detection sheet-plot--bounded" title={plotTitle} summary={`${rows.length} 个分层`} storageKey="admeta:joint:detection:fold"
       controls={<div className="joint-pair-tools joint-detection__controls">
         <div className="joint-pair-tool"><span>分层</span><StyledSelect aria-label="共同检出分层方式" value={grouping}
           onChange={event => changeGrouping(event.target.value)}>
@@ -212,7 +212,7 @@ export default function JointDetectionResults({ data, context, sampleCodes, link
         </SegmentedControl>
       </div>}
       actions={<>
-        <ChartStyleToolbar compact fields={STYLE_FIELDS} values={style} onChange={preferences.update} onReset={preferences.reset} />
+        <WorkspaceSlot name="style"><ChartStyleToolbar compact fields={STYLE_FIELDS} values={style} onChange={preferences.update} onReset={preferences.reset} /></WorkspaceSlot>
         <ChartDataDownloads label="下载检出数据" actions={[{ label: '各层检出数据 CSV', onClick: download, disabled: !rows.length }]} />
       </>}>
       <div className="joint-pair-chart-body" ref={chartRef} role="group" aria-label="共同检出图表" tabIndex={-1}>
@@ -228,7 +228,7 @@ export default function JointDetectionResults({ data, context, sampleCodes, link
             查看联动样本明细
           </button>}
         </>} />}
-        {rows.length > 0 && <CohortDetectionSummary rows={groupRows} picked={picked} detailsId={detailsId} onOpen={openGroup} />}
+        {rows.length > 0 && <CohortDetectionSummary rows={groupRows} picked={picked} onOpen={openGroup} />}
         {rows.length ? <CartesianEChart {...resize} option={option} notMerge ariaLabel="分层共同检出条形图" frameActions showDataTable={false}
           exportConfig={{ fileName: `joint-co-detection-${grouping}`, menu: {
             ...jointImageExportMenu('导出检出分布图', '导出当前分层、尺度和图形设置。'), text: '导出图像', minimumSize: { height: minimumExportHeight },
@@ -237,36 +237,32 @@ export default function JointDetectionResults({ data, context, sampleCodes, link
               text: `${plotTitle} · ${groupingLabel}`, subtext: [pairLabel, percent && '比例分母为各层的配对样本数'].filter(Boolean).join('\n'), textStyle: { fontSize: 16 } } }),
             minHeight: Math.max(280, 42 * rows.length + 154) }}
           onEvents={{ click: ({ data: item }) => { if (item?.count) select(item.rowId, item.key); } }}
-          style={{ height: Math.max(196, rows.length * 38 + 96) }} /> : <EmptyState message="当前分析范围没有可分层的样本。" />}
+          style={{ height: plotHeight, maxHeight: plotHeight + Math.min(220, rows.length * 96) }} /> : <EmptyState message="当前分析范围没有可分层的样本。" />}
         <div className="joint-detection__selection">
           <span role="status">{picked ? `${selectedLabel} · ${members.length} / ${selectedRow.points.length} 个样本` : '点击色块查看对应样本。'}</span>
-          {picked && <><button type="button" className="analysis-button" onClick={() => {
-            detailsRef.current?.focus({ preventScroll: true });
-            detailsRef.current?.scrollIntoView({ block: 'start' });
-          }}>查看样本明细</button><button type="button" className="analysis-button" onClick={() => setSelection(null)}>清除选择</button></>}
+          {picked && <><button type="button" className="analysis-button" aria-haspopup="dialog" onClick={() => setSelection({ ...selection, openDetails: true })}>查看样本明细</button><button type="button" className="analysis-button" onClick={() => setSelection(null)}>清除选择</button></>}
         </div>
       </div>
     </CollapsibleResultSection>
-    {picked && <section id={detailsId} ref={detailsRef} tabIndex={-1} aria-label="当前选中的检出样本" className="joint-detection__details">
-      <CollapsibleResultSection title={selectedLabel} summary={`${members.length} 个样本`}
-        actions={<>
-          {picked.grouping === 'group' && picked.key === 'both' && <button type="button" className="analysis-button"
-            onClick={showBatchComparison}>查看批次分布</button>}
-          <ChartDataDownloads label="下载选中样本" actions={[{ label: '选中样本 CSV', onClick: downloadMembers }]} />
-        </>}>
-        <ClientDataTable rows={visibleMembers} ariaLabel="共同检出分类的样本" renderRow={point =>
-          <tr key={point.sampleCode} className={point === linkedPoint ? 'joint-linked-sample-row' : undefined}>
-          <th scope="row">{point.sampleCode}{point === linkedPoint && <span className="joint-linked-sample-label">联动样本</span>}</th>
-          <td>{point.group}</td><td>{detectionBatchLabel(point.batch)}</td>
-          <td>{formatAbundance(point.speciesValue)}</td><td>{formatAbundance(point.koValue)}</td>
-        </tr>}>
-          <thead><tr><th scope="col">样本</th><th scope="col">分组</th><th scope="col">批次</th>
-            <th scope="col">{sourceLabel(context, 'species')}</th><th scope="col">{sourceLabel(context, 'ko')}</th>
-          </tr></thead>
-        </ClientDataTable>
-      </CollapsibleResultSection>
-    </section>}
-    <CollapsibleResultSection className="result-section--table" title="各层检出数据" summary={`${rows.length} 个分层`}>
+    {picked && selection.openDetails && <ResultDialog title={selectedLabel} summary={`${members.length} 个样本`}
+      onOpenChange={closeDetails} className="result-section--table result-dialog__table">
+      <div className="result-section__actions result-dialog__tools">
+        {picked.grouping === 'group' && picked.key === 'both' && <button type="button" className="analysis-button"
+          onClick={showBatchComparison}>查看批次分布</button>}
+        <ChartDataDownloads label="下载选中样本" actions={[{ label: '选中样本 CSV', onClick: downloadMembers }]} />
+      </div>
+      <ClientDataTable rows={visibleMembers} ariaLabel="共同检出分类的样本" renderRow={point =>
+        <tr key={point.sampleCode} className={point === linkedPoint ? 'joint-linked-sample-row' : undefined}>
+        <th scope="row">{point.sampleCode}{point === linkedPoint && <span className="joint-linked-sample-label">联动样本</span>}</th>
+        <td>{point.group}</td><td>{detectionBatchLabel(point.batch)}</td>
+        <td>{formatAbundance(point.speciesValue)}</td><td>{formatAbundance(point.koValue)}</td>
+      </tr>}>
+        <thead><tr><th scope="col">样本</th><th scope="col">分组</th><th scope="col">批次</th>
+          <th scope="col">{sourceLabel(context, 'species')}</th><th scope="col">{sourceLabel(context, 'ko')}</th>
+        </tr></thead>
+      </ClientDataTable>
+    </ResultDialog>}
+    <ChartTableAction title="各层检出数据" open={tableOpen} onOpenChange={setTableOpen} summary={`${rows.length} 个分层`}>
       <DataTableViewport ariaLabel="共同检出分布表" maxHeight={460}>
         <thead><tr><th scope="col">分层</th><th scope="col">样本数</th>
           {DETECTION_STATES.map(item => <th key={item.key} scope="col">{item.label} n</th>)}<th scope="col">共同检出率</th>
@@ -275,12 +271,13 @@ export default function JointDetectionResults({ data, context, sampleCodes, link
           {DETECTION_STATES.map(item => <td key={item.key}><button type="button" className="analysis-button joint-pair-count"
             disabled={!row.counts[item.key]} aria-label={`查看 ${row.label} ${item.label}样本`}
             aria-pressed={picked?.rowId === row.id && picked?.key === item.key} onClick={() => {
+              setTableOpen(false);
               if (item.key !== 'both') setComposition(true);
-              select(row.id, item.key);
+              setSelection({ rowId: row.id, key: item.key, grouping, openDetails: true });
             }}>{row.counts[item.key]}</button></td>)}
           <td>{formatDetectionPercent(row.counts.both, row.points.length)}</td>
         </tr>)}</tbody>
       </DataTableViewport>
-    </CollapsibleResultSection>
+    </ChartTableAction>
   </>;
 }

@@ -2308,6 +2308,16 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /**
+         * CompleteResultGroupCounts
+         * @description Matching stored rows by phenotype across all pages.
+         */
+        CompleteResultGroupCounts: {
+            /** Ad */
+            AD: number;
+            /** Nc */
+            NC: number;
+        };
         /** CompleteResultPageResponse */
         CompleteResultPageResponse: {
             /** Artifactkey */
@@ -2326,6 +2336,7 @@ export interface components {
             filters?: {
                 [key: string]: unknown;
             };
+            groupCounts: components["schemas"]["CompleteResultGroupCounts"];
             /** Items */
             items?: {
                 [key: string]: unknown;
@@ -2391,6 +2402,11 @@ export interface components {
              * @default unknown
              */
             abundanceScale: string;
+            /**
+             * Availablefeaturecount
+             * @description Distinct stored feature IDs in this revision, including retained KO zeros.
+             */
+            availableFeatureCount?: number | null;
             cohortSource?: components["schemas"]["VerifiedCohortSourceResponse"] | null;
             /** Datasetname */
             datasetName: string;
@@ -5688,7 +5704,10 @@ export type $defs = Record<string, never>;
 export interface operations {
     analysis_runs_api_analysis_runs_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Set false for navigation to omit stored matrix feature counts. Import counts are retained. */
+                includeFeatureCounts?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5702,6 +5721,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnalysisRunResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

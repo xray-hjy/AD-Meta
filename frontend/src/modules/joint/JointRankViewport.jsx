@@ -4,7 +4,6 @@ import CartesianEChart from '../../shared/charts/echarts/CartesianEChart';
 import useEChartContainerResize from '../../shared/charts/echarts/useEChartContainerResize';
 import { createHeatmapPreview } from '../../shared/charts/heatmap/heatmapPreview';
 import ChartViewportControls from '../../shared/charts/viewport/ChartViewportControls';
-import { CHART_NAVIGATION_PANEL_HEIGHT } from '../../shared/charts/viewport/navigation/chartNavigationLayout';
 import { jointImageExportMenu } from './jointImageExport';
 import { jointRankWindow, resizeJointRankWindow } from './jointRankWindow';
 import useJointResult from './useJointResult';
@@ -109,7 +108,6 @@ function rankPreview(data, colors, metric, background) {
 export function JointRankNavigation({ children, leadingControls, data, runKey, request, rankingKey, viewport, metric, background, colors,
   detailRows, onChange, onLocateRank, chartName = '关联点图', height = PLOT_HEIGHT, detailPreset = rankSpacingPreset, maxDetailRows, previewConfig }) {
   const [open, setOpen] = useState(false);
-  const [panelHeight, setPanelHeight] = useState(CHART_NAVIGATION_PANEL_HEIGHT);
   const panRemainder = useRef(0);
   const total = data.estimableCount;
   const { span, offset } = jointRankWindow(viewport, total);
@@ -151,17 +149,17 @@ export function JointRankNavigation({ children, leadingControls, data, runKey, r
   } : null;
   const canPan = { left: false, right: false, up: offset > 0, down: offset + span < total };
   const navigation = total > 1 ? {
-    open, onOpenChange: setOpen, onPanelHeightChange: setPanelHeight, stretch: true,
+    open, onOpenChange: setOpen, stretch: true, axis: 'y', style: { bottom: 48, right: 10 },
     preview, world: { width: 1, height: total }, visible: { x: 0, y: offset, width: 1, height: span },
     viewport: { width: 1, height }, canPan, ariaLabel: `${chartName}全局预览`,
     previewLabel: previewConfig?.label,
     previewShade: previewConfig?.shadeOutside,
     hint: snapshot.isError ? '预览加载失败。可收起后再次展开。' : !preview ? '正在读取完整名次范围…'
-      : previewConfig?.hint ?? '点击定位名次 · 摇杆纵向平移',
+      : previewConfig?.hint ?? '点击定位名次 · 上下拖动浏览区间',
     onNavigate: (_x, y) => navigate(y, span),
     onLocate: span === total && total > detailRows ? (_x, y) => locate(y) : undefined,
     onStep: (_x, y) => navigate(offset + y * Math.max(1, Math.round(span * .18)), span),
-    footer: maxDetailRows ? <RankJump total={total} onLocate={locate} /> : undefined,
+    footer: maxDetailRows || total > detailRows ? <RankJump total={total} onLocate={locate} /> : undefined,
     onPan: (_dx, dy) => {
       panRemainder.current += dy * span / height;
       const ranks = Math.trunc(panRemainder.current);
@@ -171,8 +169,7 @@ export function JointRankNavigation({ children, leadingControls, data, runKey, r
   } : null;
   return <div className="joint-rank-surface" data-detail-limit={maxDetailRows || undefined}>
     <ChartViewportControls zoom={zoom} navigation={navigation} leadingControls={leadingControls}>
-      {dock => <div className="joint-rank-surface__layout" data-preview-open={open && Boolean(navigation) || undefined}
-        style={{ '--joint-rank-preview-height': `${panelHeight}px` }}>
+      {dock => <div className="joint-rank-surface__layout" data-navigation-placement={navigation ? 'overlay' : undefined}>
         <div className="joint-rank-surface__plot" tabIndex={total > 1 ? 0 : undefined}
           role="group" aria-label={`${chartName}视口；方向键纵向平移`}
           onKeyDown={event => {

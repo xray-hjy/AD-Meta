@@ -4,7 +4,7 @@ import { CustomChart, HeatmapChart, ScatterChart } from 'echarts/charts';
 import { GridComponent, VisualMapComponent, TooltipComponent, DataZoomComponent } from 'echarts/components';
 import { SVGRenderer } from 'echarts/renderers';
 import { setPlatformAPI } from 'zrender/lib/core/platform';
-import { functionMatrixOption, geneTrackOption, coverageSensitivityOption, coverageOption } from './magFunctionOptions';
+import { functionBarOption, functionMatrixOption, geneTrackOption, coverageSensitivityOption, coverageOption } from './magFunctionOptions';
 import { functionalMatrixGeometry } from './magFunctionalGeometry';
 
 const matrix = { namespace: 'kofam_ko', valueKind: 'count', mags: [{ magId: 'M1', quality: { completenessPercent: 90, contaminationPercent: 1 } }, { magId: 'M2' }],
@@ -14,6 +14,14 @@ echarts.use([CustomChart, HeatmapChart, ScatterChart, GridComponent, VisualMapCo
 setPlatformAPI({ measureText: text => ({ width: String(text).length * 7 }) });
 
 describe('functional ECharts projections', () => {
+  it('keeps the ranking plot usable on mobile without capturing wheel gestures', () => {
+    const items = Array.from({ length: 30 }, (_, i) => ({ featureId: 'K0000' + i, carrierCount: i }));
+    const option = functionBarOption(items, { containerWidth: 300 });
+    expect(option.grid.left + option.grid.right).toBeLessThan(150);
+    expect(option.dataZoom).toEqual([expect.objectContaining({ type: 'slider', startValue: 0, endValue: 23 })]);
+    expect(option.series[0].data[0].value).toBe(0);
+    expect(functionBarOption(items.slice(0, 24)).dataZoom).toEqual([]);
+  });
   it('keeps coverage legends above the plot with consistent group colors, shapes and line styles', () => {
     const data = { items: [{ disease: 'AD', coveredFraction: .8, abundancePercent: .1, meanCoverage: 2 },
       { disease: 'NC', coveredFraction: .6, abundancePercent: .2, meanCoverage: 3 }] };

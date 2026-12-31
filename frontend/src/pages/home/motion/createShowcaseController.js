@@ -62,7 +62,7 @@ export function createShowcaseController({ page, story, host, chapters, onSelect
   });
   input = createWheelInput({ gallery, onAnchor: anchor, onBoundary: boundary, eligible(event) {
     if (disposed || event.ctrlKey || event.metaKey || event.defaultPrevented || !event.cancelable || !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)
-      || dialogOpen() || event.target.closest?.('input, textarea, select, [contenteditable="true"]')) return false;
+      || dialogOpen() || event.target.closest?.('.site-header, input, textarea, select, [contenteditable="true"]')) return false;
     // Select the chapter from the native position before deciding who owns
     // this event, even if the pending scroll animation frame has not run yet.
     paint();

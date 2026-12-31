@@ -12,7 +12,33 @@
   background: #f8fafc;
 }
 
-.heatmap-panel__toolbar-title { min-width: 0; }
+.heatmap-panel__toolbar-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  min-width: 0;
+  flex: 1 1 670px;
+}
+.heatmap-panel__zoom { min-width: 0; max-width: 100%; }
+.heatmap-panel__toolbar-title { min-width: 0; flex: 1 1 200px; }
+.heatmap-workspace,
+.heatmap-workspace > .chart-plain--document,
+.heatmap-view-panel,
+.heatmap-view-panel > .heatmap-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  min-width: 0;
+}
+.heatmap-workspace > .chart-plain--document { gap: 6px; }
+.heatmap-view-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.heatmap-view-controls > :is(.chart-info-strip, .heatmap-view-switch) { margin: 0; gap: 5px 8px; }
 .heatmap-panel__toolbar-title h3 { margin: 0; color: #24364b; font-size: 12px; font-weight: 750; }
 .heatmap-panel__toolbar-title span { display: block; margin-top: 2px; color: #64748b; font-size: 11px; }
 

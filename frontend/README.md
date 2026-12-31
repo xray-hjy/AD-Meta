@@ -96,7 +96,8 @@ src/shared/
 | 标题栏、图形样式和导出 | `ChartFrame` 提供工具栏和动作插槽，通过 `ChartStyleToolbar` 配置当前图表的字段。 |
 | 图像导出面板 | `ChartExportMenu` 统一提供 SVG / PNG、尺寸、清晰度和本机默认设置，通过工作区主题变量继承配色。 |
 | 视口控件 | `ChartViewportControls` 组合 `ChartZoomControls` 和 `ChartNavigationDock`。业务图表通过视口的 `showZoomToolbar` 和 `showNavigation` 独立控制缩放工具条与全局预览。 |
-| 全局预览交互 | `ChartNavigationDock` 统一小球、展开面板、摇杆和缩略图定位。`chartNavigationLayout` 按实际可用宽度计算预览尺寸，视口用剩余空间安置主图和滑块。 |
+| 全局预览交互 | `ChartNavigationDock` 悬停展开，移开收起，点击固定。在缩略图内滚轮缩放、拖动视野框定位。全图可见时停止缩小，主图滚轮用于页面滚动。拖动标题或用方向键移窗，双击标题归位。窗口内按 Esc 或点击收起按钮可关闭。 |
+| 按图形选择导航方式 | 丰度图的区间手柄随类别轴换向，全局预览同步主图方向。热图保留二维缩略图与视野框。树图、桑基图使用自身坐标定位，超长图以当前可见区域限制浮窗。普通滚轮保留页面滚动。 |
 | 基于相机的缩放浏览 | `ZoomableChartViewport` 把共享视口控件接到图表相机。 |
 | 树图注册 | `TreeEChart` 提供 ECharts 树图基础注册。物种模块维护分类树、桑基布局和钻取，MAG 模块维护功能树配置及自绘系统发育树。 |
 | ECharts 原生横向缩放 | `EChartDataZoomViewport` 对接单绘图区、单类别横轴的 `slider` 与 `inside`。缩放工具条、原生滑块和全局预览共用同一个范围。`nativeColumnWidth` 设置 1:1 的列宽，`formatRange` 可显示样本区间等业务文字。 |

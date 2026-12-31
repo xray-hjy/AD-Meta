@@ -6,7 +6,7 @@ export function LookupIcon() {
 }
 
 export default function EntityLookupDialog({ title, closeLabel = '关闭', searchLabel, placeholder, query, onQueryChange,
-  dialogRef, searchRef, onClose, filters, status, resultsRef, resultsLabel, busy, footer, children }) {
+  dialogRef, searchRef, onClose, filters, status, toolbar, resultsRef, resultsLabel, busy, footer, children }) {
   const headingId = useId();
   useEffect(() => {
     if (!dialogRef.current.open) dialogRef.current.showModal();
@@ -29,6 +29,7 @@ export default function EntityLookupDialog({ title, closeLabel = '关闭', searc
         {filters}
       </div>
       <div className="entity-lookup__status" aria-live="polite">{status}</div>
+      {toolbar}
       <div ref={resultsRef} className="entity-lookup__results" role="list" aria-label={resultsLabel} aria-busy={busy || undefined}>{children}</div>
       <footer className="entity-lookup__footer">{footer}</footer>
     </div>

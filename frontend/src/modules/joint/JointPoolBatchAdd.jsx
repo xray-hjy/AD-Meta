@@ -40,7 +40,7 @@ export default function JointPoolBatchAdd({ entries, label, recommended, chartId
   const { additions, alreadyInPool, unresolved } = useMemo(() => resolveBatch(text, lookups, existing), [text, lookups, existing]);
   const presets = [
     { key: 'recommended', title: '载入高检出模板', ids: recommended.slice(0, 6).map(item => item.featureId), caption: `全队列前 ${Math.min(recommended.length, 6)} 项` },
-    { key: 'plotted', title: '载入图表对象', ids: chartIds, caption: `图表 ${chartCount.toLocaleString('zh-CN')} 项 · 载入前 ${chartIds.length} 项` },
+    { key: 'plotted', title: '载入图表对象', ids: chartIds, caption: `前 ${chartIds.length} 项 / 共 ${chartCount.toLocaleString('zh-CN')} 项` },
   ];
   const updateText = (value, preset = null) => {
     setText(value);
@@ -63,7 +63,7 @@ export default function JointPoolBatchAdd({ entries, label, recommended, chartId
       <svg className="joint-pool-batch-trigger__chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true"><path d="m5 6 3 3 3-3" /></svg>
     </Popover.Trigger>
     <Popover.Portal><Popover.Positioner className="selection-positioner" align="end" sideOffset={8} positionMethod="fixed"
-      collisionPadding={{ top: 66, bottom: 16, left: 16, right: 16 }} style={theme}>
+      collisionPadding={12} collisionAvoidance={{ side: 'shift', align: 'shift' }} style={theme}>
       <Popover.Popup className="selection-count-popup selection-popup-transition joint-pool-batch" initialFocus={input} finalFocus={trigger}>
         <div className="selection-count-heading"><Popover.Title>批量添加{label}</Popover.Title>
           <Popover.Close type="button" aria-label="关闭批量添加">×</Popover.Close></div>

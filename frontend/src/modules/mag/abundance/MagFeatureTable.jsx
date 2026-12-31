@@ -35,7 +35,7 @@ export default function MagFeatureTable({ data, onSelect, pagination, page, desc
   poolIds, onAddToPool, onViewDistribution, ranks }) {
   const columns = MAG_COLUMNS.filter(column => column.key === 'magId' || visibleColumns.includes(column.key));
   if (adjustedByMag) columns.splice(visibleColumns.includes('taxonomy') ? 2 : 1, 0, ...ADJUSTED_COLUMNS);
-  return <DataTableViewport ariaLabel="MAG 候选列表，可横向滚动" className="mag-feature-table" resizable pagination={pagination} pageKey={page} description={description}>
+  return <DataTableViewport ariaLabel="MAG 候选列表，可横向滚动" className="mag-feature-table" pagination={pagination} pageKey={page} description={description}>
     <thead><tr>{columns.map(column => <th scope="col" key={column.key} className={column.key === 'magId' ? 'mag-feature-table__identity' : column.key === 'taxonomy' ? '' : 'mag-feature-table__numeric'}
       aria-label={column.accessible || [column.label, column.hint].filter(Boolean).join(' ')}>
       {column.label}{column.hint ? <> <span className="mag-feature-table__hint">{column.hint}</span></> : null}
@@ -51,12 +51,14 @@ export default function MagFeatureTable({ data, onSelect, pagination, page, desc
         return <td key={column.key} className={column.key === 'magId' ? 'mag-feature-table__identity' : column.key === 'taxonomy' ? '' : 'mag-feature-table__numeric'}>
           {column.key === 'magId' ? <>
             <button className="analysis-text-button" title={`点击查看 MAG 研究证据 · ${row.taxonomyName || '分类未解析'} · ${row.magId}`} onClick={() => onSelect(row.magId)}>{row.magId}</button>
-            {ranks?.[row.magId] > 0 && <span className="ranked-result-badge" title="当前图表口径下的全局排名">Top {ranks[row.magId].toLocaleString()}</span>}
-            {onViewDistribution && <div className="mag-candidate-row-actions">
-              <button type="button" className="analysis-button" aria-label={`查看 ${row.magId} 分布`} onClick={() => onViewDistribution(row.magId)}>分布</button>
-              <button type="button" className="analysis-button" disabled={poolIds.has(row.magId)} aria-label={`${poolIds.has(row.magId) ? '已入池' : '加入对象池'} ${row.magId}`}
-                onClick={() => onAddToPool(row.magId, row.taxonomyName)}>{poolIds.has(row.magId) ? '已入池' : '加入对象池'}</button>
-            </div>}
+            <div className="mag-candidate-row-actions">
+              {ranks?.[row.magId] > 0 && <span className="ranked-result-badge" title="当前图表口径下的全局排名">Top {ranks[row.magId].toLocaleString()}</span>}
+              {onViewDistribution && <>
+                <button type="button" className="analysis-button" aria-label={`查看 ${row.magId} 分布`} onClick={() => onViewDistribution(row.magId)}>分布</button>
+                <button type="button" className="analysis-button" disabled={poolIds.has(row.magId)} aria-label={`${poolIds.has(row.magId) ? '已入池' : '加入对象池'} ${row.magId}`}
+                  onClick={() => onAddToPool(row.magId, row.taxonomyName)}>{poolIds.has(row.magId) ? '已入池' : '加入对象池'}</button>
+              </>}
+            </div>
           </>
             : column.key === 'taxonomy' ? <>{row.taxonomyName || '未解析'}{row.taxonomyRank ? <small>（{RANK_LABELS[row.taxonomyRank] || row.taxonomyRank}级）</small> : null}</>
               : column.key === 'lengthBp' ? row.lengthBp?.toLocaleString('en-US') || '—' : number(row[column.key])}

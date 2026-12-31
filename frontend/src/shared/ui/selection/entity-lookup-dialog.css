@@ -56,23 +56,38 @@
 .entity-lookup__row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; padding: 11px 0; }
 .entity-lookup__row + .entity-lookup__row { border-top: 1px solid var(--color-border); }
 .entity-lookup__row:focus-visible { outline-offset: -2px; }
-.entity-lookup__identity { flex: 1 1 230px; min-width: 0; display: grid; gap: 5px; overflow-wrap: anywhere; }
+.entity-lookup__identity { flex: 1 1 150px; min-width: 0; display: grid; gap: 5px; overflow-wrap: anywhere; }
 .entity-lookup__identity small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text-muted); }
 .entity-lookup__row-end { display: grid; justify-items: end; gap: 5px; margin-inline-start: auto; }
 .entity-lookup__actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .entity-lookup__actions .analysis-button { min-height: 28px; font-size: 11px; }
 .entity-lookup__empty { display: flex; align-items: center; gap: 8px; padding: 10px 0; }
-.entity-lookup__footer > span { flex: 1 1 265px; }
+.entity-lookup__footer > span { flex: 1 1 265px; min-width: 0; overflow-wrap: anywhere; }
 .entity-lookup__footer .data-pagination.data-pagination { margin-inline-start: auto; }
 @media (max-width: 620px) {
   .entity-lookup__search { flex-basis: 100%; }
-  .entity-lookup__status-filters { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); }
+  .entity-lookup__status-filters { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .entity-lookup__status-filters > label:only-child { grid-column: 1 / -1; }
   .entity-lookup__status-filters label { flex-direction: column; align-items: stretch; gap: 4px; }
+  .entity-lookup__status-filters label:last-child:nth-child(3) { grid-column: 1 / -1; flex-direction: row; align-items: center; }
+  .entity-lookup__status-filters label:last-child:nth-child(3) .styled-select-trigger { flex: 1; min-width: 0; }
   .entity-lookup__status-filters .styled-select-trigger { inline-size: 100%; }
+}
+@media (min-width: 430px) and (max-width: 620px) {
+  .entity-lookup__status-filters:has(> label:last-child:nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .entity-lookup__status-filters label:last-child:nth-child(3) { grid-column: auto; flex-direction: column; align-items: stretch; }
 }
 @media (max-width: 520px) {
   .entity-lookup__header, .entity-lookup__filters, .entity-lookup__status, .entity-lookup__results, .entity-lookup__footer { padding-inline: 12px; }
   .entity-lookup__footer .data-pagination { flex-basis: 100%; }
   .entity-lookup__footer .data-pagination__picker { max-width: 100%; }
   .entity-lookup__footer .data-pagination.data-pagination button { min-width: 26px; padding-inline: 4px; }
+}
+@media (max-height: 610px) {
+  .entity-lookup__header, .entity-lookup__filters, .entity-lookup__footer { padding-block: 5px; row-gap: 4px; }
+  .entity-lookup__content { overflow: auto; }
+  .entity-lookup__results { min-height: 118px; }
+}
+@media (max-height: 400px) {
+  .entity-lookup__results { min-height: 84px; }
 }

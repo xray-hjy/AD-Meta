@@ -67,8 +67,14 @@ def _download_token(value: str) -> str:
 
 
 @router.get("", response_model=list[AnalysisRunResponse], response_model_exclude_none=True)
-def analysis_runs():
-    return list_analysis_runs()
+def analysis_runs(
+    include_feature_counts: bool = Query(
+        default=True,
+        alias="includeFeatureCounts",
+        description="Set false for navigation to omit stored matrix feature counts. Import counts are retained.",
+    ),
+):
+    return list_analysis_runs(include_feature_counts=include_feature_counts)
 
 
 @router.get(

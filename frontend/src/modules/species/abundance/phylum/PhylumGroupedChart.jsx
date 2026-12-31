@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import ZoomableGroupedBarChart from '../../../../shared/charts/bars/ZoomableGroupedBarChart';
+import BarComparisonView from '../../../../shared/charts/bars/BarComparisonView';
 import { adNcPaletteControl, applyAdNcPalette, isAdNcGroup, resolveAdNcPalette } from '../../../../shared/charts/palettes/adNcPalettes';
 import useChartStylePreferences from '../../../../shared/charts/appearance/useChartStylePreferences';
 
@@ -81,8 +81,8 @@ function PhylumGroupedChart({ data, featureKind = 'taxonomy', focusMax = null, s
   const formatValue = relative ? formatPercent : formatSource;
 
   const model = useMemo(() => ({
-    title: '门级组成', featureLabel: '分类', nameColumn: '分类名称',
-    items: items.map(item => ({ ...item, label: item.feature })),
+    title: isKo ? 'KO 功能组成' : '门级组成', featureLabel: isKo ? 'KO' : '分类', nameColumn: '分类名称',
+    items: items.map(item => ({ ...item, id: item.id ?? item.featureId ?? item.feature, label: item.feature })),
     series,
     barWidth: BAR_HEIGHT,
     rowGap: ROW_GAP,
@@ -91,7 +91,7 @@ function PhylumGroupedChart({ data, featureKind = 'taxonomy', focusMax = null, s
     formatValue,
     formatAxis: formatValue,
     abbreviateLabel,
-  }), [items, series, focusMax, relative, formatValue]);
+  }), [items, series, focusMax, relative, formatValue, isKo]);
 
   if (!items.length || !series.length) {
     return <div className="placeholder"><p>{isKo ? '暂无 KO 功能组成数据' : '暂无门级组成数据'}</p></div>;
@@ -132,10 +132,10 @@ function PhylumGroupedChart({ data, featureKind = 'taxonomy', focusMax = null, s
           </span>
         ) : null}
       </div>
-        <ZoomableGroupedBarChart
+        <BarComparisonView
           model={model}
           showDataTable={showDataTable}
-          showNavigation={isKo}
+          groupCounts={data?.semantics?.groupCounts}
           barStyleConfig={{ key: isKo ? 'function-composition' : 'species-phylum', preserveNonzero: true, scale: relative ? 100 : 1, suffix: relative ? '%' : '', paletteControl: groupControl }}
           exportConfig={{
             fileName: (isKo ? 'ko-composition' : 'phylum-composition') + (focusMax == null ? '-full' : `-focus-0-${focusMax * 100}pct`),

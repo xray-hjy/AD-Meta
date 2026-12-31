@@ -27,6 +27,16 @@ export function getTaxonomyViewportPolicy(mode) {
   return TAXONOMY_VIEWPORT_POLICY[mode] || TAXONOMY_VIEWPORT_POLICY.sunburst;
 }
 
+export function autoTaxonomyHeight(mode, { width, height }) {
+  if (!height || mode === 'sankey') return height;
+  const { minHeight, maxHeight } = getTaxonomyViewportPolicy(mode);
+  // A round plot gains no detail beyond its width. The treemap can use
+  // a landscape frame, while the radial tree needs space for leaf labels.
+  const limit = mode === 'treemap' ? Math.min(width * .64, 960)
+    : mode === 'radialtree' ? Math.min(width, 1060) : Math.min(width, 980);
+  return Math.max(minHeight, Math.floor(Math.min(height - (mode === 'sunburst' ? 72 : 136), limit, maxHeight)));
+}
+
 export const SUNBURST_LABEL_DISTANCE = 10;
 export const RADIAL_TREE_LABEL_FONT_SIZE = 12;
 

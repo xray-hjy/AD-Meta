@@ -47,9 +47,9 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 test('native slider and inside share the category axis; numeric slider retains positions with empty filtering', () => {
   const option = nativeGroupedBarOption({ model, option: groupedBarExportOption(model, {}, config), settings: { groupHover: true }, transposed: false,
     lineMode: false, plot: { left: 305, top: 42, width: 1000, height: 500 }, dimensions: { height: 700 }, range: { start: 40, end: 50 } });
-  expect(option.dataZoom[0]).toMatchObject({ type: 'slider', orient: 'horizontal', yAxisIndex: 0, start: 40, end: 50, filterMode: 'filter' });
+  expect(option.dataZoom[0]).toMatchObject({ type: 'slider', orient: 'vertical', yAxisIndex: 0, start: 40, end: 50, filterMode: 'filter' });
   expect(option.dataZoom[1]).toMatchObject({ type: 'inside', yAxisIndex: 0, zoomOnMouseWheel: 'alt', moveOnMouseMove: false });
-  expect(option.dataZoom[2]).toMatchObject({ type: 'slider', orient: 'vertical', xAxisIndex: 0, filterMode: 'empty', showDataShadow: false });
+  expect(option.dataZoom[2]).toMatchObject({ type: 'slider', orient: 'horizontal', xAxisIndex: 0, filterMode: 'empty', showDataShadow: false });
   expect(option.series[0].data).toHaveLength(872);
   expect(option.series[1].data[0]).toBeNull();
   expect(option.toolbox.feature.dataView.readOnly).toBe(true);
@@ -57,6 +57,13 @@ test('native slider and inside share the category axis; numeric slider retains p
   expect(option.xAxis[0].min({ min: .002, max: .003 })).toBe(0);
   expect(option.tooltip.trigger).toBe('item');
   expect(option.series[0].emphasis.focus).toBe('series');
+});
+
+test.each([[0, 1], [0, 4], [3, 10], [12, 19], [19, 20], [0, 20]])('inline slider ranks [%i, %i) match the inclusive chart categories', (from, to) => {
+  const track = { height: 30, bottom: 12 };
+  const range = categoryZoomRange({ x: 34 * from, width: 34 * (to - from) }, true, 20, track);
+  expect(Math.round(range.start * 19 / 100)).toBe(from);
+  expect(Math.round(range.end * 19 / 100)).toBe(to - 1);
 });
 
 test('camera intervals round-trip without dropping or reordering the collection', () => {
@@ -114,8 +121,8 @@ test('updates merge existing series and a single magicType action is not followe
   expect(engine.setOption.mock.calls.some(([, flags]) => flags?.notMerge)).toBe(false);
   expect(engine.option.animationDurationUpdate).toBe(320);
   fireEvent.click(screen.getByRole('button', { name: '交换横纵轴' }));
-  expect(engine.option.dataZoom[0]).toMatchObject({ xAxisIndex: 0, yAxisIndex: [] });
-  expect(engine.option.dataZoom[2]).toMatchObject({ xAxisIndex: [], yAxisIndex: 0 });
+  expect(engine.option.dataZoom[0]).toMatchObject({ orient: 'horizontal', xAxisIndex: 0, yAxisIndex: [] });
+  expect(engine.option.dataZoom[2]).toMatchObject({ orient: 'vertical', xAxisIndex: [], yAxisIndex: 0 });
   engine.setOption.mockClear(); engine.dispatchAction.mockClear();
   fireEvent.click(screen.getByRole('button', { name: '切换为折线图' }));
   expect(engine.dispatchAction.mock.calls.filter(([payload]) => payload.type === 'changeMagicType')).toHaveLength(1);
@@ -179,14 +186,20 @@ test('orientation and magic type preserve the interval; missing values and zero 
   fireEvent.click(screen.getByRole('button', { name: '交换横纵轴' }));
   expect(engine.option.dataZoom[0].xAxisIndex).toBe(0);
   expect(+surface().dataset.rangeStart).toBeCloseTo(before[0]); expect(+surface().dataset.rangeEnd).toBeCloseTo(before[1]);
-  fireEvent.click(screen.getByRole('button', { name: '切换为折线图' }));
+  const toLine = screen.getByRole('button', { name: '切换为折线图' });
+  expect(toLine).toHaveTextContent('折线图');
+  expect(toLine).toHaveAttribute('data-alternate-active', 'true');
+  fireEvent.click(toLine);
   expect(engine.dispatchAction).toHaveBeenCalledWith(expect.objectContaining({ type: 'changeMagicType', currentType: 'line' }));
   expect(surface()).toHaveAttribute('data-chart-type', 'line');
   expect(engine.option.series.every(series => series.type === 'line')).toBe(true);
   expect(engine.option.series[1].data[0]).toBeNull();
   expect(screen.getByRole('switch', { name: '圆角' })).toBeDisabled();
   expect(screen.getByRole('switch', { name: '分组标记' })).toBeDisabled();
-  fireEvent.click(screen.getByRole('button', { name: '切换为柱状图' }));
+  const toBar = screen.getByRole('button', { name: '切换为柱状图' });
+  expect(toBar).toHaveTextContent('柱状图');
+  expect(toBar).toHaveAttribute('data-alternate-active', 'false');
+  fireEvent.click(toBar);
   expect(surface()).toHaveAttribute('data-chart-type', 'bar');
   expect(+surface().dataset.rangeStart).toBeCloseTo(before[0]);
 });

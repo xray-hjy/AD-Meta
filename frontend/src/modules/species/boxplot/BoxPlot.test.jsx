@@ -57,7 +57,7 @@ function chartOption() {
 test('defaults to paginated independent facets while retaining all selected chart data', () => {
   render(<BoxPlot data={boxplotData} featureLabel="物种" />);
 
-  expect(screen.getByText(/共 12 个物种/)).toBeTruthy();
+  expect(screen.getByText('本页 1–6 / 12 个物种')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'log10(丰度 + 1)' })).toBeTruthy();
   expect(screen.getByRole('button', { name: '输入丰度' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'sqrt(丰度)' })).toBeTruthy();
@@ -75,6 +75,7 @@ test('defaults to paginated independent facets while retaining all selected char
   expect(option.series[1].data[0].sample).toBe('AD1');
   expect(screen.getByTestId('boxplot-outlier-tooltip').textContent).toContain('样本编号: AD1');
   fireEvent.click(screen.getByRole('button', { name: '下一页' }));
+  expect(screen.getByText('本页 7–12 / 12 个物种')).toBeTruthy();
   expect(chartOption().series[1].data[0].sample).toBe('AD7');
 });
 
@@ -99,6 +100,7 @@ test('switches among input, square-root and log views without changing selected 
 test('overview keeps the continuous slider and every selected species', () => {
   render(<BoxPlot data={boxplotData} />);
   fireEvent.click(screen.getByRole('button', { name: '共享纵轴总览' }));
+  expect(screen.queryByRole('navigation', { name: '物种分面分页' })).toBeNull();
   const option = chartOption();
   expect(option.xAxis.data).toHaveLength(12);
   expect(option.dataZoom.map(zoom => zoom.filterMode)).toEqual(['none', 'none']);

@@ -6,12 +6,12 @@ import { extendCategoricalPalette } from '../../../../shared/charts/palettes/cat
 import { numericHeatmapOption } from '../../../../shared/charts/heatmap/heatmapPresentation';
 
 export const PHYLUM_VIEWS = [
-  { key: 'grouped', name: '分组条形图', use: '逐门比较各组均值，聚焦低丰度门' },
-  { key: 'stacked', name: '分组堆叠柱状图', use: '每组一柱，比较组平均组成' },
-  { key: 'samples', name: '样本堆叠柱状图', use: '每样本一柱，查看个体组成与异质性' },
+  { key: 'grouped', name: '分组条形图', use: '比较各组均值，可聚焦低丰度门' },
+  { key: 'stacked', name: '分组堆叠柱状图', use: '每组一柱，对比各组的平均组成' },
+  { key: 'samples', name: '样本堆叠柱状图', use: '每个样本一柱，比较个体组成差异' },
   { key: 'heatmap', name: '门级丰度热图', use: '逐样本查看高低丰度与检出分布' },
-  { key: 'box', name: '分布箱线图', use: '选择单个门，查看零值、主体与极端值' },
-  { key: 'difference', name: '均值差点图', use: 'AD 均值减 NC 均值；描述方向和幅度' },
+  { key: 'box', name: '分布箱线图', use: '比较同一门的组间分布与离群点' },
+  { key: 'difference', name: '均值差点图', use: '查看 AD 与 NC 均值之差的方向和幅度' },
 ];
 const PALETTE = ['#0072B2', '#E69F00', '#009E73', '#CC79A7', '#56B4E9', '#D55E00', '#6b6b24', '#8b5cf6', '#0d9488', '#a85556'];
 const DIFFERENCE_BLUE = '#0072B2';

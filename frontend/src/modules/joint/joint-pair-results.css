@@ -1,4 +1,18 @@
 .joint-pair-view { min-width: 0; }
+.joint-pair-view .sheet-detail > .chart-frame__header::before { content: none; }
+.joint-pair-view .sheet-detail:has(> .chart-frame__controls) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+}
+.joint-pair-view .sheet-detail > .chart-frame__header { min-width: 0; overflow-wrap: anywhere; }
+.joint-pair-view .sheet-detail > .chart-frame__controls {
+  background: transparent;
+  border: none;
+  padding: 0;
+  align-self: start;
+}
+.joint-pair-view .sheet-detail > :not(.chart-frame__header, .chart-frame__controls) { grid-column: 1 / -1; min-width: 0; }
 
 .joint-pair-view--standalone {
   display: grid;

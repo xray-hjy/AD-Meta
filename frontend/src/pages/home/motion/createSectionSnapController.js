@@ -33,7 +33,15 @@ export function createSectionSnapController({ page, registry, reducedMotion = fa
   }
   function animate(top) {
     cancel();
-    if (reducedMotion || Math.abs(top - scrollY) < 2) { window.scrollTo({ top, behavior: 'instant' }); return; }
+    // Don't activate and animate every intervening carousel on a long jump.
+    const distance = Math.abs(top - scrollY);
+    if (reducedMotion || distance < 2 || distance > 2 * innerHeight) {
+      // A browser queues the scroll event after scrollTo. Do not snap onward
+      // to the other edge of a short section once the jump has landed.
+      navigating = distance >= 2;
+      window.scrollTo({ top, behavior: 'instant' });
+      return;
+    }
     const from = scrollY, start = performance.now();
     function tick(now) {
       if (disposed || blocked()) { cancel(); return; }

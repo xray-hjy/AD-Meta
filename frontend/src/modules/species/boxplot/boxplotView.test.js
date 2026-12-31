@@ -3,7 +3,7 @@ import { init, use as registerCharts } from 'echarts/core';
 import { BoxplotChart, ScatterChart, CustomChart } from 'echarts/charts';
 import { GridComponent, LegendComponent, TooltipComponent, DataZoomComponent, GraphicComponent } from 'echarts/components';
 import { SVGRenderer } from 'echarts/renderers';
-import { boxplotRanges, boxplotTable, buildBoxplotView, facetHeight, facetLayout, formatAbundance, outsidePoints } from './boxplotView';
+import { boxplotRanges, boxplotTable, buildBoxplotView, facetBounds, facetHeight, facetLayout, formatAbundance, outsidePoints } from './boxplotView';
 import { applyBoxStyle } from '../../../shared/charts/boxplot/boxStyle';
 
 registerCharts([BoxplotChart, ScatterChart, CustomChart, GridComponent, LegendComponent, TooltipComponent, DataZoomComponent, GraphicComponent, SVGRenderer]);
@@ -102,6 +102,35 @@ test('missing observations have no box and report effective versus scoped sample
   expect(option.xAxis[0].axisLabel.formatter('AD')).toBe('AD (n=0/20)');
   expect(option.graphic.find(entry => entry.id === 'detection-0').style.text).toContain('AD —');
   expect(option.graphic.find(entry => entry.id === 'zero-0').style.text).toContain('无有效数值');
+});
+
+test.each([270, 750, 2218])('the live chart keeps hit targets aligned without repeating the export title at %i px', width => {
+  const { columns, pageSize } = facetLayout(width);
+  const config = { ...model, columns, pageSize, width, unitNote: '输入单位未提供' };
+  const live = buildBoxplotView({ ...config, embedded: true });
+  const exported = buildBoxplotView(config);
+  expect(live.graphic.some(entry => entry.id === 'heading')).toBe(false);
+  expect(live.graphic.find(entry => entry.id === 'axis-note')).toMatchObject({ x: 0, style: { text: expect.stringContaining(config.unitNote) } });
+  expect(exported.graphic.find(entry => entry.id === 'heading').style.text).toContain('物种分面 · 第 1/');
+  const height = facetHeight(pageSize, columns, width, true);
+  expect(height).toBeLessThan(facetHeight(pageSize, columns, width));
+  live.grid.forEach((plot, index) => {
+    const bounds = facetBounds(index, columns, width, true);
+    expect(plot.top).toBeGreaterThan(bounds.top);
+    expect(plot.top + plot.height).toBeLessThan(bounds.top + bounds.height);
+    expect(bounds.top + bounds.height).toBeLessThanOrEqual(height);
+  });
+});
+
+test.each([[262, 284], [320, 330], [1070, 620]])('dialog labels and detection counts fit at %i by %i', (width, height) => {
+  const option = buildBoxplotView({ ...model, width, available: [item('empty', 0)], singleFacet: { preview: true, height } });
+  const note = id => option.graphic.find(entry => entry.id === id);
+  expect(option.legend.top + 24).toBeLessThanOrEqual(note('range-0').y);
+  const plot = option.grid[0];
+  expect(plot.height).toBeGreaterThan(80);
+  expect(note('detection-0').y).toBeGreaterThan(plot.top + plot.height);
+  expect(note('zero-0').style.text).toContain('箱体及箱须均为 0');
+  expect(note('zero-0').y + note('zero-0').style.lineHeight).toBeLessThanOrEqual(height);
 });
 
 test('responsive pagination and unreported sample counts do not fabricate zero sample sizes', () => {

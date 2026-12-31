@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import WorkspaceSheet from '../../../analysis/workspace/WorkspaceSheet';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/client';
 import AppShell from '../../../shared/layout/AppShell';
 import MainWorkspace from '../../../shared/layout/MainWorkspace';
@@ -42,7 +44,15 @@ export default function MagWorkspacePage({ datasets = [], onDatasetChange, onDom
   const [detailMag, setDetailMag] = useState(restored.detailMag || '');
   const [detailContext, setDetailContext] = useState({});
   const [heatmapCandidate, setHeatmapCandidate] = useState(restored.heatmapCandidate || '');
-  const [view, setView] = useState(MAG_VIEWS.some(item => item.key === restored.view) ? restored.view : 'features');
+  const [params, setParams] = useSearchParams();
+  const requestedView = params.get('magView') || restored.view;
+  const view = MAG_VIEWS.some(item => item.key === requestedView) ? requestedView : 'features';
+  function setView(key) {
+    if (key === view) return;
+    const next = new URLSearchParams(params);
+    next.set('magView', key);
+    setParams(next);
+  }
   const [showAdjusted, setShowAdjusted] = useState(false);
   useEffect(() => { try { sessionStorage.removeItem('admeta:evidence:mag-return'); } catch { /* Optional browser storage. */ } }, []);
   const [release, setRelease] = useState(restored.release || '');
@@ -63,6 +73,8 @@ export default function MagWorkspacePage({ datasets = [], onDatasetChange, onDom
     retry: (failureCount, error) => failureCount < 1 && error instanceof ApiError && ['timeout', 'network'].includes(error.kind),
   });
   const audit = overview.data?.provenance;
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersId = useId();
   const research = useFeatureSelection('mag', audit?.dataFingerprint, 'research');
   const linkedResults = Object.values(audit?.communityResults || (release ? {} : cohortEntry?.communityResults) || {});
   const cohortDatasets = datasets.filter(item => linkedResults.some(result => result.datasetSlug === item.slug));
@@ -92,7 +104,16 @@ export default function MagWorkspacePage({ datasets = [], onDatasetChange, onDom
     ncSamples: audit.groupCounts.NC,
   } : null;
   const { releaseRuns, activeRun } = magReleaseSelection(releases.data?.items || [], release, audit);
+  const changeDataset = (slug, destination) => {
+    const linked = linkedResults.find(result => result.datasetSlug === slug);
+    onDatasetChange?.(slug, destination ? { ...linked, ...destination } : linked);
+  };
+  const navigation = {
+    featureKind: 'mag', datasets: cohortDatasets, charts: views, activeChart: view,
+    onDomainChange, onDatasetChange: changeDataset, onChartChange: setView,
+  };
   const topbar = <TopBar
+    navigation={navigation}
     featureKind="mag"
     summary={summary}
     workspaceSubtitle="MAG 解析"
@@ -112,7 +133,7 @@ export default function MagWorkspacePage({ datasets = [], onDatasetChange, onDom
     </section>
     <section className="sidebar-section"><div className="sidebar-section__header"><h3 className="sidebar-heading">分析模块</h3></div>
       <AnalysisDomainNav datasets={cohortDatasets} featureKind="mag" activeDomainKey="mag"
-        onDatasetChange={slug => onDatasetChange?.(slug, linkedResults.find(result => result.datasetSlug === slug))} onDomainChange={onDomainChange} />
+        onDatasetChange={changeDataset} onDomainChange={onDomainChange} />
     </section>
     <section className="sidebar-section sidebar-section--navigation"><h3 className="sidebar-heading">分析导航</h3>
       <ChartNav charts={views} activeChart={view} featureKind="mag" onChange={setView} />
@@ -127,30 +148,42 @@ export default function MagWorkspacePage({ datasets = [], onDatasetChange, onDom
       {overview.data && !overview.data.capabilities?.metabolism && <span><i className="mag-readiness__dot" aria-hidden="true" />待接入：MAG 层面的 KO / CAZyme 等结果</span>}
     </div>
   </aside>;
-  return <AppShell tone="mag" topbar={topbar} sidebar={sidebar} main={<MainWorkspace chartKey="mag">
-    <div className="analysis-workspace-stack mag-workspace">
+  return <AppShell tone="mag" compactNavigation topbar={topbar} sidebar={sidebar} main={<MainWorkspace chartKey="mag">
+    <div className="analysis-workspace-stack mag-workspace" data-view={view}>
       {cohorts.error || (cohorts.isSuccess && !activeDataset) ? <ErrorState message={cohorts.error?.message || '尚未导入 MAG 原文件。请复制 raw 数据并执行队列导入。'} onRetry={cohorts.refetch} /> : overview.error ? <ErrorState message={overview.error.message} onRetry={overview.refetch} /> : <>
-        <MagDatasetDescription key={`data-${release}`} provenance={audit} capabilities={overview.data?.capabilities} cohort={cohortEntry} pending={overview.isPending || overview.isPlaceholderData} />
-        <MagProcessingFlow key={`flow-${audit?.dataFingerprint}`} provenance={audit} capabilities={overview.data?.capabilities}
-          onNavigate={target => { setView(target); requestAnimationFrame(() => resultsStart.current?.scrollIntoView?.({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })); }}
-          onCommunityNavigate={onDatasetChange ? link => onDatasetChange(link.datasetSlug, link) : undefined} />
-        <div ref={resultsStart} className="mag-results-anchor" />
-        {SAMPLE_SCOPED_VIEWS.has(view) && <section className="mag-filter-panel"><MagSampleScopeForm value={scope} options={overview.data?.options} onApply={setScope} />
-          <ChartContextBar label="筛选口径" summary={<span>当前丰度阈值 &gt; {scope.abundanceThresholdPercent}%</span>}>
-            <p>阈值用于统计超过该值的样本比例或 MAG 数量。原始丰度和组间检验沿用当前样本范围，年龄、性别和批次筛选均作用于这一范围。</p>
-          </ChartContextBar>
-        </section>}
+        <WorkspaceSheet source={<>
+            <MagDatasetDescription inline key={`data-${release}`} provenance={audit} capabilities={overview.data?.capabilities} cohort={cohortEntry} pending={overview.isPending || overview.isPlaceholderData}>
+              <MagProcessingFlow key={`flow-${audit?.dataFingerprint}`} provenance={audit} capabilities={overview.data?.capabilities}
+                onNavigate={target => { setView(target); requestAnimationFrame(() => resultsStart.current?.scrollIntoView?.({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })); }}
+                onCommunityNavigate={onDatasetChange ? link => onDatasetChange(link.datasetSlug, link) : undefined} />
+            </MagDatasetDescription>
+            <div ref={resultsStart} className="mag-results-anchor" />
+          </>} scope={SAMPLE_SCOPED_VIEWS.has(view) && <section className="mag-filter-panel">
+            <button type="button" className="mag-filter-panel__toggle" aria-controls={filtersId} aria-expanded={filtersOpen} onClick={() => setFiltersOpen(open => !open)}>
+              样本筛选<span>{audit ? `${audit.sampleCount} 个样本 · ` : ''}阈值 &gt; {scope.abundanceThresholdPercent}%</span>
+              <span aria-hidden="true" className="mag-data-card__chevron">⌄</span>
+            </button>
+            <div id={filtersId} className="mag-filter-panel__fields">
+              <MagSampleScopeForm value={scope} options={overview.data?.options} onApply={setScope} />
+              <ChartContextBar label="筛选口径" summary={<span>当前丰度阈值 &gt; {scope.abundanceThresholdPercent}%</span>}>
+                <p>阈值用于统计超过该值的样本比例或 MAG 数量。原始丰度和组间检验沿用当前样本范围，年龄、性别和批次筛选均作用于这一范围。</p>
+              </ChartContextBar>
+            </div>
+          </section>}>
         {SAMPLE_SCOPED_VIEWS.has(view) && audit?.warnings.filter(w => w.includes('全部为 100%') || w.includes('少于 2')).map(w => <p className="mag-inline-notice" key={w}>{w}</p>)}
         {!audit ? <MagWorkspaceLoading view={view} message="正在准备 MAG 数据与样本范围…" /> : <>
-        <MagWorkspaceResults key={JSON.stringify([scope, audit.dataFingerprint])} overview={overview.data} scope={scope} view={view} setView={setView} selectedMag={selectedMag} setSelectedMag={setSelectedMag}
+        {views.some(item => item.key === view && item.status === 'planned')
+          ? <ErrorState message="当前分析版本缺少此视图所需的数据，请切换版本或选择其他视图。" />
+          : <MagWorkspaceResults key={JSON.stringify([scope, audit.dataFingerprint])} overview={overview.data} scope={scope} view={view} setView={setView} selectedMag={selectedMag} setSelectedMag={setSelectedMag}
           onDetail={(id, context = {}) => { setDetailContext(context); setDetailMag(id); }} heatmapCandidate={heatmapCandidate} onHeatmapCandidate={setHeatmapCandidate} onScopeChange={setScope}
-          showAdjusted={showAdjusted} setShowAdjusted={setShowAdjusted} research={research} />
+          showAdjusted={showAdjusted} setShowAdjusted={setShowAdjusted} research={research} />}
         {detailMag && <MagDetailDrawer key={`${audit.dataFingerprint}:${detailMag}`} magId={detailMag} overview={overview.data} scope={scope} onClose={() => setDetailMag('')}
           initialTab={detailContext.tab || (restored.detailMag === detailMag ? restored.detailTab : 'abundance')}
           initialFeatureId={detailContext.featureId || ''} initialNamespace={detailContext.namespace || 'kofam_ko'}
           onEvidenceOpen={detailTab => { try { sessionStorage.setItem('admeta:evidence:mag-return', JSON.stringify({ datasetKey: activeDataset, release: audit.dataFingerprint, scope, selectedMag, detailMag, heatmapCandidate, view, detailTab })); } catch { /* Navigation still works. */ } }}
           onNavigate={(next, id) => { setSelectedMag(id); if (next === 'heatmap') setHeatmapCandidate(id); setView(next); setDetailMag(''); }} />}
         </>}
+        </WorkspaceSheet>
       </>}
     </div>
   </MainWorkspace>} />;

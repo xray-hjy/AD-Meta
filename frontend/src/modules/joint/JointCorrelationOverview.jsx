@@ -105,7 +105,7 @@ export default function JointCorrelationOverview({ overview, groups, activeBin, 
       <div className="joint-correlation-overview__swatches" aria-label="计数色阶">
         {legend.map(count => <span key={count}><i style={{ backgroundColor: paint(count) }} />{countText(count)}</span>)}
       </div>
-      {style.identity && <span className="joint-correlation-overview__identity"><i aria-hidden="true" />{EQUAL_LABEL}</span>}
+      <span className="joint-correlation-overview__identity" data-visible={style.identity}><i aria-hidden="true" />{EQUAL_LABEL}</span>
     </div>}
     <div className="joint-correlation-figure">
       <CartesianEChart {...resize} option={option} notMerge style={{ height: '100%' }} ariaLabel={TITLE} showDataTable={false}

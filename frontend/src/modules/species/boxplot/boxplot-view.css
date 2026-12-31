@@ -1,42 +1,185 @@
-.boxplot-settings,
-.community-chart-section > .result-section__body > .chart-frame__disclosure:has(+ .chart-frame__content > .boxplot-chart > .boxplot-settings) {
-  background: color-mix(in srgb, var(--workspace-accent-soft) 42%, var(--color-surface, #fff));
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  padding: 12px;
-}
 .boxplot-settings {
-  margin-bottom: 16px;
+  container: boxplot-tools / inline-size;
+  padding-block: 8px;
+  color: var(--color-text-muted);
 }
-.community-chart-section > .result-section__body > .chart-frame__disclosure:has(+ .chart-frame__content > .boxplot-chart > .boxplot-settings) {
-  border-bottom: 0;
-  border-radius: 8px 8px 0 0;
-  margin-bottom: 0;
-  padding-bottom: 8px;
+.boxplot-view-controls,
+.boxplot-view-controls > label,
+.boxplot-view-controls__field,
+.boxplot-pagination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
 }
-.chart-frame__disclosure + .chart-frame__content > .boxplot-chart > .boxplot-settings {
-  border-top: 0;
-  border-radius: 0 0 8px 8px;
-  padding-top: 8px;
+.boxplot-view-controls {
+  gap: 6px 12px;
+  color: var(--color-text-muted);
+  font-size: 12px;
 }
-.boxplot-view-controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 12px 0 8px; font-size: 12px; color: var(--color-text-muted); }
-.boxplot-view-controls label, .boxplot-view-controls__field { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.boxplot-settings .boxplot-view-controls { margin: 0; }
-.boxplot-display-status { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; color: var(--color-text-muted); font-size: 11px; }
+.boxplot-view-controls .sliding-choice-group--compact { gap: 2px; padding: 2px; }
+.boxplot-view-controls .chart-chip { min-height: 28px; padding: 3px 7px; transform: none; }
+.boxplot-view-controls > label > .styled-select-trigger { min-height: 34px; }
+.boxplot-pagination { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.boxplot-pagination > span { white-space: nowrap; }
+.boxplot-display-status { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 11px; }
 .boxplot-view-note { margin: 8px 0 0; color: var(--color-text-muted); font-size: 12px; line-height: 1.7; }
-.boxplot-pagination { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--color-text-muted); }
+
+/* Keep the visible range with the page controls, including on wrapped lines. */
+@container boxplot-tools (max-width: 1290px) {
+  .boxplot-pagination { flex: 1 1 auto; justify-content: space-between; }
+  .boxplot-view-controls > label { flex: 1 1 auto; }
+  .boxplot-view-controls > label > .styled-select-trigger { flex: 1; }
+}
+@container boxplot-tools (max-width: 960px) {
+  .boxplot-view-controls__field { flex: 1 0 100%; }
+  .boxplot-chart__transforms { flex: 1; }
+  .boxplot-view-controls .chart-chip { flex: 1 0 auto; }
+}
+@container boxplot-tools (max-width: 610px) {
+  .boxplot-settings .boxplot-view-controls {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .boxplot-settings .boxplot-view-controls > :not(label) { grid-column: 1/-1; }
+  .boxplot-view-controls__field > span { display: none; }
+  .boxplot-view-controls > label { display: grid; gap: 3px; }
+  .boxplot-view-controls > label:only-of-type { grid-column: 1/-1; grid-template-columns: auto 1fr; }
+  .boxplot-view-controls > label > .styled-select-trigger { min-height: 36px; min-width: 0; width: 100%; padding-inline: 6px; }
+  .boxplot-pagination { margin-inline-start: 0; }
+}
+@container boxplot-tools (max-width: 305px) {
+  .boxplot-settings .boxplot-view-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .boxplot-view-controls > label:nth-of-type(3) { grid-column: 1/-1; grid-template-columns: auto 1fr; }
+}
+
+/* A single, flat action strip for the enlarged chart. */
+.chart-facet-dialog:has(.boxplot-dialog-controls) {
+  --dialog-inset: clamp(10px, 2vw, 18px);
+  width: min(1210px, calc(100vw - 16px));
+}
+.chart-facet-dialog:has(.boxplot-dialog-controls) .chart-facet-dialog__content { container: boxplot-dialog / inline-size; }
+.chart-facet-dialog:has(.boxplot-dialog-controls) .chart-frame__header {
+  padding: 12px 58px 8px var(--dialog-inset);
+  min-height: 50px;
+  background: transparent;
+  border: 0;
+}
+.chart-facet-dialog:has(.boxplot-dialog-controls) .chart-frame__header::before, .chart-facet-dialog:has(.boxplot-dialog-controls) .chart-style-toolbar__title { display: none; }
+.chart-facet-dialog:has(.boxplot-dialog-controls) .chart-frame__title { font-size: clamp(14px, 2vw, 16px); }
+.chart-facet-dialog:has(.boxplot-dialog-controls) .chart-frame__content { padding-inline: var(--dialog-inset); }
+.chart-facet-dialog:has(.boxplot-dialog-controls) .result-section__bar--toolbar {
+  margin-inline: var(--dialog-inset);
+  padding: 0 0 8px;
+  background: transparent;
+  border-bottom: 1px solid var(--color-border-soft);
+}
+.chart-facet-dialog:has(.boxplot-dialog-controls) .chart-frame__action-strip--fill {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.chart-facet-dialog:has(.boxplot-dialog-controls) .chart-frame__style-slot { display: contents; }
+.chart-facet-dialog:has(.boxplot-dialog-controls) .chart-frame__style-slot > .chart-style-toolbar {
+  flex: 1 1 500px;
+  width: auto;
+  gap: 4px 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.chart-facet-dialog:has(.boxplot-dialog-controls) .chart-frame__style-slot > .chart-style-toolbar > .chart-palette-select { max-width: 192px; }
+.chart-facet-dialog:has(.boxplot-dialog-controls) .chart-palette-select__trigger { min-height: 32px; }
+.chart-facet-dialog:has(.boxplot-dialog-controls) .chart-frame-actions { margin-inline-start: auto; }
+@container boxplot-dialog (max-width: 734px) {
+  .chart-facet-dialog:has(.boxplot-dialog-controls) .chart-frame__action-strip--fill {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .chart-facet-dialog:has(.boxplot-dialog-controls) .chart-frame__style-slot > .chart-style-toolbar, .chart-facet-dialog:has(.boxplot-dialog-controls) .boxplot-dialog-controls { display: contents; }
+  .chart-facet-dialog:has(.boxplot-dialog-controls) .boxplot-chart__transforms { grid-column: 1/-1; }
+  .chart-facet-dialog:has(.boxplot-dialog-controls) .boxplot-chart__transforms .chart-chip { flex-grow: 1; }
+  .chart-facet-dialog:has(.boxplot-dialog-controls) .boxplot-dialog-controls > label, .chart-facet-dialog:has(.boxplot-dialog-controls) .chart-frame__style-slot > .chart-style-toolbar > .chart-palette-select {
+    grid-column: span 2;
+    flex-wrap: nowrap;
+    min-width: 0;
+    max-width: none;
+  }
+  .chart-facet-dialog:has(.boxplot-dialog-controls) .boxplot-dialog-controls > label:only-of-type { display: flex; grid-column: span 2; }
+  .chart-facet-dialog:has(.boxplot-dialog-controls) .boxplot-dialog-controls > label > .styled-select-trigger { flex: 1; min-width: 0; }
+  .chart-facet-dialog:has(.boxplot-dialog-controls) .chart-palette-select__trigger { gap: 4px; }
+  .chart-facet-dialog:has(.boxplot-dialog-controls) .chart-frame__style-slot > .chart-style-toolbar .chart-palette-select__swatch { min-width: 22px; max-width: 38px; }
+  .chart-facet-dialog:has(.boxplot-dialog-controls) .chart-style-switch { min-height: 34px; justify-content: start; padding-inline: 0; gap: 2px; }
+  .chart-facet-dialog:has(.boxplot-dialog-controls) .chart-style-toolbar__action { min-height: 34px; }
+  .chart-facet-dialog:has(.boxplot-dialog-controls) .chart-frame-actions { grid-column: 3/-1; }
+}
+@container boxplot-dialog (min-width: 735px) and (max-width: 1160px) {
+  .boxplot-dialog-controls { flex: 1 1 100%; }
+  .boxplot-dialog-controls .boxplot-chart__transforms { flex: 1; }
+  .boxplot-dialog-controls .boxplot-chart__transforms > button { flex: 1; }
+  .boxplot-dialog-controls > label { flex: 0 1 32%; }
+  .boxplot-dialog-controls > label > .styled-select-trigger { flex: 1; }
+}
+/* A short landscape screen has room beside the plot, not above it. */
+@media (min-width: 620px) and (max-height: 540px) {
+  .chart-facet-dialog:has(.boxplot-dialog-controls) { --dialog-inset: 10px; }
+  .chart-facet-dialog:has(.boxplot-dialog-controls) .chart-facet-dialog__content { max-height: calc(100dvh - 16px); }
+  .chart-facet-dialog:has(.boxplot-dialog-controls) .chart-frame__header { min-height: 42px; padding-block: 4px; }
+  .chart-facet-dialog:has(.boxplot-dialog-controls) .chart-facet-dialog__close { top: 4px; }
+  .chart-facet-dialog:has(.boxplot-dialog-controls) .community-chart-section {
+    --chart-disclosure-gap: 0px;
+    display: grid;
+    grid-template-columns: 320px minmax(0, 1fr);
+    align-items: center;
+  }
+  .chart-facet-dialog:has(.boxplot-dialog-controls) .result-section__bar--toolbar {
+    container: boxplot-dialog / inline-size;
+    margin-block: 8px;
+    padding-block: 0;
+    border: 0;
+  }
+  .boxplot-dialog-controls .boxplot-chart__transforms .chart-chip { font-size: 11px; padding-inline: 1px; }
+}
+@media (max-width: 660px) {
+  .boxplot-view-controls .chart-chip { min-height: 34px; padding-inline: 3px; flex: 1 0 auto; }
+}
+@media (max-width: 360px) {
+  .boxplot-view-controls .boxplot-chart__transforms .chart-chip { font-size: 11px; padding-inline: 1px; }
+}
 .boxplot-export-status { margin: 8px; font-size: 12px; color: var(--color-text-muted); }
+.boxplot-feature-name { width: clamp(180px, 22vw, 320px); white-space: normal; overflow-wrap: anywhere; }
+.boxplot-feature-name summary,
+.boxplot-research .data-table-viewport summary {
+  cursor: pointer;
+  margin-inline-start: 14px;
+  list-style-position: outside;
+}
+.boxplot-feature-name > div { margin-top: 5px; color: var(--color-text-muted); font-size: 12px; }
 .boxplot-research-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0; font-size: 12px; color: var(--color-text-muted); }
-.boxplot-research-provenance { margin: 10px 0; font-size: 12px; line-height: 1.7; }
-.boxplot-research-provenance summary { cursor: pointer; }
-.boxplot-research-provenance dl { display: grid; grid-template-columns: minmax(70px, 100px) minmax(0, 1fr); gap: 4px 12px; }
+.boxplot-research-provenance { margin: 4px 0; font-size: 12px; line-height: 1.7; }
+.boxplot-research-provenance summary {
+  cursor: pointer;
+  padding-block: 6px;
+  font-weight: 600;
+  color: var(--workspace-accent);
+}
+.boxplot-research-provenance dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 12px;
+  margin: 4px 0;
+}
+.boxplot-research-provenance dt { color: var(--color-text-muted); }
 .boxplot-research-provenance dd { margin: 0; overflow-wrap: anywhere; }
 .boxplot-research .data-table-viewport :is(th, td) { font-size: 11px; padding-inline: 8px; }
 .boxplot-research .data-table-viewport th { white-space: normal; }
 .boxplot-research .data-table-viewport :is(th, td):first-child { width: 190px; min-width: 170px; max-width: 230px; white-space: normal; overflow-wrap: anywhere; }
-.boxplot-research .data-table-viewport summary { cursor: pointer; }
 .boxplot-research-identity { margin-top: 6px; color: var(--color-text-muted); font-size: 10px; line-height: 1.6; }
 @media (max-width: 600px) {
-  .boxplot-view-controls { gap: 10px; }
-  .boxplot-view-controls label { min-width: 0; }
+  .boxplot-research-provenance summary { padding-block: 9px; }
 }

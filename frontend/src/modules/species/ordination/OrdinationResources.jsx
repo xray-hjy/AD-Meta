@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import ClientDataTable from '../../../shared/data-display/ClientDataTable';
-import ResultDisclosure from '../../../shared/data-display/ResultDisclosure';
+import ResultAction from '../../../shared/data-display/ResultAction';
 
 function percent(value) {
   return value == null || !Number.isFinite(Number(value)) ? '—' : `${(Number(value) * 100).toFixed(2)}%`;
@@ -10,7 +10,7 @@ function Table({ ariaLabel, columns, rows }) {
   const [open, setOpen] = useState(false);
   if (!rows?.length) return null;
   return (
-    <ResultDisclosure className="ordination-resources__detail result-section--table" title={`${ariaLabel}（${rows.length} 项）`} open={open} onToggle={event => setOpen(event.currentTarget.open)}>
+    <ResultAction kind="stats" className="result-section--table" title={`${ariaLabel}（${rows.length} 项）`} open={open} onOpenChange={setOpen}>
       {open ? (
         <ClientDataTable
           ariaLabel={`${ariaLabel}，可滚动`}
@@ -24,7 +24,7 @@ function Table({ ariaLabel, columns, rows }) {
           <thead><tr>{columns.map(column => <th key={column.key} scope="col">{column.label}</th>)}</tr></thead>
         </ClientDataTable>
       ) : null}
-    </ResultDisclosure>
+    </ResultAction>
   );
 }
 
@@ -37,8 +37,7 @@ export default function OrdinationResources({ data, axes = [1, 2] }) {
   const eigen = resources.eigenDiagnostics || [];
   if (!componentSummary.length && !loadings.length && !dispersion.length && !eigen.length) return null;
   return (
-    <section className="ordination-resources" aria-label="排序分析解释资源">
-      <h4>计算解释资源</h4>
+    <>
       {pca ? <>
         <Table ariaLabel="主成分解释率" rows={componentSummary} columns={[
           { key: 'component', label: '主成分' },
@@ -64,6 +63,6 @@ export default function OrdinationResources({ data, axes = [1, 2] }) {
           { key: 'positiveExplainedVarianceRatio', label: '正轴解释率', format: percent },
         ]} />
       </>}
-    </section>
+    </>
   );
 }

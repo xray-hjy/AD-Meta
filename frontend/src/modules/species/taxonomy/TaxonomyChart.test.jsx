@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { vi } from 'vitest';
 import { ColorVisionProvider } from '../../../shared/accessibility/ColorVisionContext';
 import TaxonomyChart from './TaxonomyChart';
@@ -82,6 +82,40 @@ const sunburstPayload = [
 
 beforeEach(() => {
   mockEChartsProps.mockClear();
+});
+
+test.each(['treemap', 'sunburst', 'radialtree', 'sankey'])('%s 搜索定位后收起列表，键盘焦点返回搜索框', mode => {
+  const sankey = mode === 'sankey';
+  render(<TaxonomyChart data={sankey ? sankeyPayload : sunburstPayload} mode={mode} />);
+  const search = screen.getByRole('searchbox', { name: '查找分类名称或路径' });
+  fireEvent.change(search, { target: { value: sankey ? 'firmicutes' : 'bacteroidota' } });
+  const results = screen.getByRole('region', { name: '分类查找结果' });
+  fireEvent.click(within(results).getAllByRole('button')[0]);
+  expect(results).not.toBeInTheDocument();
+  expect(search).toHaveValue('');
+  expect(search).toHaveFocus();
+  expect(screen.getByLabelText('分类定位')).toHaveTextContent(sankey ? '已高亮桑基节点' : 'Bacteroidota');
+});
+
+test('可定位第 30 项以后的分类，修改检索词会回到首屏', () => {
+  const data = Array.from({ length: 35 }, (_, i) => ({ name: `Taxon_${i + 1}`, value: 35 - i }));
+  render(<TaxonomyChart data={data} mode="treemap" />);
+  const search = screen.getByRole('searchbox', { name: '查找分类名称或路径' });
+  const query = value => fireEvent.change(search, { target: { value } });
+  const results = () => within(screen.getByRole('region', { name: '分类查找结果' }));
+  query('Taxon');
+  expect(results().getByRole('status')).toHaveTextContent('1–30');
+  fireEvent.click(results().getByRole('button', { name: '下一页' }));
+  expect(results().getByRole('status')).toHaveTextContent('31–35');
+  expect(results().getAllByRole('button', { name: /^Taxon_/ })).toHaveLength(5);
+  query('Taxon_');
+  expect(results().getByRole('status')).toHaveTextContent('1–30');
+  query('Taxon_99');
+  expect(results().getByRole('status')).toHaveTextContent('没有匹配');
+  query('Taxon');
+  fireEvent.click(results().getByRole('button', { name: '下一页' }));
+  fireEvent.click(results().getByRole('button', { name: /^Taxon_35 ·/ }));
+  expect(screen.getByLabelText('分类定位')).toHaveTextContent('Taxon_35');
 });
 
 test('keeps treemap lineage colors through drill-down and reordering', () => {

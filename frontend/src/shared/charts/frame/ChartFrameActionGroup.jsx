@@ -53,6 +53,9 @@ export default function ChartFrameActionGroup({ actions = [], ariaLabel = 'å›¾è¡
             {ICON_PATHS[action.icon] || ICON_PATHS.export}
           </svg>}
           {action.text ? <span>{action.text}</span> : null}
+          {action.id === 'chart-type' && <svg className="chart-type-switch" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M3 7h17l-4-4M21 17H4l4 4" />
+          </svg>}
         </button>
       ))}
     </div>

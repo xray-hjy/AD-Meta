@@ -6,18 +6,3 @@
   width: 100%;
   height: 100%;
 }
-
-.ordination-resources {
-  min-width: 0;
-}
-
-.ordination-resources h4 {
-  margin: 0 0 var(--space-2);
-  font-size: var(--font-size-sm);
-}
-
-.ordination-resources__detail summary {
-  cursor: pointer;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-}

@@ -1,17 +1,15 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ChartNavigationDock from '../viewport/navigation/ChartNavigationDock';
-import { CHART_NAVIGATION_PANEL_HEIGHT, chartNavigationLayout } from '../viewport/navigation/chartNavigationLayout';
 import useEChartNavigationPreview from './useEChartNavigationPreview';
 
 import { navigatePageChart, pageChartGeometry } from '../viewport/pageChartGeometry';
 
 export default function EChartPageNavigation({ chart, enabled = true, previewKey, ariaLabel, actions, minTopVisibleHeight = 60 }) {
   const [geometry, setGeometry] = useState(null);
-  const [panelHeight, setPanelHeight] = useState(CHART_NAVIGATION_PANEL_HEIGHT);
-  const [preferredOpen, setPreferredOpen] = useState(null);
+  const [open, setOpen] = useState(false);
   const showDock = enabled || Boolean(actions);
-  const preview = useEChartNavigationPreview(chart, enabled, previewKey);
+  const preview = useEChartNavigationPreview(chart, enabled && open, previewKey);
   useEffect(() => {
     if (!showDock || !chart || chart.isDisposed()) return undefined;
     const surface = chart.getDom();
@@ -37,26 +35,25 @@ export default function EChartPageNavigation({ chart, enabled = true, previewKey
   }, [chart, showDock]);
   if (!showDock || !chart || !geometry || geometry.visible.height < 60 || geometry.visible.width < 60) return null;
   const { world, visible, clip, rect } = geometry;
-  const availableWidth = clip.right - clip.left;
-  const layout = chartNavigationLayout({ width: availableWidth });
-  const open = preferredOpen ?? (layout.placement === 'side');
-  const dockHeight = enabled && open ? panelHeight + 16 : 60;
-  const minimumVisibleHeight = Math.max(visible.y <= 1 ? minTopVisibleHeight : 60, dockHeight);
-  const needsRoom = visible.height < minimumVisibleHeight;
-  const anchorRight = clip.right - rect.right >= layout.panelWidth + 16 ? clip.right : Math.min(clip.right, rect.right);
+  if (visible.y <= 1 && visible.height < minTopVisibleHeight) return null;
   const navigate = (x, y) => navigatePageChart(chart.getDom(), x, y);
   const canPan = { left: visible.x > 1, right: visible.x + visible.width < world.width - 1,
     up: geometry.rect.top < clip.top - 1, down: geometry.rect.bottom > clip.bottom + 1 };
-  return createPortal(<ChartNavigationDock world={world} visible={visible} preview={preview} ariaLabel={ariaLabel}
-    actions={actions} showPreview={enabled} open={open} onOpenChange={setPreferredOpen} onPanelHeightChange={setPanelHeight}
-    viewport={visible} canPan={canPan} onNavigate={navigate}
-    onPan={(dx, dy) => {
-      const next = pageChartGeometry(chart.getDom()).visible;
-      navigate(next.x + dx, next.y + dy);
-    }}
-    hint="视野框跟随页面滚动"
-    style={{ position: 'fixed', right: window.innerWidth - anchorRight + 8,
-      bottom: window.innerHeight - Math.min(clip.bottom, rect.bottom) + 8, zIndex: 24,
-      width: Math.min(layout.panelWidth, availableWidth - 16), visibility: needsRoom ? 'hidden' : undefined }} />,
-  document.fullscreenElement || document.body);
+  // A long Sankey scrolls with the page. The floating dock's drag bounds are
+  // the visible portion of the chart, including in fullscreen and horizontal scroll.
+  return createPortal(<div data-navigation-placement="overlay" style={{
+    position: 'fixed', pointerEvents: 'none', zIndex: 24,
+    left: Math.max(clip.left, rect.left), top: Math.max(clip.top, rect.top),
+    width: visible.width, height: visible.height,
+  }}>
+    <ChartNavigationDock world={world} visible={visible} preview={preview} ariaLabel={ariaLabel}
+      stretch={world.height > world.width * 1.5 || world.width > world.height * 3}
+      actions={actions} showPreview={enabled} open={open} onOpenChange={setOpen}
+      viewport={visible} canPan={canPan} onNavigate={navigate}
+      onPan={(dx, dy) => {
+        const next = pageChartGeometry(chart.getDom()).visible;
+        navigate(next.x + dx, next.y + dy);
+      }}
+      hint="视野框跟随页面滚动" />
+  </div>, document.fullscreenElement || document.body);
 }

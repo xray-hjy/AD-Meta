@@ -31,4 +31,35 @@
 .joint-pool-batch__input > textarea:focus-visible { outline: 2px solid var(--control-soft); border-color: var(--control-accent); }
 .joint-pool-batch__summary .joint-pool-batch__unmatched { max-height: 70px; overflow: auto; overflow-wrap: anywhere; }
 .joint-pool-batch .selection-count-actions > .analysis-button { min-height: 34px; }
+@media (max-width: 520px), (max-height: 480px) {
+  .joint-pool-batch.selection-count-popup { padding: 10px; }
+  .joint-pool-batch :is(.selection-count-heading, .joint-pool-batch__description, .joint-pool-batch__templates) { margin-block: 0 6px; }
+  .joint-pool-batch__input > textarea { height: 80px; min-height: 62px; }
+  .joint-pool-batch .selection-count-actions {
+    position: sticky;
+    bottom: -10px;
+    margin-top: 0;
+    padding-block: 8px;
+    background: var(--color-bg-panel);
+  }
+}
 @media (pointer: coarse) { .joint-pool-batch .selection-count-actions > .analysis-button { min-height: 40px; } }
+
+/* The panel may sit above its trigger on short displays. Keep the input
+   and actions in separate rows so editing never disappears behind a footer. */
+.joint-pool-batch.selection-count-popup { max-height: calc(100dvh - 24px); }
+@media (max-height: 480px) and (min-width: 510px) {
+  .joint-pool-batch.selection-count-popup {
+    width: min(550px, 100vw - 24px);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 12px;
+  }
+  .joint-pool-batch .selection-count-heading { grid-column: 1 / -1; margin: 0; }
+  .joint-pool-batch .joint-pool-batch__description { grid-column: 1; margin: 0; }
+  .joint-pool-batch .joint-pool-batch__templates { grid-column: 1; grid-template-columns: 1fr; margin: 0; }
+  .joint-pool-batch__input { grid-column: 2; grid-row: 2 / 4; grid-template-rows: auto 1fr; }
+  .joint-pool-batch__input > textarea { height: 100%; }
+  .joint-pool-batch .joint-pool-batch__summary { margin: 0; }
+  .joint-pool-batch .selection-count-actions { position: static; align-self: end; }
+}

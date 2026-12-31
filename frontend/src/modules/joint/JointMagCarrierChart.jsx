@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react';
-import ZoomableGroupedBarChart from '../../shared/charts/bars/ZoomableGroupedBarChart';
+import BarComparisonView from '../../shared/charts/bars/BarComparisonView';
 import { CATEGORY_SIZE } from '../../shared/charts/bars/groupedBarNativeOption';
 import { escapeTooltipText } from '../../shared/lib/tooltipHtml';
 import { jointImageExportMenu } from './jointImageExport';
@@ -8,18 +8,19 @@ import { formatMagQuality, shortCarrierLabel } from './jointMagCarriers';
 const BAR_STYLE = {
   key: 'joint-evidence-carriers',
   singleColor: '#376b90',
-  integerValues: true,
+  integerValues: true, foldable: true,
   allowGroupMarkers: false,
   allowLine: false,
-  mapPreferences: preferences => ({ ...preferences, values: preferences.values ?? preferences.labels }),
+  mapPreferences: preferences => ({ ...preferences, values: preferences.values ?? preferences.labels ?? false }),
 };
 const formatRank = rank => rank.toLocaleString('zh-CN');
 
-function MagRankJump({ total, transposed, visible, onRange }) {
+function MagRankJump({ total, transposed, visible, onRange, onFocusIndex }) {
   const locate = event => {
     event.preventDefault();
     const rank = Number(new FormData(event.currentTarget).get('rank'));
     if (!Number.isInteger(rank) || rank < 1 || rank > total) return;
+    onFocusIndex(rank - 1);
     const worldLength = total * CATEGORY_SIZE;
     const span = transposed ? visible.width : visible.height;
     const start = Math.max(0, Math.min((rank - 1) * CATEGORY_SIZE, worldLength - span));
@@ -69,9 +70,8 @@ export default function JointMagCarrierChart({ items, koId, revision, carrierId,
   }), [koId, revision]);
 
   return <div className="joint-mag-chart" ref={chartRegion}>
-    <p className="joint-aux-note">按注释基因数降序。拖动浏览区间，点击条形查看基因注释。</p>
-    <ZoomableGroupedBarChart model={model} barStyleConfig={BAR_STYLE} exportConfig={exportConfig}
-      initialScale={items.length > 20 ? 1 : undefined} showDataTable={false}
+    <BarComparisonView model={model} barStyleConfig={BAR_STYLE} exportConfig={exportConfig}
+      actionLabel="查看基因注释" initialScale={items.length > 20 ? 1 : undefined} showDataTable={false}
       renderFooter={MagRankJump} footerProps={{ total: items.length }}
       onSelect={id => {
         const row = items.find(item => item.magId === id);

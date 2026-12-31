@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSidebar } from '../../shared/layout/SidebarContext';
 import { ReferenceLink } from '../evidence-links/EvidenceLink';
 import { getNavigationSections } from '../catalog/analysisDomains';
 
@@ -60,6 +61,10 @@ function ChartLabel({ chart }) {
 }
 
 export default function ChartNav({ charts, activeChart, featureKind, onChange, onPrefetch }) {
+  const sidebar = useSidebar();
+  const nav = useRef(null);
+  const pending = useRef();
+  const prefetch = useRef(onPrefetch);
   const groupedCharts = useMemo(() => groupCharts(charts), [charts]);
   const navigationSections = useMemo(() => getNavigationSections(featureKind), [featureKind]);
   const activeGroup = groupedCharts.find(group =>
@@ -76,7 +81,44 @@ export default function ChartNav({ charts, activeChart, featureKind, onChange, o
       next.add(activeGroupKey);
       return next;
     });
-  }, [activeGroupKey]);
+  }, [activeGroupKey, activeChart]);
+
+  const activeGroupOpen = expandedGroups.has(activeGroupKey);
+  useEffect(() => {
+    if (!sidebar || sidebar.collapsed || sidebar.mobile) return;
+    const current = nav.current.querySelector('[aria-current="page"]');
+    const container = nav.current.closest('.sidebar');
+    if (!current || !container) return;
+    const { top, bottom } = current.getBoundingClientRect();
+    const bounds = container.getBoundingClientRect();
+    if (top < bounds.top) container.scrollTop += top - bounds.top - 8;
+    else if (bottom > bounds.bottom) container.scrollTop += bottom - bounds.bottom + 8;
+  }, [activeChart, activeGroupOpen, sidebar]);
+
+  useEffect(() => { prefetch.current = onPrefetch; }, [onPrefetch]);
+  useEffect(() => () => clearTimeout(pending.current), [featureKind, activeChart]);
+
+  function chartEvents(key) {
+    const cancel = () => clearTimeout(pending.current);
+    return {
+      onClick() {
+        cancel();
+        sidebar?.showResults(sidebar.mobile || activeChart === key);
+        onChange(key);
+      },
+      onMouseEnter() {
+        cancel();
+        if (onPrefetch && !navigator.connection?.saveData) {
+          pending.current = setTimeout(() => prefetch.current?.(key), 120);
+        }
+      },
+      onMouseLeave: cancel,
+      onFocus() {
+        cancel();
+        if (!navigator.connection?.saveData) onPrefetch?.(key);
+      },
+    };
+  }
 
   function toggleGroup(key) {
     setExpandedGroups(current => {
@@ -100,9 +142,7 @@ export default function ChartNav({ charts, activeChart, featureKind, onChange, o
           aria-disabled={disabled}
           aria-current={activeChart === chart.key ? 'page' : undefined}
           title={disabled ? chart.requirement || `${chart.label}：规划中` : undefined}
-          onClick={() => onChange(chart.key)}
-          onMouseEnter={() => onPrefetch?.(chart.key)}
-          onFocus={() => onPrefetch?.(chart.key)}
+          {...chartEvents(chart.key)}
         >
           <ChartLabel chart={chart} />
           <span className="nav-item-hint">{chartIsDisabled(chart) && chart.requirement ? chart.requirement : chart.subtitle}</span>
@@ -136,9 +176,7 @@ export default function ChartNav({ charts, activeChart, featureKind, onChange, o
                 aria-disabled={chartIsDisabled(chart)}
                 aria-current={activeChart === chart.key ? 'page' : undefined}
                 title={chartIsDisabled(chart) ? chart.requirement || `${chart.label}：规划中` : undefined}
-                onClick={() => onChange(chart.key)}
-                onMouseEnter={() => onPrefetch?.(chart.key)}
-                onFocus={() => onPrefetch?.(chart.key)}
+                {...chartEvents(chart.key)}
               >
                 <ChartLabel chart={chart} />
                 <span className="nav-item-hint">{chartIsDisabled(chart) && chart.requirement ? chart.requirement : chart.subtitle}</span>
@@ -151,7 +189,7 @@ export default function ChartNav({ charts, activeChart, featureKind, onChange, o
   }
 
   return (
-    <nav className="nav-list" aria-label="图表导航">
+    <nav className="nav-list" ref={nav} aria-label="图表导航">
       {navigationSections.map(section => {
         const entries = sectionEntries(groupedCharts, section);
         if (entries.length === 0) return null;

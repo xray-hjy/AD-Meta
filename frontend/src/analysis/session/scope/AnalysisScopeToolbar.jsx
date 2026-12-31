@@ -41,6 +41,7 @@ export default function AnalysisScopeToolbar({
   featureLabel,
   supportedScopes = DEFAULT_SUPPORTED_SCOPES,
   controls = EMPTY_CONTROLS,
+  primaryParameterKeys = null,
   scopeRequirement = '',
   scopeDescription,
   analysisPolicy = null,
@@ -50,6 +51,8 @@ export default function AnalysisScopeToolbar({
   onChange,
 }) {
   const descriptionId = useId();
+  const advancedId = useId();
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const externalParameters = Boolean(renderDraftControls);
   const [query, setQuery] = useState('');
   const [onlySelected, setOnlySelected] = useState(false);
@@ -180,13 +183,14 @@ export default function AnalysisScopeToolbar({
     </div>
   );
 
-  const parameterFields = parameterControls.length ? (
-    <div className="projection-controls__parameters" aria-label="科学筛选参数">
-      {parameterControls.map(control => {
+  const renderFields = (fields, primary = false) => fields.length ? (
+    <div className={primary ? 'projection-controls__quick' : 'projection-controls__parameters'} role="group"
+      aria-label={primary ? '常用参数' : '科学筛选参数'}>
+      {fields.map(control => {
         const value = draftParameters[control.key] ?? control.defaultValue;
         return (
           <label key={control.key}>
-            <span>{control.label}<small aria-hidden="true">{control.purpose === 'display' ? '显示设置' : '分析筛选'}</small></span>
+            <span>{control.label}{!primary && <small aria-hidden="true">{control.purpose === 'display' ? '显示设置' : '分析筛选'}</small>}</span>
             {control.input === 'select' ? (
               <StyledSelect
                 aria-label={control.label}
@@ -212,6 +216,10 @@ export default function AnalysisScopeToolbar({
       })}
     </div>
   ) : null;
+  const primary = primaryParameterKeys ? parameterControls.filter(control => primaryParameterKeys.includes(control.key)) : [];
+  const remaining = parameterControls.filter(control => !primary.includes(control));
+  const collapsible = primary.length > 0 && remaining.length > 0;
+  const changed = remaining.filter(control => (draftParameters[control.key] ?? control.defaultValue) !== control.defaultValue);
 
   const scopeHint = !initializing && !currentScopeSupported ? (
     <p className="projection-controls__notice">
@@ -304,6 +312,7 @@ export default function AnalysisScopeToolbar({
   if (renderDraftControls) {
     const validation = validateAnalysisScope(resolvedPolicy, draftScope, samples);
     return renderDraftControls({
+      appliedScopeLabel: scopeLabel(scope),
       scopeFields,
       scopeDetails: <>{scopeStatus}{samplePicker}{subsetPicker}</>,
       scope: draftScope,
@@ -314,13 +323,21 @@ export default function AnalysisScopeToolbar({
   }
 
   return (
-    <div className="projection-controls">
+    <div className="projection-controls" data-quick={collapsible || undefined}>
       <div className="projection-controls__primary">
         {scopeFields}
         {showTopN ? <AnalysisTopNControl control={topNControl} value={topN} featureLabel={featureLabel} disabled={initializing}
           onChange={next => commit(scope, next)} /> : null}
+        {collapsible && <>
+          {renderFields(primary, true)}
+          <button type="button" className="analysis-button projection-controls__advanced-toggle" aria-expanded={advancedOpen}
+            aria-controls={advancedId} onClick={() => setAdvancedOpen(current => !current)}>
+            高级参数{changed.length > 0 && <span>已调整 {changed.length} 项</span>}
+            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
+          </button>
+        </>}
       </div>
-      {parameterFields}
+      {collapsible ? <div id={advancedId} hidden={!advancedOpen}>{renderFields(remaining)}</div> : renderFields(parameterControls)}
       {scopeHint}
       {(scopeChanged || samplePicker || subsetPicker) && scopeStatus}
       {samplePicker}

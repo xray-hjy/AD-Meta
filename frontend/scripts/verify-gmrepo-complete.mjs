@@ -90,8 +90,8 @@ try {
   assert((await readFile(path.join(output, 'primary-ecdf.svg'), 'utf8')).includes('n=122'));
   await page.goto(`${base}/analysis/abundance?run=ad-nc-community-metaphlan4-2026-10-16&dataset=ad-nc-species&chart=species`);
   const complete = page.locator('.complete-results');
-  await complete.locator('summary').waitFor({ timeout: 60000 });
-  if (await complete.getAttribute('open') === null) await complete.locator('summary').click();
+  const resultsButton = page.getByRole('button', { name: '完整结果与下载' });
+  if (!await complete.isVisible()) await resultsButton.click({ timeout: 60000 });
   const speciesId = mapped.primaryStatistic.genus.speciesFeatureIds[0];
   await complete.getByRole('textbox', { name: '完整结果搜索' }).fill(speciesId);
   await complete.getByRole('button', { name: '查询完整结果', exact: true }).click();

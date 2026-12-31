@@ -178,6 +178,6 @@ export function JointPairPlot({ data, view, log, scatter, onSampleSelect, focuse
   } }), [focusedSample, onSampleSelect]);
   return <CollapsibleResultSection title={title} collapsible={false} stackStyleControls={Boolean(scatter)} className="joint-pair-plot" actions={actions}>
     <CartesianEChart key={`${viewKey}:${view}:${log}:${detectedOnly}`} option={option} replaceMerge={['series']} {...chartResize}
-      frameActions showDataTable={false} ariaLabel={title} exportConfig={exportConfig} onEvents={events} style={{ height: 338 }} />
+      frameActions showDataTable={false} ariaLabel={title} exportConfig={exportConfig} onEvents={events} style={{ height: scatter ? 'clamp(338px, 44dvh, 510px)' : 'clamp(338px, 38dvh, 420px)' }} />
   </CollapsibleResultSection>;
 }

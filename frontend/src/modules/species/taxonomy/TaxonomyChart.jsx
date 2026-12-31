@@ -1,3 +1,4 @@
+import { WorkspaceSlot } from '../../../shared/charts/frame/WorkspaceSlots';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as Slider from '@radix-ui/react-slider';
 import TaxonomyViewport from './TaxonomyViewport';
@@ -14,6 +15,7 @@ import {
 } from './TaxonomyRenderers';
 import useAvailableViewport from '../../../shared/charts/viewport/useAvailableViewport';
 import {
+  autoTaxonomyHeight,
   getTaxonomyViewportPolicy,
   RADIAL_TREE_LABEL_FONT_SIZE,
   RADIAL_TREE_LABEL_LINE_HEIGHT,
@@ -32,7 +34,8 @@ import { ALL_OTHER, preciseTaxonomy, radialTaxonomyModel, taxonomyIndex, taxonom
 import { ZoomIcon } from '../../../shared/charts/viewport/ChartZoomControls';
 import { ChartStyleControl } from '../../../shared/charts/appearance/ChartStyleToolbar';
 import useChartStylePreferences from '../../../shared/charts/appearance/useChartStylePreferences';
-import ResultDisclosure from '../../../shared/data-display/ResultDisclosure';
+import ChartSupplement from '../../../shared/charts/frame/ChartSupplement';
+import ResultAction from '../../../shared/data-display/ResultAction';
 import DataTableViewport from '../../../shared/data-display/DataTableViewport';
 import PaginationControls from '../../../shared/data-display/PaginationControls';
 import '../../../shared/charts/viewport/chart-zoom.css';
@@ -583,6 +586,31 @@ function CanvasSizeSlider({ dimension, label = `画布${dimension}`, min, max, v
   </div>;
 }
 
+const MATCH_PAGE_SIZE = 30;
+
+function TaxonomyMatches({ matches, expandable, onLocate }) {
+  const [page, setPage] = useState(1);
+  const pageCount = Math.ceil(matches.length / MATCH_PAGE_SIZE);
+  const current = Math.min(page, pageCount || 1);
+  const start = (current - 1) * MATCH_PAGE_SIZE;
+  const nodes = matches.slice(start, start + MATCH_PAGE_SIZE);
+  return <div className="taxonomy-explorer__matches" role="region" aria-label="分类查找结果">
+    <p role="status">{matches.length
+      ? <>匹配 {matches.length} 个节点{pageCount > 1 && `，显示第 ${start + 1}–${start + nodes.length} 项`}。{expandable
+        ? '选择 Other 可展开对应分支。' : '聚合内成员可从 Other 的详情或下方完整结果查询查看。'}</>
+      : '没有匹配的分类节点，请尝试更短的名称或路径。'}</p>
+    {nodes.length > 0 && <div className="taxonomy-explorer__match-list" key={current}>
+      {nodes.map(node => <button key={node.id || node.name} type="button"
+        onClick={event => onLocate(node, event.detail === 0)}>
+        <span>{node.fullPath || node.label || node.name}</span>
+        <span>· {preciseTaxonomy(node.value)}</span>
+      </button>)}
+    </div>}
+    {pageCount > 1 && <PaginationControls compact ariaLabel="分类查找结果分页" page={current}
+      pageCount={pageCount} onPageChange={setPage} />}
+  </div>;
+}
+
 function TaxonomyChart({ data, mode = 'sunburst', projection = null }) {
   const { colorBlindFriendly } = useColorVision();
   const chartRef = useRef(null);
@@ -603,6 +631,7 @@ function TaxonomyChart({ data, mode = 'sunburst', projection = null }) {
   const highlightOnReturn = treemapPreferences.values.highlightOnReturn ?? true;
   const [selectedNode, setSelectedNode] = useState(null);
   const [search, setSearch] = useState('');
+  const searchRef = useRef(null);
   const [manualHeight, setManualHeight] = useState(0);
   const [manualSankeyWidth, setManualSankeyWidth] = useState(0);
   const [verticalHeight, setVerticalHeight] = useState(null);
@@ -618,11 +647,17 @@ function TaxonomyChart({ data, mode = 'sunburst', projection = null }) {
   const [sankeyChart, setSankeyChart] = useState(null);
   const [treeChart, setTreeChart] = useState(null);
   const [cameraReset, setCameraReset] = useState(0);
-  const treePreview = useEChartNavigationPreview(treeChart);
+  const [treePreviewOpen, setTreePreviewOpen] = useState(false);
   const isTree = mode === 'treemap' || mode === 'radialtree';
   const [status, setStatus] = useState('');
   const [memberPage, setMemberPage] = useState(1);
   const hostRef = useRef(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  useEffect(() => {
+    const sync = () => setFullscreen(document.fullscreenElement === hostRef.current);
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
   const rawTree = useMemo(() => {
     if (Array.isArray(data)) return data;
     if (Array.isArray(data?.tree)) return data.tree;
@@ -640,7 +675,9 @@ function TaxonomyChart({ data, mode = 'sunburst', projection = null }) {
   const semantics = useMemo(() => taxonomySemantics(projection, indexed.total || (data?.nodes || []).filter(node => node.depth === 0).reduce((sum, node) => sum + Number(node.value || 0), 0)), [projection, indexed.total, data?.nodes]);
   const heightMinimum = mode === 'radialtree' ? viewportPolicy.minHeight : MIN_MANUAL_HEIGHT;
   const heightLimit = mode === 'sankey' ? viewportPolicy.maxCanvasHeight : MAX_MANUAL_HEIGHT;
-  const height = manualHeight || viewportSize.height;
+  // Bound automatic sizing only. Reserve room for the footer and, for
+  // navigable trees, the zoom controls. A flow diagram retains its full depth.
+  const height = manualHeight || autoTaxonomyHeight(mode, viewportSize);
   const heightSetting = Math.min(heightLimit, Math.max(heightMinimum, Math.round(height || 0)));
   const inspect = node => { setSelectedNode(node); setMemberPage(1); };
   const changeOtherExpansion = (selection, node = null) => {
@@ -695,7 +732,8 @@ function TaxonomyChart({ data, mode = 'sunburst', projection = null }) {
       const chart = sankeyInstanceRef.current;
       chart?.dispatchAction?.({ type: 'downplay', seriesIndex: 0 });
       chart?.dispatchAction?.({ type: 'highlight', seriesIndex: 0, name: node.name });
-      locateSankeyNode(chart, node.name);
+      // Closing the search list shifts the canvas. Locate against the new layout.
+      window.requestAnimationFrame(() => locateSankeyNode(sankeyInstanceRef.current, node.name));
       setStatus('已高亮桑基节点并定位页面；节点详情位于完整画布下方。'); return;
     }
     if (indexed.byId.has(node.id)) { setFocusId(node.id); setSunburstView('overview'); setStatus(`已聚焦：${node.fullPath}`); }
@@ -778,9 +816,12 @@ function TaxonomyChart({ data, mode = 'sunburst', projection = null }) {
     ? JSON.stringify([projection?.datasetRevision, semantics.scope, focusId, allOtherExpanded ? 'all' : otherExpansion]) : null;
   const exportNote = `当前导出范围：${focused?.fullPath || (sunburstView === 'others' ? 'Others 组成明细' : '完整分类范围')}；${semantics.sampleCount || '未知'} 个样本；${semantics.unit}${mode === 'sankey' || radialModel ? `；${expansionNote || '已合并长尾分类'}` : ''}`;
   const searchQuery = search.trim().toLowerCase();
-  const availableNodes = mode === 'sankey' ? sankeyModel?.nodes ?? [] : radialModel && searchQuery
-    ? indexed.entries.concat(radialModel.visible.filter(node => !indexed.entries.includes(node))) : indexed.entries;
-  const matches = searchQuery ? availableNodes.filter(node => `${node.fullPath || ''} ${node.label || node.name}`.toLowerCase().includes(searchQuery)) : [];
+  const matches = useMemo(() => {
+    if (!searchQuery) return [];
+    const nodes = mode === 'sankey' ? sankeyModel?.nodes ?? [] : radialModel
+      ? [...new Set([...indexed.entries, ...radialModel.visible])] : indexed.entries;
+    return nodes.filter(node => `${node.fullPath || ''} ${node.label || node.name}`.toLowerCase().includes(searchQuery));
+  }, [mode, indexed, radialModel, sankeyModel, searchQuery]);
   const adjustsWidth = mode === 'sankey' && sankeyVertical;
   const sankeyCanvasConstraints = useMemo(
     () => resolveSankeyCanvasConstraints({
@@ -1174,6 +1215,7 @@ function TaxonomyChart({ data, mode = 'sunburst', projection = null }) {
     sunburstLayout, sunburstView, treeData, treemapData, semantics, indexed.byId]);
 
   const displayOption = useMemo(() => labelsVisible ? option : withoutTaxonomyLabels(option), [labelsVisible, option]);
+  const treePreview = useEChartNavigationPreview(treeChart, isTree && treePreviewOpen, displayOption);
 
   if (!option) {
     return <div className="placeholder"><p>暂无分类层级数据</p></div>;
@@ -1245,14 +1287,99 @@ function TaxonomyChart({ data, mode = 'sunburst', projection = null }) {
     });
   };
 
+  const searchField = (
+    <label className="taxonomy-explorer__search">查找分类<input ref={searchRef} type="search" aria-label="查找分类名称或路径" value={search} onChange={event => setSearch(event.target.value)} placeholder="完整名称或分类路径" /></label>
+  );
+  const settings = (
+    <section className="taxonomy-explorer__settings" aria-label="图形操作与显示设置">
+      <div className="chart-zoom-toolbar taxonomy-explorer__controls" role="toolbar" aria-label="分类层级图操作">
+        <div className="chart-zoom-toolbar__fit taxonomy-explorer__control-group" role="group" aria-label="图形导航">
+          <button type="button" onClick={restore}>
+            <ZoomIcon kind="fit" />
+            恢复全图
+          </button>
+          {mode !== 'sankey' ? <button type="button" disabled={!focused && sunburstView === 'overview'} onClick={() => {
+            if (mode === 'radialtree') returnToRadialParent();
+            else if (mode === 'treemap') returnToTreemapParent();
+            else if (sunburstView === 'others') { setSunburstView('overview'); setFocusId(''); }
+            else setFocusId(focused?.parentId || '');
+          }}>返回上一级</button> : null}
+        </div>
+        {mode === 'sankey' ? <div className="taxonomy-explorer__control-group" role="group" aria-label="画布间距">
+          <button type="button" disabled={spacing <= .8} onClick={() => setSpacing(value => Math.max(.8, value - .2))}>紧凑画布</button>
+          <button type="button" disabled={spacing >= 1.6} onClick={() => setSpacing(value => Math.min(1.6, value + .2))}>展开画布</button>
+          <span className="taxonomy-explorer__spacing">阅读间距 {Math.round(spacing * 100)}%</span>
+        </div> : null}
+        <div className="chart-zoom-toolbar__fit taxonomy-explorer__control-group" role="group" aria-label="显示选项">
+          <button type="button" aria-pressed={labelsVisible} onClick={() => setLabelsVisible(value => !value)}>{labelsVisible ? '隐藏标签' : '显示标签'}</button>
+          {mode === 'treemap' ? <ChartStyleControl field={TREEMAP_RETURN_HIGHLIGHT} value={highlightOnReturn}
+            onChange={(key, value) => {
+              treemapPreferences.update(key, value);
+              if (!value) setTreemapReturnId('');
+            }} /> : null}
+          {radial ? <button type="button" aria-pressed={radialHover} title="悬停时高亮当前节点及其上级"
+            onClick={() => {
+              chartRef.current?.getEchartsInstance?.()?.dispatchAction({ type: 'downplay' });
+              setRadialHover(value => !value);
+            }}>悬停高亮</button> : null}
+          {mode === 'sankey' ? <>
+            <button type="button" aria-pressed={overviewVisible} onClick={() => setOverviewVisible(value => !value)}>全局预览</button>
+            <button type="button" aria-pressed={sankeyHover} title="悬停时高亮相关分支并淡化其他分支"
+              onClick={() => {
+                resetSankeyHover(sankeyInstanceRef.current);
+                setSankeyHover(value => !value);
+              }}>悬停高亮</button>
+            <button type="button" aria-pressed={sankeyVertical}
+              title={sankeyVertical ? '当前从上到下，点击切换为从左到右' : '当前从左到右，点击切换为从上到下'}
+              onClick={() => {
+                const chart = sankeyInstanceRef.current;
+                resetSankeyHover(chart);
+                const scroll = chart?.getDom()?.closest('.taxonomy-sankey-scroll');
+                if (scroll) scroll.scrollLeft = 0;
+                setSankeyVertical(value => !value);
+              }}>交换横纵轴</button>
+          </> : null}
+        </div>
+        <button type="button" className="taxonomy-explorer__fullscreen" onClick={async () => {
+          try { if (document.fullscreenElement) await document.exitFullscreen(); else await hostRef.current?.requestFullscreen(); }
+          catch { setStatus('当前浏览器不支持全屏，可在显示设置中调整画布尺寸。'); }
+        }}>{fullscreen ? '退出全屏' : '全屏分类图'}</button>
+        <div className="taxonomy-explorer__dimensions">
+          {adjustsWidth ? <div className="taxonomy-explorer__size-fields">
+            <CanvasSizeSlider marked dimension="宽度" min={sankeyCanvasConstraints.minWidth} max={sankeyCanvasConstraints.maxWidth}
+              value={sankeyCanvasConstraints.width} onChange={setManualSankeyWidth} recommended={viewportPolicy.recommendedVerticalWidth}
+              action={<button type="button" className="taxonomy-explorer__size-auto" aria-pressed={!manualSankeyWidth}
+                onClick={() => setManualSankeyWidth(0)}>自动宽度</button>} />
+            <CanvasSizeSlider marked dimension="高度" min={MIN_MANUAL_HEIGHT} max={viewportPolicy.maxVerticalHeight}
+              value={sankeyCanvasHeight} onChange={setVerticalHeight} presets={SANKEY_VERTICAL_HEIGHT_PRESETS} />
+          </div> : <div className="taxonomy-explorer__control-group" role="group" aria-label="画布尺寸">
+            <CanvasSizeSlider dimension="高度" min={heightMinimum} max={heightLimit}
+              value={mode === 'sankey' ? Math.max(MIN_MANUAL_HEIGHT, Math.round(sankeyCanvasHeight)) : heightSetting}
+              onChange={setManualHeight} />
+            <button type="button" aria-pressed={!manualHeight} onClick={() => setManualHeight(0)}>自动高度</button>
+          </div>}
+          {mode === 'sunburst' || radial ? <div className="taxonomy-explorer__height" role="group" aria-label={`${bodySizeChart}尺寸`}>
+            <span>主体大小</span>
+            <Slider.Root className="chart-zoom-slider" min={40} max={100} step={1} value={[bodySize]}
+              onValueChange={([value]) => setBodySize(value)}>
+              <Slider.Track className="chart-zoom-slider__track">
+                <Slider.Range className="chart-zoom-slider__range" />
+              </Slider.Track>
+              <Slider.Thumb className="chart-zoom-slider__thumb" aria-label={`${bodySizeChart}主体大小`} aria-valuetext={`${bodySize}%`} />
+            </Slider.Root>
+            <span className="chart-zoom-toolbar__value" aria-hidden="true">{bodySize}%</span>
+          </div> : null}
+        </div>
+      </div>
+    </section>
+  );
 
   return (
     <div className="taxonomy-explorer" ref={hostRef}>
       <div className="taxonomy-explorer__setup">
-        <section className="taxonomy-explorer__card taxonomy-explorer__location" aria-label="分类定位">
-          <h4>分类定位</h4>
-          <label className="taxonomy-explorer__search">查找分类<input type="search" aria-label="查找分类名称或路径" value={search} onChange={event => setSearch(event.target.value)} placeholder="完整名称或分类路径" /></label>
-          <nav className="taxonomy-explorer__path" aria-label="当前分类路径">
+        <section className="taxonomy-explorer__location" aria-label="分类定位">
+          {fullscreen ? searchField : <WorkspaceSlot name="filters">{searchField}</WorkspaceSlot>}
+          {(focused || sunburstView === 'others') && <nav className="taxonomy-explorer__path" aria-label="当前分类路径">
             <button type="button" onClick={mode === 'treemap' && focused && !focused.parentId ? returnToTreemapParent : restore}>完整范围</button>
             {focused ? breadcrumbs.map(entry => (
               <button type="button" key={entry.id} onClick={() => {
@@ -1264,103 +1391,21 @@ function TaxonomyChart({ data, mode = 'sunburst', projection = null }) {
                 }
               }}>{entry.name}</button>
             )) : sunburstView === 'others' ? <span>Others 合并门明细</span> : null}
-          </nav>
-          {search.trim() ? <div className="taxonomy-explorer__matches" role="region" aria-label="分类查找结果">
-            <p>匹配 {matches.length} 个节点，显示前 30 项。{mode === 'sankey' || radial ? '选择 Other 可展开对应分支。' : '聚合内成员可从 Other 的详情或下方完整结果查询查看。'}</p>
-            {matches.slice(0, 30).map(node => (
-              <button key={node.id || node.name} type="button" onClick={() => {
-                if (mode === 'sankey' && node.sourceMembers?.length) openSankeyBranch(node);
-                else focusNode(node);
-              }}>{node.fullPath || node.label || node.name} · {preciseTaxonomy(node.value)}</button>
-            ))}
-          </div> : null}
+          </nav>}
+          {searchQuery && <TaxonomyMatches key={searchQuery} matches={matches} expandable={mode === 'sankey' || radial}
+            onLocate={(node, keyboard) => {
+              setSearch('');
+              if (keyboard) searchRef.current?.focus({ preventScroll: true });
+              if (mode === 'sankey' && node.sourceMembers?.length) openSankeyBranch(node);
+              else focusNode(node);
+            }} />}
           <div role="status" className="taxonomy-explorer__status">
             {expansionNote ? <div>{expansionNote}</div> : null}
             {status}
           </div>
         </section>
-        <section className="taxonomy-explorer__card taxonomy-explorer__settings" aria-label="图形操作与显示设置">
-          <h4>图形操作与显示设置</h4>
-          <div className="chart-zoom-toolbar taxonomy-explorer__controls" role="toolbar" aria-label="分类层级图操作">
-            <div className="chart-zoom-toolbar__fit taxonomy-explorer__control-group" role="group" aria-label="图形导航">
-              <button type="button" onClick={restore}>
-                <ZoomIcon kind="fit" />
-                恢复全图
-              </button>
-              {mode !== 'sankey' ? <button type="button" disabled={!focused && sunburstView === 'overview'} onClick={() => {
-                if (mode === 'radialtree') returnToRadialParent();
-                else if (mode === 'treemap') returnToTreemapParent();
-                else if (sunburstView === 'others') { setSunburstView('overview'); setFocusId(''); }
-                else setFocusId(focused?.parentId || '');
-              }}>返回上一级</button> : null}
-            </div>
-            {mode === 'sankey' ? <div className="taxonomy-explorer__control-group" role="group" aria-label="画布间距">
-              <button type="button" disabled={spacing <= .8} onClick={() => setSpacing(value => Math.max(.8, value - .2))}>紧凑画布</button>
-              <button type="button" disabled={spacing >= 1.6} onClick={() => setSpacing(value => Math.min(1.6, value + .2))}>展开画布</button>
-              <span className="taxonomy-explorer__spacing">阅读间距 {Math.round(spacing * 100)}%</span>
-            </div> : null}
-            <div className="chart-zoom-toolbar__fit taxonomy-explorer__control-group" role="group" aria-label="显示选项">
-              <button type="button" aria-pressed={labelsVisible} onClick={() => setLabelsVisible(value => !value)}>{labelsVisible ? '隐藏标签' : '显示标签'}</button>
-              {mode === 'treemap' ? <ChartStyleControl field={TREEMAP_RETURN_HIGHLIGHT} value={highlightOnReturn}
-                onChange={(key, value) => {
-                  treemapPreferences.update(key, value);
-                  if (!value) setTreemapReturnId('');
-                }} /> : null}
-              {radial ? <button type="button" aria-pressed={radialHover} title="悬停时高亮当前节点及其上级"
-                onClick={() => {
-                  chartRef.current?.getEchartsInstance?.()?.dispatchAction({ type: 'downplay' });
-                  setRadialHover(value => !value);
-                }}>悬停高亮</button> : null}
-              {mode === 'sankey' ? <>
-                <button type="button" aria-pressed={overviewVisible} onClick={() => setOverviewVisible(value => !value)}>全局预览</button>
-                <button type="button" aria-pressed={sankeyHover} title="悬停时高亮相关分支并淡化其他分支"
-                  onClick={() => {
-                    resetSankeyHover(sankeyInstanceRef.current);
-                    setSankeyHover(value => !value);
-                  }}>悬停高亮</button>
-                <button type="button" aria-pressed={sankeyVertical}
-                  title={sankeyVertical ? '当前从上到下，点击切换为从左到右' : '当前从左到右，点击切换为从上到下'}
-                  onClick={() => {
-                    const chart = sankeyInstanceRef.current;
-                    resetSankeyHover(chart);
-                    const scroll = chart?.getDom()?.closest('.taxonomy-sankey-scroll');
-                    if (scroll) scroll.scrollLeft = 0;
-                    setSankeyVertical(value => !value);
-                  }}>交换横纵轴</button>
-              </> : null}
-            </div>
-            <button type="button" className="taxonomy-explorer__fullscreen" onClick={async () => {
-              try { if (document.fullscreenElement) await document.exitFullscreen(); else await hostRef.current?.requestFullscreen(); }
-              catch { setStatus('当前浏览器不支持全屏，可在显示设置中调整画布尺寸。'); }
-            }}>全屏分类图</button>
-            <div className="taxonomy-explorer__dimensions">
-              {adjustsWidth ? <div className="taxonomy-explorer__size-fields">
-                <CanvasSizeSlider marked dimension="宽度" min={sankeyCanvasConstraints.minWidth} max={sankeyCanvasConstraints.maxWidth}
-                  value={sankeyCanvasConstraints.width} onChange={setManualSankeyWidth} recommended={viewportPolicy.recommendedVerticalWidth}
-                  action={<button type="button" className="taxonomy-explorer__size-auto" aria-pressed={!manualSankeyWidth}
-                    onClick={() => setManualSankeyWidth(0)}>自动宽度</button>} />
-                <CanvasSizeSlider marked dimension="高度" min={MIN_MANUAL_HEIGHT} max={viewportPolicy.maxVerticalHeight}
-                  value={sankeyCanvasHeight} onChange={setVerticalHeight} presets={SANKEY_VERTICAL_HEIGHT_PRESETS} />
-              </div> : <div className="taxonomy-explorer__control-group" role="group" aria-label="画布尺寸">
-                <CanvasSizeSlider dimension="高度" min={heightMinimum} max={heightLimit}
-                  value={mode === 'sankey' ? Math.max(MIN_MANUAL_HEIGHT, Math.round(sankeyCanvasHeight)) : heightSetting}
-                  onChange={setManualHeight} />
-                <button type="button" aria-pressed={!manualHeight} onClick={() => setManualHeight(0)}>自动高度</button>
-              </div>}
-              {mode === 'sunburst' || radial ? <div className="taxonomy-explorer__height" role="group" aria-label={`${bodySizeChart}尺寸`}>
-                <span>主体大小</span>
-                <Slider.Root className="chart-zoom-slider" min={40} max={100} step={1} value={[bodySize]}
-                  onValueChange={([value]) => setBodySize(value)}>
-                  <Slider.Track className="chart-zoom-slider__track">
-                    <Slider.Range className="chart-zoom-slider__range" />
-                  </Slider.Track>
-                  <Slider.Thumb className="chart-zoom-slider__thumb" aria-label={`${bodySizeChart}主体大小`} aria-valuetext={`${bodySize}%`} />
-                </Slider.Root>
-                <span className="chart-zoom-toolbar__value" aria-hidden="true">{bodySize}%</span>
-              </div> : null}
-            </div>
-          </div>
-        </section>
+        {fullscreen ? settings : <WorkspaceSlot name="style">{settings}</WorkspaceSlot>}
+
       </div>
       <section className="taxonomy-explorer__chart" aria-label="分类图形">
         <TaxonomyViewport ref={viewportRef} mode={mode} height={height}>
@@ -1370,12 +1415,10 @@ function TaxonomyChart({ data, mode = 'sunburst', projection = null }) {
             preview={treePreview} resetKey={JSON.stringify([mode, focusId, cameraReset])}
             overlayZoomToolbar={radial} fitTopPadding={radial ? RADIAL_TREE_OVERLAY_HEIGHT : 0}
             viewportHeight={radial ? heightSetting + RADIAL_TREE_OVERLAY_HEIGHT : treeWorld.height}
-            initialNavigationOpen={false} wheelZoom={false}
+            initialNavigationOpen={false} onNavigationOpenChange={setTreePreviewOpen} wheelZoom={false}
             ariaLabel={mode === 'treemap' ? '矩形树图' : '放射树图'}>
-            {({ camera, plot, dimensions, navigationPlacement }) => {
-              const clipRight = navigationPlacement === 'side' ? dimensions.width - plot.left - plot.width : 0;
-              const clipBottom = navigationPlacement === 'bottom' ? dimensions.height - plot.top - plot.height : 0;
-              return <div className="taxonomy-tree-camera-clip" style={{ clipPath: `inset(0 ${clipRight}px ${clipBottom}px 0)` }}>
+            {({ camera }) => (
+              <div className="taxonomy-tree-camera-clip">
                 <div className="taxonomy-tree-camera"
                   style={{ width: treeWorld.width, transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.k})` }}>
                   {mode === 'treemap' ? <TreemapRenderer key={focusId || 'complete-treemap'}
@@ -1392,8 +1435,8 @@ function TaxonomyChart({ data, mode = 'sunburst', projection = null }) {
                         window.requestAnimationFrame(() => resizeChartToContainer(chart));
                       }} onClick={handleRadialClick} exportNote={exportNote} />}
                 </div>
-              </div>;
-            }}
+              </div>
+            )}
           </ZoomableChartViewport> : <div className={className}>
             {mode === 'sunburst' ? (
               <SunburstRenderer
@@ -1454,8 +1497,8 @@ function TaxonomyChart({ data, mode = 'sunburst', projection = null }) {
         </> : selectedNode.mergedCount ? <p>此版本未带成员结构，可在下方筛选与合并明细或完整结果查询核对成员。</p> : null}
         {selectedNode.children?.length ? <div className="taxonomy-explorer__members">{selectedNode.children.map(node => <button type="button" key={node.id || node.name} onClick={() => focusNode({ ...node, detailParentValue: selectedNode.value, fullPath: node.fullPath || `${selectedNode.fullPath || selectedNode.name} > ${node.name}` })}>{node.name} · {preciseTaxonomy(node.value)}</button>)}</div> : null}
       </section> : null}
-      <section aria-label="图表解读与聚合规则">
-        <ResultDisclosure title="图表解读与聚合规则" summary={`${semantics.unit} · ${semantics.sampleCount || '未知'} 个样本`}>
+      <ChartSupplement>
+        <ResultAction kind="info" title="图表解读与聚合规则" summary={`${semantics.unit} · ${semantics.sampleCount || '未知'} 个样本`}>
           <div className="taxonomy-explorer__guide">
             <section>
               <h4>丰度与占比</h4>
@@ -1482,8 +1525,8 @@ function TaxonomyChart({ data, mode = 'sunburst', projection = null }) {
               <p>{exportNote}。{mode === 'treemap' ? '矩形树图按导出尺寸重新布局，保留当前分支。' : mode === 'sunburst' ? '旭日图导出将完整图例放在右侧。' : ''}</p>
             </section>
           </div>
-        </ResultDisclosure>
-      </section>
+        </ResultAction>
+      </ChartSupplement>
     </div>
   );
 }

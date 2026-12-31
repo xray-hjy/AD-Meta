@@ -1,14 +1,16 @@
+import { WorkspaceSlot } from '../../shared/charts/frame/WorkspaceSlots';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { fetchJson } from '../../shared/api/client';
 import ChartDataDownloads from '../../shared/charts/export/ChartDataDownloads';
 import ChartContextBar from '../../shared/charts/frame/ChartContextBar';
+import ChartSupplement from '../../shared/charts/frame/ChartSupplement';
 import ChartFrame from '../../shared/charts/frame/ChartFrame';
 import ChartStyleToolbar from '../../shared/charts/appearance/ChartStyleToolbar';
 import useChartStylePreferences from '../../shared/charts/appearance/useChartStylePreferences';
 import CollapsibleResultSection from '../../shared/charts/frame/CollapsibleResultSection';
 import { useColorVision } from '../../shared/accessibility/ColorVisionContext';
 import ClientDataTable from '../../shared/data-display/ClientDataTable';
-import ResultDisclosure from '../../shared/data-display/ResultDisclosure';
+import ResultAction from '../../shared/data-display/ResultAction';
 import useDebouncedValue from '../../shared/lib/useDebouncedValue';
 import SegmentedControl from '../../shared/ui/selection/SegmentedControl';
 import EmptyState from '../../shared/ui/feedback/EmptyState';
@@ -73,6 +75,7 @@ function MatrixResults({ matrix, metric, viewKey, context, sampleCodes, onPairCh
   const ranked = matrixView !== 'heatmap';
   const dotPlot = matrixView === 'dots';
   const slopePlot = matrixView === 'slope';
+  const [tableOpen, setTableOpen] = useState(false);
   const [comparisonView, setComparisonView] = useState('overview');
   const [binSelection, setBinSelection] = useState(null);
   const [binPosition, setBinPosition] = useState(null);
@@ -148,26 +151,29 @@ function MatrixResults({ matrix, metric, viewKey, context, sampleCodes, onPairCh
     detailRows={detailRows} onChange={onViewportChange} /> : <JointMatrixViews data={data} metric={displayMetric} view={matrixView} ranked={ranked}
     selectedSpecies={selectedSpecies} selectedKo={selectedKo} onPairChange={onPairChange} viewKey={ranked ? `${viewKey}:${data.offset}` : viewKey}
     heatmapStyle={heatmapStyle} heatmapPalette={palette} dotStyle={dotStyle} dotPalette={dotPalette} busy={busy} />) : null;
-  return <ChartFrame title="物种与 KO 关联矩阵" layout="document"
+  const methods = <ResultAction kind="info" title="关联指标与样本口径">
+    <p className="joint-association-note">{context.methods?.correlation} {context.methods?.adjusted} {context.methods?.groupDifference}</p>
+    <p className="joint-association-note">零值保留。{context.methods?.estimability} 无法估计时系数留空。关联值用于选择候选，功能注释可在证据页查看。</p>
+  </ResultAction>;
+  return <ChartFrame title={chartTitle || "物种与 KO 关联矩阵"} layout="document" audit={methods}
     controls={dotToolbar && (!hasObjects || !data || matrix.error) ? <>{controls}{dotToolbar}</> : controls}
-    subtitle="比较配对样本中物种与 KO 的丰度相关。点击图中对象可查看配对明细。"
     loading={hasObjects && matrix.isPending} error={matrix.error?.message || rasterError} onRetry={matrix.refetch}>
-    {raster && data && !rasterError ? <CollapsibleResultSection title={chartTitle} className={sectionClass} actions={styleToolbar}
+    {raster && data && !rasterError ? <CollapsibleResultSection primary title={chartTitle} className={sectionClass} actions={<WorkspaceSlot name="style">{styleToolbar}</WorkspaceSlot>}
       summary={`${axes.species.length.toLocaleString('zh-CN')} 个物种 × ${axes.ko.length.toLocaleString('zh-CN')} 个 KO`}>
       <div className="joint-association-content">
-        <ChartContextBar label="范围与口径" summary={<>
+        <WorkspaceSlot name="summary"><ChartContextBar label="范围与口径" summary={<>
           <strong>{metric.title}</strong><span>{sampleCodes.length || context.samples.length} 个配对样本</span>{heatmapAxes}
         </>}>
           <p>灰色表示当前关联指标无法计算。开启「隐藏空行列」可收起全部为灰色的物种或 KO。点击单格查看配对明细。</p>
-        </ChartContextBar>
+        </ChartContextBar></WorkspaceSlot>
         <JointMatrixRaster buffer={data} axes={axes} features={features} metric={metric} viewKey={viewKey} onPairChange={onPairChange}
           heatmapStyle={heatmapStyle} palette={palette} selectedSpecies={selectedSpecies} selectedKo={selectedKo} />
       </div>
     </CollapsibleResultSection> : data && hasObjects && !raster ? <div className="joint-association-content">
-      <CollapsibleResultSection title={chartTitle} className={sectionClass}
+      <CollapsibleResultSection primary title={chartTitle} className={sectionClass}
         summary={ranked ? `${formatCount(data.candidateCount)} 个候选配对`
           : `${data.species.length} 个物种 × ${data.kos.length} 个 KO`}
-        actions={<>{styleToolbar}
+        actions={<><WorkspaceSlot name="style">{styleToolbar}</WorkspaceSlot>
           <ChartDataDownloads label={ranked ? '下载配对数据' : '下载矩阵数据'} actions={ranked ? [
             ...(showRankInterval ? [{ label: binRanking ? '格内当前区间配对 CSV' : '当前区间配对 CSV',
               onClick: () => download(rankData, true, binRanking || null), disabled: !rankData?.cells.length || busy || rankSource.isError }]
@@ -180,7 +186,7 @@ function MatrixResults({ matrix, metric, viewKey, context, sampleCodes, onPairCh
         </>}>
         <div className="joint-association-content" aria-busy={busy || undefined}>
           {activeDownload?.error && <p className="joint-association-note" role="alert">{activeDownload.error}</p>}
-          <ChartContextBar label="范围与口径" summary={<>
+          <WorkspaceSlot name="summary"><ChartContextBar label="范围与口径" summary={<>
             <strong>{displayMetric.title}</strong><span>{data.sampleCount} 个配对样本</span>
             <span>AD {data.groupCounts.AD} / NC {data.groupCounts.NC}</span>
             {heatmapAxes}
@@ -195,7 +201,7 @@ function MatrixResults({ matrix, metric, viewKey, context, sampleCodes, onPairCh
                 : '灰色表示相关系数无法计算。点击单元格可查看配对明细。'}</p>
             {slopePlot ? <p>差值排名用于筛选候选，幅度相同时优先显示共同检出样本数较多的配对。组间差异尚未进行统计检验。「配对显著性」检验的是物种与 KO 的关联。图中不同配对可能共享样本、物种或 KO。</p>
               : ranked && <p>采用当前样本范围计算。绝对值相同时优先列出共同检出样本数较多的配对。排名用于探索相关强度，显著性检验可在「配对显著性」中查看。</p>}
-          </ChartContextBar>
+          </ChartContextBar></WorkspaceSlot>
           {!slopePlot && displayMetric.id === 'groupDifference' && (!data.groupCounts.AD || !data.groupCounts.NC) &&
             <p className="joint-association-note">同时选入 AD 和 NC 样本可计算组间相关差值。</p>}
           {dotToolbar}
@@ -214,15 +220,15 @@ function MatrixResults({ matrix, metric, viewKey, context, sampleCodes, onPairCh
           {!ranked && plot}
         </div>
       </CollapsibleResultSection>
-      {!density && !slopePlot && <ResultDisclosure title={ranked ? '当前区间数据表' : '矩阵数据表'} summary={`${data.cells.length} 个对象对`}>
+      {!density && !slopePlot && <ChartSupplement><ResultAction open={tableOpen} onOpenChange={setTableOpen} title={ranked ? '当前区间数据表' : '矩阵数据表'} summary={`${data.cells.length} 个对象对`}>
         <ClientDataTable rows={data.cells} pageSize={ranked ? DOT_DETAIL_LIMIT : undefined} ariaLabel="关联矩阵对象对" renderRow={row => <tr key={`${row.speciesId}:${row.koId}`}>
           <td>{species.get(row.speciesId)}</td><td>{row.koId}</td><td>{row.coDetected}</td><EffectCells row={row} activeMetric={displayMetric.id} />
           <td><button type="button" className="analysis-button joint-association-row-action" aria-pressed={selectedSpecies === row.speciesId && selectedKo === row.koId}
-            disabled={busy} aria-label={`查看 ${species.get(row.speciesId)} 与 ${row.koId} 配对`} onClick={() => onPairChange({ speciesId: row.speciesId, koId: row.koId })}>查看配对</button></td>
+            disabled={busy} aria-label={`查看 ${species.get(row.speciesId)} 与 ${row.koId} 配对`} onClick={() => { setTableOpen(false); onPairChange({ speciesId: row.speciesId, koId: row.koId }); }}>查看配对</button></td>
         </tr>}>
           <thead><tr><th scope="col">物种</th><th scope="col">KO</th><th scope="col">共同检出 n</th><EffectHeadings /><th scope="col">操作</th></tr></thead>
         </ClientDataTable>
-      </ResultDisclosure>}
+      </ResultAction></ChartSupplement>}
     </div> : <EmptyState message="请在「研究对象」中为物种和 KO 各勾选至少一项，再应用选择。" />}
   </ChartFrame>;
 }
@@ -322,10 +328,6 @@ export default function JointAssociation({ runKey, context, sampleCodes, selecte
       speciesId: validSpecies ? selectedSpecies : null, koId: validKo ? selectedKo : null,
     })}>清除不可用选择</button>
   </div> : null;
-  const methods = <ResultDisclosure title="关联指标与样本口径">
-    <p className="joint-association-note">{context.methods?.correlation} {context.methods?.adjusted} {context.methods?.groupDifference}</p>
-    <p className="joint-association-note">零值保留。{context.methods?.estimability} 无法估计时系数留空。关联值用于选择候选，功能注释可在证据页查看。</p>
-  </ResultDisclosure>;
   const picker = <JointPairPicker context={context} speciesId={selectedSpecies} koId={selectedKo} onPairChange={onPairChange}
     onJump={jumpToPair} embedded compact fixedAxis={view} />;
   const dotSources = showDotSources && <div className="joint-association-choice">
@@ -337,10 +339,10 @@ export default function JointAssociation({ runKey, context, sampleCodes, selecte
   </div>;
   const dotToolbar = dotPlot && <div className="chart-toolbar-line joint-dot-toolbar chart-frame__action-strip--fill">
     {dotSources}
-    <ChartStyleToolbar compact fields={dotFields} values={dotStyle} onChange={dotPreferences.update} onReset={dotPreferences.reset}>
+    <WorkspaceSlot name="style"><ChartStyleToolbar compact fields={dotFields} values={dotStyle} onChange={dotPreferences.update} onReset={dotPreferences.reset}>
       <JointPointShapeControl label="点形" groups={JOINT_DOT_SIGN_GROUPS} symbols={{ negative: dotStyle.negativeSymbol, positive: dotStyle.positiveSymbol }}
         colors={dotPalette.colors} onChange={dotPreferences.update} />
-    </ChartStyleToolbar>
+    </ChartStyleToolbar></WorkspaceSlot>
   </div>;
   const showMetricChoices = !slope;
   const toolbar = <div className="joint-association-browser">
@@ -360,10 +362,12 @@ export default function JointAssociation({ runKey, context, sampleCodes, selecte
         </SegmentedControl>
       </div>}
     </div>
-    <p className="joint-association-note joint-association-browser__summary">
-      <span id={viewDescriptionId}>{VIEWS.find(item => item.id === view)?.description}</span>
-      {showMetricChoices && <span id={metricDescriptionId}>{metric.description}</span>}
-    </p>
+    <WorkspaceSlot name="filterRow">
+      <p className="joint-association-note joint-association-browser__summary">
+        <span id={viewDescriptionId}>{VIEWS.find(item => item.id === view)?.description}</span>
+        {showMetricChoices && <span id={metricDescriptionId}>{metric.description}</span>}
+      </p>
+    </WorkspaceSlot>
   </div>;
   if (significance) return <div className="joint-association joint-association--workspace">
     <JointSignificanceDots result={tests} dotToolbar={dotToolbar} dotStyle={dotStyle} dotPalette={dotPalette}
@@ -387,18 +391,19 @@ export default function JointAssociation({ runKey, context, sampleCodes, selecte
         <div ref={chartRef} tabIndex={-1} role="region" aria-label={`${chartTitle}工作区`} className="joint-association-chart">
           <MatrixResults matrix={matrix} metric={metric} context={context} sampleCodes={sampleCodes} dotToolbar={dotToolbar} dotStyle={dotStyle} dotPalette={dotPalette}
             raster={raster} axes={{ species: speciesIds, ko: koIds }} features={features}
-            controls={<div className="joint-matrix-settings">{toolbar}
-              <div className="joint-matrix-setup">
-                <span className="joint-matrix-settings__label" aria-hidden="true">{view === 'matrix' ? '配对查询' : '对象选择'}</span>
-                {picker}
+            controls={<>{toolbar}
+              <div className="joint-matrix-settings">
+                <div className="joint-matrix-setup">
+                  <span className="joint-matrix-settings__label" aria-hidden="true">{view === 'matrix' ? '配对查询' : '对象选择'}</span>
+                  {picker}
+                </div>
               </div>
-            </div>} hasObjects={Boolean(speciesIds.length && koIds.length)}
+            </>} hasObjects={Boolean(speciesIds.length && koIds.length)}
             selectedSpecies={selectedSpecies} selectedKo={selectedKo} onPairChange={onPairChange} onOpenPair={openPairFromComparison} matrixView={matrixView}
             request={matrixBody} viewport={viewport} onViewportChange={(offset, span) => setDotViewport({ key: comparisonKey, offset, span })}
             viewKey={comparisonKey ?? JSON.stringify([currentScope, speciesIds, koIds])} />
         </div>
         {pairDetail}
-        {methods}
       </div>
     </JointMatrixPool>
   </div>;
