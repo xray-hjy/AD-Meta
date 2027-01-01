@@ -36,6 +36,18 @@ const mag = {
     theme: { label: '丁酸相关酶', description: '', definitionVersion: 'v', source: 'test' } },
 };
 
+// With few samples the width-based scale alone would stretch two rows to 720 px.
+export const compactHeatmap = {
+  ...mag.heatmap,
+  provenance: { ...provenance, sampleCount: 8, sampleIds: samples.slice(0, 8).map(s => s.sampleId),
+    groupCounts: { AD: 8, NC: 0 } },
+  features: items.slice(0, 2), magIds: items.slice(0, 2).map(item => item.magId),
+  samples: samples.slice(0, 8),
+  values: values.slice(0, 8).map(row => row.slice(0, 2)),
+  displayValues: mag.heatmap.displayValues.slice(0, 8).map(row => row.slice(0, 2)),
+  selectionAudit: { ...mag.heatmap.selectionAudit, displayedCount: 2, omittedCount: items.length - 2 },
+};
+
 export async function installWorkspaceFixtures({ page }) {
   await page.route(/\/api\/(joint|mag)(?:[/?]|$)/, route => {
     const path = new URL(route.request().url()).pathname;

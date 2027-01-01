@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { installWorkspaceFixtures } from './workspaceFixtures.js';
+import { compactHeatmap, installWorkspaceFixtures } from './workspaceFixtures.js';
 
 test.beforeEach(installWorkspaceFixtures);
 
@@ -173,6 +173,16 @@ for (const [name, query, plot, above, below, ceiling] of [
     }
   });
 }
+
+test('short MAG heatmaps stay compact on a wide display', async ({ page }) => {
+  await page.route(/\/api\/mag\/heatmap(?:\?|$)/, route => route.fulfill({ json: compactHeatmap }));
+  await page.setViewportSize({ width: 2560, height: 1304 });
+  await page.goto('/analysis/abundance?domain=mag');
+  await page.locator('button.nav-item').filter({ hasText: '样本丰度热图' }).click();
+  const viewport = page.locator('.mag-chart .zoomable-chart__viewport');
+  await expect(viewport).toBeVisible();
+  await expect.poll(() => viewport.evaluate(el => el.clientHeight)).toBe(420);
+});
 
 for (const [domain, query, action] of [
   ['MAG', 'domain=mag', 'MAG 结果列表'],

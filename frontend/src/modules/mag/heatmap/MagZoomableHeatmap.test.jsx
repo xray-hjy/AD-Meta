@@ -53,8 +53,9 @@ test('sizes the viewport to the displayed row axis for short matrices', () => {
     return writes.mock.calls[writes.mock.contexts.lastIndexOf(style)][0];
   };
   const tall = height();
+  expect(tall).toContain('min(720px, 65vh)');
   rerender(<MagZoomableHeatmap {...props} heatmapStyle={{ transposed: true }} />);
-  expect(height()).not.toBe(tall);
+  expect(height()).toContain('min(420px, 65vh)');
   expect(height()).toMatch(/^clamp\([23]\d\dpx, /);
   rerender(<MagZoomableHeatmap {...props} />);
   expect(height()).toBe(tall);

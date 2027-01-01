@@ -234,12 +234,14 @@ export default function MagZoomableHeatmap({ data, heatmapStyle, exportConfig, o
   // Fit the matrix to the measured plot width before reserving vertical space.
   // Keep a small usable area for zooming into matrices with very few rows.
   const minimumHeight = rowAxis.insets.top + bottomInset + 112;
+  // Short cohorts can be both narrow and shallow. Fitting to width alone overstates their height.
+  const maximumHeight = Math.min(720, Math.max(420, rowAxis.insets.top + bottomInset + world.height));
   // Style edits and folding preserve the camera; a new matrix/order resets it.
   const resetKey = `${data.projectionFingerprint || ''}:${data.magIds.join('|')}:${data.samples.map(s => s.sampleId).join('|')}`;
   return <>
     {exportStatus && <p className="mag-muted" role="status">{exportStatus}</p>}
     <NumericHeatmapViewport
-      viewportHeight={null} minimumViewportHeight={minimumHeight}
+      viewportHeight={null} minimumViewportHeight={minimumHeight} maximumViewportHeight={maximumHeight}
       palette={model.z ? divergingPalette : palette} grid={borders}
       world={world} resetKey={resetKey} preview={preview.url} insets={rowAxis.insets} toolbarTarget={toolbarTarget}
       navigationBottomInset={bottomInset} transposed={transposed} ariaLabel="MAG 热图">

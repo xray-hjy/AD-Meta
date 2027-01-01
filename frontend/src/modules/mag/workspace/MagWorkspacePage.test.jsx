@@ -87,7 +87,7 @@ const datasets = [
 ];
 
 function chooseMagCount(value) {
-  fireEvent.click(screen.getByRole('button', { name: '图表显示 MAG 数' }));
+  fireEvent.click(screen.getByLabelText('图表显示 MAG 数', { selector: 'button' }));
   const panel = screen.getByRole('dialog');
   if (value === '0') fireEvent.click(within(panel).getByRole('button', { name: '全部匹配' }));
   else fireEvent.change(within(panel).getByRole('spinbutton', { name: '自定义 Top N' }), { target: { value } });
@@ -322,7 +322,7 @@ test('applies a MAG outside the current ranking and carries it from candidates t
   fireEvent.click(panel.getByRole('button', { name: '应用选择' }));
   await waitFor(() => expect(chart).toHaveAttribute('data-mag-ids', 'MAG_B'));
   expect(api.getMagSelectedFeatures).toHaveBeenLastCalledWith(expect.objectContaining({ revision: 'sha123' }), ['MAG_B'], expect.anything());
-  expect(screen.getByRole('button', { name: '图表显示 MAG 数' })).toHaveTextContent('Top N');
+  expect(screen.getByLabelText('图表显示 MAG 数', { selector: 'button' })).toHaveTextContent('Top N');
   openTable('MAG 结果列表');
   fireEvent.click(activeTable().getByRole('button', { name: '查看 MAG_B 分布' }));
   await screen.findByTestId('chart-distribution');
@@ -330,7 +330,7 @@ test('applies a MAG outside the current ranking and carries it from candidates t
   fireEvent.click(panel.getByRole('button', { name: '用已应用对象绘制热图' }));
   await waitFor(() => expect(api.getMagHeatmap).toHaveBeenLastCalledWith(expect.objectContaining({ revision: 'sha123',
     heatmapMode: 'candidate', candidateKind: 'manual', heatmapIds: 'MAG_B', topN: 0 }), expect.anything()));
-  fireEvent.click(screen.getByRole('button', { name: '恢复默认' }));
+  fireEvent.click(screen.getByText('恢复默认', { selector: 'button' }));
   await waitFor(() => expect(api.getMagHeatmap).toHaveBeenLastCalledWith(expect.objectContaining({ revision: 'sha123',
     heatmapMode: 'abundance', heatmapIds: '', topN: 20 }), expect.anything()));
   fireEvent.click(within(document.querySelector('.sidebar')).getByRole('button', { name: /丰度与候选列表/ }));
@@ -342,7 +342,7 @@ test('applies a MAG outside the current ranking and carries it from candidates t
   fireEvent.click(within(document.querySelector('.sidebar')).getByRole('button', { name: /样本丰度热图/ }));
   expect(await screen.findByRole('combobox', { name: '选行方式' })).toHaveTextContent('丰度概览');
   expect(api.getMagHeatmap).not.toHaveBeenCalledWith(expect.objectContaining({ heatmapIds: 'MAG_B' }), expect.anything());
-}, 30_000);
+});
 
 test('keeps chart selection independent of list pagination and sorting, with separate Top N export metadata', async () => {
   mount();
@@ -356,7 +356,7 @@ test('keeps chart selection independent of list pagination and sorting, with sep
   await waitFor(() => expect(api.getMagFeatures).toHaveBeenCalledWith(expect.objectContaining({ limit: 300, offset: 0, sortBy: 'qValue', direction: 'asc' }), expect.anything()));
   expect(chart).toHaveAttribute('data-mag-ids', 'MAG_A');
   closeTable();
-  fireEvent.click(screen.getByRole('button', { name: '图表显示 MAG 数' }));
+  fireEvent.click(screen.getByLabelText('图表显示 MAG 数', { selector: 'button' }));
   fireEvent.change(screen.getByRole('spinbutton', { name: '自定义 Top N' }), { target: { value: '50' } });
   fireEvent.click(screen.getByRole('button', { name: '应用', exact: true }));
   selectOption(screen.getByLabelText('图表排名依据'), 'ncMeanPercent');

@@ -30,7 +30,7 @@ function allowTouchScrollAtEdges(surface, cameraRef, world, plot, navigationAxis
 }
 
 // Chart adapters draw in these coordinates; labels and tooltips are not CSS-scaled.
-export default function ZoomableChartViewport({ world, resetKey, preview, insets, children, toolbarTarget, coordinateKey, remapCamera, viewportHeight, minimumViewportWidth, minimumViewportHeight, navigationAxis = 'both', navigationUnit = 1, initialScale, initialNavigationOpen = false, onNavigationOpenChange, showNavigation = true, showZoomToolbar = true, overlayZoomToolbar = false, fitTopPadding = 0, previewStretch = false, renderFooter: Footer, footerProps, extraBottom = 0, extraRight = 0, navigationDockBottom, navigationBottomInset = 95, navigationActions, wheelZoom = true, touchPan = false, interactionLocked = false, ariaLabel = '可缩放图表' }) {
+export default function ZoomableChartViewport({ world, resetKey, preview, insets, children, toolbarTarget, coordinateKey, remapCamera, viewportHeight, minimumViewportWidth, minimumViewportHeight, maximumViewportHeight = 720, navigationAxis = 'both', navigationUnit = 1, initialScale, initialNavigationOpen = false, onNavigationOpenChange, showNavigation = true, showZoomToolbar = true, overlayZoomToolbar = false, fitTopPadding = 0, previewStretch = false, renderFooter: Footer, footerProps, extraBottom = 0, extraRight = 0, navigationDockBottom, navigationBottomInset = 95, navigationActions, wheelZoom = true, touchPan = false, interactionLocked = false, ariaLabel = '可缩放图表' }) {
   const initialLeft = initialScale == null ? 0 : insets.left, initialTop = initialScale == null ? 0 : insets.top;
   const hostRef = useRef(null), behaviorRef = useRef(null), cameraRef = useRef(initialScale == null ? null : { k: initialScale, x: initialLeft, y: initialTop }), modeRef = useRef(initialScale == null ? 'fit' : 'manual');
   const [dimensions, setDimensions] = useState({ width: 1000, height: 560 });
@@ -195,7 +195,7 @@ export default function ZoomableChartViewport({ world, resetKey, preview, insets
     right: visible.x + visible.width < world.width - .001, down: visible.y + visible.height < world.height - .001 };
   const naturalHeight = world.height * plot.width / world.width + insets.top + navigationBottomInset + fitTopPadding;
   const baseHeight = typeof viewportHeight === 'number' ? `${viewportHeight}px` : viewportHeight
-    || `clamp(${minimumViewportHeight ?? (dimensions.width > 900 ? 340 : 480)}px, ${naturalHeight}px, min(720px, 65vh))`;
+    || `clamp(${minimumViewportHeight ?? (dimensions.width > 900 ? 340 : 480)}px, ${naturalHeight}px, min(${maximumViewportHeight}px, 65vh))`;
   const fitMode = !manualCamera ? 'fit' : Math.abs(camera.k - 1) < .00001 ? 'native'
     : Math.abs(camera.k - fitCamera(world, plot, true, navigationAxis).k) < .00001 ? 'width' : null;
   const onRange = (start, end) => apply(rangeCamera(start, end, world, plot, navigationAxis));
